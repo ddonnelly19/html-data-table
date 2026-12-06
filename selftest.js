@@ -18,10 +18,10 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  await p.fill('#q',term);const nf=await p.evaluate(()=>document.querySelectorAll('#t tbody tr').length);ok('search filters',nf>0&&nf<=n.total,`"${term}" -> ${nf}`);
  // sort by first number column
  const ni=await p.evaluate(()=>COLS.findIndex(c=>c.n&&!hidden.has(c.k)));
- if(ni>=0){await p.click(`#t thead tr.h th:nth-child(${ni+1})`);ok('sort',await p.evaluate(()=>!!sortK))}
+ if(ni>=0){await p.click(`#t thead tr.h th:nth-child(${ni+1})`);ok('sort',await p.evaluate(()=>sortL.length===1))}
  // view link
  const href=await p.evaluate(()=>location.href);ok('view in URL',href.includes('#view='));
- const p2=await ctx.newPage();await p2.goto(href);ok('view link reopens',await p2.evaluate(t=>document.getElementById('q').value===t&&!!sortK,term));await p2.close();
+ const p2=await ctx.newPage();await p2.goto(href);ok('view link reopens',await p2.evaluate(t=>document.getElementById('q').value===t&&sortL.length===1,term));await p2.close();
  // named view
  await p.click('#views summary');await p.fill('#vname','selftest');await p.click('#vsave');await p.click('#reset');
  await p.click('#views summary');await p.click('#vlist a');ok('named view applies',await p.evaluate(t=>document.getElementById('q').value===t,term));
@@ -65,6 +65,18 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  if(shots)await p.screenshot({path:path.join(shots,'tags.png')});
  await p.click('#cols button[data-x="Selftest"]');ok('delete tag',await p.evaluate(()=>!utags.Selftest&&!document.querySelector('#cols button[data-t="Selftest"]')&&!location.hash.includes('Selftest')));
  await p.click('#call');await p.keyboard.press('Escape');
+ // multi-column sort: Shift+click adds keys; ties on the first key are ordered by the second; old single-key links load
+ const ms=await p.evaluate(()=>{const a=COLS.findIndex(c=>c.sel&&!hidden.has(c.k)),b=COLS.findIndex((c,i)=>i!==a&&c.n&&!hidden.has(c.k));return [a,b]});
+ if(ms[0]>=0&&ms[1]>=0){await p.click('#reset');await p.click(`#t thead tr.h th:nth-child(${ms[0]+1})`);await p.click(`#t thead tr.h th:nth-child(${ms[1]+1})`,{modifiers:['Shift']});
+  ok('multi-sort: two keys, numbered',await p.evaluate(([a,b])=>sortL.length===2&&sortL[0][0]===COLS[a].k&&sortL[1][0]===COLS[b].k&&document.querySelectorAll('#t thead .arr sup').length===2,ms));
+  ok('multi-sort: order',await p.evaluate(([a,b])=>{const A=COLS[a].k,B=COLS[b].k,d=sortL[1][1],r=window._shown;for(let i=1;i<r.length;i++){const x=r[i-1],y=r[i];const c=String(x[A]).localeCompare(String(y[A]))*sortL[0][1];if(c>0)return false;if(c===0&&x[B]!=null&&y[B]!=null&&(y[B]-x[B])*d<0)return false}return true},ms));
+  const mh=await p.evaluate(()=>location.href);const p4=await ctx.newPage();await p4.goto(mh);ok('multi-sort: view link',await p4.evaluate(()=>sortL.length===2));
+  const k1=await p.evaluate(()=>COLS.find(c=>c.n).k);await p4.goto(mh.split('#')[0]+'#view='+encodeURIComponent(JSON.stringify({s:[k1,-1]})));await p4.reload();
+  ok('multi-sort: old single-key link',await p4.evaluate(k=>sortL.length===1&&sortL[0][0]===k&&sortL[0][1]===-1,k1));await p4.close();
+  await p.click(`#t thead tr.h th:nth-child(${ms[1]+1})`,{modifiers:['Shift']});await p.click(`#t thead tr.h th:nth-child(${ms[1]+1})`,{modifiers:['Shift']});
+  ok('multi-sort: Shift+click reverses then removes',await p.evaluate(()=>sortL.length===1));
+  await p.click(`#t thead tr.h th:nth-child(${ms[1]+1})`);ok('multi-sort: plain click resets to one key',await p.evaluate(b=>sortL.length===1&&sortL[0][0]===COLS[b].k,ms[1]));
+  await p.click('#reset')}
  // keyboard and ARIA
  await p.click('#reset');await p.focus('#t tbody tr:first-child');await p.keyboard.press('ArrowDown');
  ok('rows: arrow keys move focus',await p.evaluate(()=>document.activeElement===document.querySelector('#t tbody tr:nth-child(2)')&&document.activeElement.tabIndex===0));
@@ -81,7 +93,7 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  await p.click('#cmpclr');
  const si2=await p.evaluate(()=>COLS.findIndex(c=>c.n&&!hidden.has(c.k)));
  if(si2>=0){await p.focus(`#t thead tr.h th:nth-child(${si2+1})`);await p.keyboard.press('Enter');
-  ok('headers: Enter sorts, aria-sort set',await p.evaluate(i=>!!sortK&&document.querySelector(`#t thead tr.h th:nth-child(${i+1})`).getAttribute('aria-sort')!==null&&document.querySelectorAll('#t thead [aria-sort]').length===1,si2))}
+  ok('headers: Enter sorts, aria-sort set',await p.evaluate(i=>sortL.length===1&&document.querySelector(`#t thead tr.h th:nth-child(${i+1})`).getAttribute('aria-sort')!==null&&document.querySelectorAll('#t thead [aria-sort]').length===1,si2))}
  await p.click('#reset');
  // freeze + summary toggles
  await p.selectOption('#frz','1');ok('freeze 1',await p.evaluate(()=>document.querySelectorAll('#t thead tr.h th.fz').length===1));

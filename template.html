@@ -154,7 +154,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 </div>
 <div class="wrap"><table id="t"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
-<div class="hint">__NOTES__<br><br><b>How to use:</b> click a header to sort (third click resets), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> for a histogram; click a bar to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</div>
+<div class="hint">__NOTES__<br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> for a histogram; click a bar to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</div>
 </main>
 <script>
 // Generic data table template. build.py fills the placeholders listed in the README.
@@ -166,7 +166,7 @@ const K=s=>CONFIG.key+s,ID=CONFIG.idCols,STATUS=CONFIG.status&&CONFIG.status.col
 const statusColor=v=>{for(const [re,col] of (CONFIG.status&&CONFIG.status.colors)||[])if(new RegExp(re).test(v))return col;return "#868e96"};
 const titleOf=d=>[esc(ID.slice(0,2).map(k=>d[k]).join(" ")),esc(ID.slice(2).map(k=>d[k]).join(" "))];
 const badge=c=>c.badge?`<span class="wk" title="${esc(c.badge.tip||"")}">${esc(c.badge.t)}</span>`:"";
-let sortK=null,sortDir=1;const filt={};
+let sortL=[];const filt={};  // sort keys in order: [[colKey, 1 asc | -1 desc], ...]; empty = identity columns
 const h=document.querySelector("tr.h"),f=document.querySelector("tr.f"),tb=document.querySelector("tbody");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // money: 1 gives "$1,234"; a unit string goes after the number, e.g. money:"CR" gives "51,750 CR"
@@ -181,13 +181,15 @@ let utags=cleanTags((()=>{try{return JSON.parse(localStorage.getItem(K("tags"))|
 const saveTags=()=>localStorage.setItem(K("tags"),JSON.stringify(utags));
 const tagCols=t=>SPEC_TAGS[t]||utags[t]||[];
 const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>SPEC_TAGS[t].includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
-const thTitle=c=>[c.tip,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src?"Drag to move":"Click to sort · drag to move"].filter(Boolean).join(" · ");
+const thTitle=c=>[c.tip,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
 (function(){const saved=JSON.parse(localStorage.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
 let dragK=null;
 function buildHeader(){h.innerHTML="";f.innerHTML="";
 COLS.forEach(c=>{
  const th=document.createElement("th");th.textContent=c.l;if(c.n)th.className="n";th.draggable=true;th.title=thTitle(c);if(c.badge)th.insertAdjacentHTML("beforeend",badge(c));
- if(!c.src)th.onclick=()=>{if(sortK===c.k){if((c.n&&sortDir>0)||(!c.n&&sortDir<0)){sortK=null;sortDir=1}else sortDir=-sortDir}else{sortK=c.k;sortDir=c.n?-1:1}render()};
+ if(!c.src)th.onclick=e=>{const d0=c.n?-1:1,i=sortL.findIndex(x=>x[0]===c.k);  // first click: default direction, second: reverse, third: off
+  if(e&&e.shiftKey){if(i<0)sortL.push([c.k,d0]);else if(sortL[i][1]===d0)sortL[i][1]=-d0;else sortL.splice(i,1)}
+  else if(i===0&&sortL.length===1){if(sortL[0][1]===d0)sortL[0][1]=-d0;else sortL=[]}else sortL=[[c.k,d0]];render()};
  th.addEventListener("dragstart",e=>{dragK=c.k;e.dataTransfer.effectAllowed="move";th.style.opacity=".4"});
  th.addEventListener("dragend",()=>{th.style.opacity="";dragK=null});
  th.addEventListener("dragover",e=>{if(dragK&&dragK!==c.k){e.preventDefault();th.style.boxShadow="inset 3px 0 0 var(--acc)"}});
@@ -227,8 +229,8 @@ function render(){
   if(q&&!COLS.some(c=>!c.src&&String(d[c.k]??"").toLowerCase().includes(q)))return false;
   return COLS.every(c=>{const e=filt[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||e.includes(String(d[c.k]));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);return String(d[c.k]).toLowerCase().includes(e.toLowerCase())})});
  const mk=x=>x==="—"?"\uffff":x;const dflt=(a,b)=>{for(const k of ID){const r=String(mk(a[k]??"—")).localeCompare(String(mk(b[k]??"—")),undefined,{numeric:true});if(r)return r}return 0};
- if(!sortK)rows.sort(dflt);else rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;const r=typeof x==="number"?x-y:String(x).localeCompare(String(y));return r*sortDir||dflt(a,b)});
- [...h.children].forEach((th,i)=>{const c=COLS[i];th.title=thTitle(c);th.innerHTML=esc(c.l)+badge(c)+(c.k===sortK||(!sortK&&ID.includes(c.k))?`<span class="arr">${!sortK?"▲":sortDir>0?"▲":"▼"}</span>`:"")});
+ rows.sort((a,b)=>{for(const [k,dir] of sortL){const x=a[k],y=b[k];if(x==null||y==null){if(x==null&&y==null)continue;return x==null?1:-1}const r=typeof x==="number"?x-y:String(x).localeCompare(String(y));if(r)return r*dir}return dflt(a,b)});
+ [...h.children].forEach((th,i)=>{const c=COLS[i];th.title=thTitle(c);const si=sortL.findIndex(x=>x[0]===c.k);th.innerHTML=esc(c.l)+badge(c)+(si>=0?`<span class="arr">${sortL[si][1]>0?"▲":"▼"}${sortL.length>1?`<sup>${si+1}</sup>`:""}</span>`:!sortL.length&&ID.includes(c.k)?`<span class="arr">▲</span>`:"")});
  window._shown=rows;
  if(typeof buildSummary==="function")buildSummary(rows);
  tb.innerHTML=rows.map(d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
@@ -245,7 +247,7 @@ function render(){
  if(typeof applyCols==="function")applyCols();
 }
 document.getElementById("q").oninput=render;
-document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortK=null;sortDir=1;f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
+document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
 var hidden=new Set(JSON.parse(localStorage.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
 function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>hidden.has(c.k)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
 // ---- Columns picker: All, presets, tags (click: show only; Shift+click: add or remove), user tags ----
@@ -322,11 +324,12 @@ function freeze(){const t=document.getElementById("t");
 const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
- if(sortK)st.s=[sortK,sortDir];if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
+ if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
  if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(Object.keys(utags).length)st.t=utags;return st}
 function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
- sortK=st.s&&COLS.some(c=>c.k===st.s[0])?st.s[0]:null;sortDir=st.s?(st.s[1]<0?-1:1):1;
+ const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
+ sortL=sl.filter(x=>Array.isArray(x)&&COLS.some(c=>c.k===x[0])).map(x=>[x[0],x[1]<0?-1:1]).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);
  const ord=Array.isArray(st.o)?st.o:DEFAULT_ORDER;const pos=k=>{const i=ord.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((a,b)=>pos(a.k)-pos(b.k));
  if(st.o)localStorage.setItem(K("order"),JSON.stringify(COLS.map(c=>c.k)));else localStorage.removeItem(K("order"));
  hidden.clear();(st.h||[]).forEach(k=>hidden.add(k));localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));
@@ -424,7 +427,7 @@ function markDis(){const ix=COLS.map((c,i)=>[c,i]);tb.querySelectorAll("tr[data-
 const _fmtVal0=fmtVal;fmtVal=function(c,d){const h=_fmtVal0(c,d);return d.dis&&d.dis[c.k]?`<span class="dis1" title="${esc(disTitle(c,d))}"><span class="dism">≠</span>${h}</span><div class="dnote">${esc(d.dis[c.k].map(x=>x.s+": "+(c.money?money(c,Number(x.v)):x.v)).join(" · "))}</div>`:h};
 // ---- Keyboard shortcuts ----
 const keysBox=document.getElementById("keys");
-const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],["↑ / ↓","Previous / next row (row focused, or details panel open)"],["Enter","Open or close the focused row's details; on a header, sort"],["Space","Pick the focused row for Compare"],["Home / End","First / last row"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
+const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],["↑ / ↓","Previous / next row (row focused, or details panel open)"],["Enter","Open or close the focused row's details; on a header, sort (Shift+Enter adds it as the next sort key)"],["Space","Pick the focused row for Compare"],["Home / End","First / last row"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
 keysBox.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Keyboard shortcuts</div><button data-a="x" title="Close (Esc)">×</button></div><table class="dtab">${KEYS.map(([k,t])=>`<tr><th><kbd>${esc(k)}</kbd></th><td>${esc(t)}</td></tr>`).join("")}</table><div class="dnote" style="padding:8px 14px">Shortcuts are off while you type in a box (except Esc).</div>`;
 keysBox.addEventListener("click",e=>{if(e.target===keysBox||e.target.dataset.a==="x")keysBox.classList.remove("open")});
 document.getElementById("keysbtn").onclick=e=>{e.stopPropagation();keysBox.classList.add("open")};
@@ -457,10 +460,10 @@ tb.addEventListener("keydown",e=>{const tr=e.target;if(!tr.matches||!tr.matches(
  else return;
  e.preventDefault();e.stopPropagation();if(!go)return;if(detKey)openDetail(go.dataset.k);focusRow(go)});
 function ariaHead(){[...h.children].forEach((th,i)=>{const c=COLS[i];if(!c)return;
- const s=c.k===sortK?(sortDir>0?"ascending":"descending"):(!sortK&&c.k===ID[0]?"ascending":null);s?th.setAttribute("aria-sort",s):th.removeAttribute("aria-sort");
+ const s=sortL.length?(c.k===sortL[0][0]?(sortL[0][1]>0?"ascending":"descending"):null):(c.k===ID[0]?"ascending":null);s?th.setAttribute("aria-sort",s):th.removeAttribute("aria-sort");
  if(!c.src)th.tabIndex=0;const a=th.querySelector(".arr");if(a)a.setAttribute("aria-hidden","true")})}
 h.addEventListener("keydown",e=>{const th=e.target.closest("th");if(!th||(e.key!=="Enter"&&e.key!==" "))return;e.preventDefault();e.stopPropagation();
- const i=[...h.children].indexOf(th);th.click();const n=h.children[i];if(n)n.focus()});
+ const i=[...h.children].indexOf(th);th.dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:e.shiftKey}));const n=h.children[i];if(n)n.focus()});
 // dialogs: compare and shortcuts are modal (focus trapped); the details panel is not (rows stay usable). Focus returns to where it came from.
 const FOCUSABLE='button:not([disabled]),[href],input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
 function dialog(el,label,modal,close){el.setAttribute("role","dialog");if(modal)el.setAttribute("aria-modal","true");el.setAttribute("aria-label",label);let was=false,back=null;
