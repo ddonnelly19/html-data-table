@@ -36,7 +36,21 @@
   },
   "freeze": 1,
   "compareMax": 4,
-  "rowNoun": "bodies"
+  "rowNoun": "bodies",
+  "toggles": [
+   {
+    "label": "Giant planets only",
+    "tip": "Gas giants and ice giants",
+    "filter": {
+     "col": "type",
+     "match": "giant$"
+    }
+   },
+   {
+    "label": "Orbit columns only",
+    "preset": "Orbit"
+   }
+  ]
  },
  "cols": [
   {
@@ -63,7 +77,8 @@
    "k": "grav",
    "l": "Gravity (m/s²)",
    "n": 1,
-   "heat": 25
+   "heat": 25,
+   "tip": "Surface gravity at the equator (m/s²)"
   },
   {
    "k": "day",

@@ -35,6 +35,8 @@ Apply all of this unless the user says otherwise for a specific table.
 - Keyboard: `/` search, `c` columns, `v` views, `e` export, `f` freeze, `s` summary, `m` compare, `?` list, Esc closes. Shortcuts are off while typing.
 
 ## Column flags (COLS)
-CONFIG: `key` (localStorage prefix), `idCols` (unique identity columns, default sort), `fileName`, `presets` ({name: [keys]}), `status` ({col, colors: [[regex, color]]}), `freeze`, `compareMax`, `rowNoun`.
+CONFIG: `key` (localStorage prefix), `idCols` (unique identity columns, default sort), `fileName`, `presets` ({name: [keys]}), `status` ({col, colors: [[regex, color]]}), `freeze`, `compareMax`, `rowNoun`, `toggles` (toolbar checkboxes, see below).
 
-`k` key, `l` label, `n` number, `int` whole number, `money` ($), `dec` decimals, `heat` tint scale max, `sel` choice filter, `wide` wrapping text, `src` source links, `dh` hidden by default, `badge: {t, tip}` header tag.
+`k` key, `l` label, `n` number, `int` whole number, `money` ($), `dec` decimals, `heat` tint scale max, `sel` choice filter, `wide` wrapping text, `src` source links, `dh` hidden by default, `tip` header hover text (no visible label; also on the column picker), `badge: {t, tip}` visible header tag.
+
+`toggles`: a list of toolbar checkboxes, each `{label, tip?, filter: {col, match}}` (ticks every value of that choice column matching the regex, as a normal column filter, so it is part of view links) or `{label, tip?, preset}` (shows that column preset; unticking shows all columns). The box stays in sync when the user changes the filter or columns by hand. Optional `id`: a filter toggle also applies when an old view link carries `{"<id>": 1}`.
