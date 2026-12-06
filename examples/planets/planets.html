@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planets of the Solar System</title>
 <style>
-:root{--bg:#f7f7f8;--card:#fff;--ink:#1d1d22;--mute:#6b6b76;--line:#e3e3e8;--acc:#d6336c;--head:#fafafb}
-@media (prefers-color-scheme:dark){:root{--bg:#141418;--card:#1c1c22;--ink:#ececf1;--mute:#9a9aa6;--line:#2e2e37;--acc:#f06595;--head:#22222a}}
+:root{--bg:#f7f7f8;--card:#fff;--ink:#1d1d22;--mute:#6b6b76;--line:#e3e3e8;--acc:#d6336c;--head:#fafafb;--dis:#9c36b5;--good:#2b7a3b;--warn:#c2410c;--bad:#c92a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#141418;--card:#1c1c22;--ink:#ececf1;--mute:#9a9aa6;--line:#2e2e37;--acc:#f06595;--head:#22222a;--dis:#da77f2;--good:#69db7c;--warn:#ff922b;--bad:#ff6b6b}}
 *{box-sizing:border-box}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#t tbody tr:focus-visible,#t thead th:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#t tbody tr.sel td a{color:color-mix(in srgb,var(--acc) 75%,var(--ink))}
+#t tbody tr:focus-visible td{background-color:color-mix(in srgb,var(--acc) 8%,var(--card))}
 body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 header{padding:20px 24px 8px}
 h1{margin:0 0 4px;font-size:20px}
@@ -97,7 +101,7 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 .dnote{color:var(--mute);font-size:12px;margin-top:2px}
 /* compare */
 #cmpbar{position:fixed;left:50%;bottom:16px;transform:translate(-50%,150%);background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:8px 12px;display:flex;gap:10px;align-items:center;z-index:30;transition:transform .18s;font-size:13px}
-#cmpbar.open{transform:translate(-50%,0)}#cmpbar.warn{border-color:#e8590c}#cmpbar.warn .cmsg{color:#e8590c}
+#cmpbar.open{transform:translate(-50%,0)}#cmpbar.warn{border-color:var(--warn)}#cmpbar.warn .cmsg{color:var(--warn)}
 #cmpbar #cmpgo{border-color:var(--acc);color:var(--acc);font-weight:600}
 #cmpm{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:none;align-items:center;justify-content:center}
 #cmpm.open{display:flex}
@@ -105,11 +109,12 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 .cscroll{overflow:auto}
 .ctab thead th{position:sticky;top:0;background:var(--head);z-index:1;min-width:180px}.ctab thead th button{margin-top:4px}
 .ctab tbody th{color:var(--mute);font-weight:500;position:sticky;left:0;background:var(--card);min-width:150px}
-.ctab tr.same td{color:var(--mute)}.ctab td.hi{font-weight:700;color:#2f9e44}
+.ctab tr.same td{color:var(--mute)}.ctab td.hi{font-weight:700;color:var(--good)}.ctab td.hi .chip{color:var(--ink)}
+#cols a{color:var(--acc)}
 /* source disagreement on the cell */
-#t td.dis{box-shadow:inset 0 0 0 2px #ae3ec9;color:#ae3ec9;font-weight:600;cursor:help}
-.dism{display:inline-block;margin-right:4px;font-size:11px;font-weight:700;color:#ae3ec9}
-.dis1{color:#ae3ec9;font-weight:600;cursor:help}
+#t td.dis{box-shadow:inset 0 0 0 2px var(--dis);color:var(--dis);font-weight:600;cursor:help}
+.dism{display:inline-block;margin-right:4px;font-size:11px;font-weight:700;color:var(--dis)}
+.dis1{color:var(--dis);font-weight:600;cursor:help}
 /* shortcuts */
 #keys{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:70;display:none;align-items:center;justify-content:center}#keys.open{display:flex}
 #keys .cbox{min-width:380px}
@@ -122,7 +127,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 .hl{width:96px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}.hb{flex:1;height:12px}.hb span{display:block;height:100%;border-radius:2px;opacity:.85}
 .hn{width:34px;text-align:right;font-variant-numeric:tabular-nums}
 /* freshness */
-.fresh{font-size:12px;color:var(--mute);margin-top:6px}.fresh b{color:var(--ink)}.fresh.aging{color:#e8590c}.fresh.old{color:#c92a2a}
+.fresh{font-size:12px;color:var(--mute);margin-top:6px}.fresh b{color:var(--ink)}.fresh.aging{color:var(--warn)}.fresh.old{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -131,6 +136,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 <div class="sub">9 bodies from the NASA Planetary Fact Sheet (example table for the html-data-table template).</div>
 <div id="fresh"></div>
 </header>
+<main>
 <div class="bar">
 <input type="search" id="q" placeholder="Search all columns…"><span id="toggles" style="display:contents"></span>
 <details id="colpick" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)">Columns</summary><div id="cols" style="position:absolute;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;columns:3;width:620px;max-width:94vw;box-shadow:0 6px 20px rgba(0,0,0,.15)"></div></details>
@@ -148,7 +154,8 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 </div>
 <div class="wrap"><table id="t"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
-<div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<br><br><b>How to use:</b> click a header to sort (third click resets), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> for a histogram; click a bar to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</div>
+<div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<br><br><b>How to use:</b> click a header to sort (third click resets), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> for a histogram; click a bar to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</div>
+</main>
 <script>
 // Generic data table template. build.py fills the placeholders listed in the README.
 const DATA=[{"name": "Mercury", "type": "Terrestrial", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 4879, "grav": 3.7, "day": 4222.6, "dist": 57.9, "per": 88.0, "temp": 167, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Venus", "type": "Terrestrial", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 12104, "grav": 8.9, "day": 2802.0, "dist": 108.2, "per": 224.7, "temp": 464, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Earth", "type": "Terrestrial", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 12756, "grav": 9.8, "day": 24.0, "dist": 149.6, "per": 365.2, "temp": 15, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Mars", "type": "Terrestrial", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 6792, "grav": 3.7, "day": 24.7, "dist": 228.0, "per": 687.0, "temp": -65, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Jupiter", "type": "Gas giant", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 142984, "grav": 23.1, "day": 9.9, "dist": 778.5, "per": 4331, "temp": -110, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Saturn", "type": "Gas giant", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 120536, "grav": 9.0, "day": 10.7, "dist": 1432.0, "per": 10747, "temp": -140, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Uranus", "type": "Ice giant", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 51118, "grav": 8.7, "day": 17.2, "dist": 2867.0, "per": 30589, "temp": -195, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Neptune", "type": "Ice giant", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 49528, "grav": 11.0, "day": 16.1, "dist": 4515.0, "per": 59800, "temp": -200, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Pluto", "type": "Dwarf planet", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 2376, "grav": 0.6, "day": 153.3, "dist": 5906.4, "per": 90560, "temp": -225, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}];
@@ -188,21 +195,22 @@ COLS.forEach(c=>{
  th.addEventListener("drop",e=>{e.preventDefault();th.style.boxShadow="";if(!dragK||dragK===c.k)return;const from=COLS.findIndex(x=>x.k===dragK);const [m]=COLS.splice(from,1);const to=COLS.findIndex(x=>x.k===c.k);COLS.splice(from<=to?to+1:to,0,m);localStorage.setItem(K("order"),JSON.stringify(COLS.map(x=>x.k)));buildHeader();render()});
  h.appendChild(th);
  const fh=document.createElement("th");
- if(c.sel){const b=document.createElement("button");b.className="ms";const upd=()=>{const v=filt[c.k]||[];b.textContent=v.length?(v.length===1?v[0]:v.length+" selected"):"All";b.classList.toggle("on",v.length>0)};upd();b._upd=upd;b.onclick=e=>{e.stopPropagation();openMS(c,b)};fh.appendChild(b)}
- else if(!c.src){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":"filter";i.value=filt[c.k]||"";i.oninput=()=>{filt[c.k]=i.value.trim();render()};fh.appendChild(i)}
+ if(c.sel){const b=document.createElement("button");b.className="ms";const upd=()=>{const v=filt[c.k]||[];b.textContent=v.length?(v.length===1?v[0]:v.length+" selected"):"All";b.classList.toggle("on",v.length>0);b.setAttribute("aria-label",c.l+" filter: "+b.textContent)};upd();b._upd=upd;b.onclick=e=>{e.stopPropagation();openMS(c,b)};fh.appendChild(b)}
+ else if(!c.src){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":"filter";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";i.oninput=()=>{filt[c.k]=i.value.trim();render()};fh.appendChild(i)}
+ if(!fh.firstChild)fh.innerHTML='<span class="sr">No filter</span>';
  f.appendChild(fh);
 });}
 buildHeader();
 let msPop=null;
-function closeMS(){if(msPop){msPop.remove();msPop=null}}
+function closeMS(){if(msPop){const b=msPop._btn,had=msPop.contains(document.activeElement);msPop.remove();msPop=null;if(had&&b&&b.isConnected)b.focus()}}
 document.addEventListener("click",e=>{if(msPop&&!msPop.contains(e.target))closeMS()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMS()});
 function openMS(c,btn){const same=msPop&&msPop._k===c.k;closeMS();if(same)return;
  const counts={};DATA.forEach(d=>{const v=String(d[c.k]??"—");counts[v]=(counts[v]||0)+1});
  const vals=Object.keys(counts).sort((a,b)=>a==="—"?1:b==="—"?-1:a.localeCompare(b));
  const sel=new Set(filt[c.k]||[]);
- const p=document.createElement("div");p.className="mspop";p._k=c.k;
- p.innerHTML=`<input type="search" placeholder="Search…"><div class="msact"><a href="#" data-a="all">Select all</a> · <a href="#" data-a="none">Clear</a></div><div class="mslist">`+vals.map(v=>`<label><input type="checkbox" value="${esc(v)}" ${sel.has(v)?"checked":""}> ${esc(v)} <span class="cnt">${counts[v]}</span></label>`).join("")+`</div>`;
+ const p=document.createElement("div");p.className="mspop";p._k=c.k;p._btn=btn;p.setAttribute("role","dialog");p.setAttribute("aria-label","Filter "+c.l);
+ p.innerHTML=`<input type="search" placeholder="Search…" aria-label="Search values"><div class="msact"><a href="#" data-a="all">Select all</a> · <a href="#" data-a="none">Clear</a></div><div class="mslist">`+vals.map(v=>`<label><input type="checkbox" value="${esc(v)}" ${sel.has(v)?"checked":""}> ${esc(v)} <span class="cnt">${counts[v]}</span></label>`).join("")+`</div>`;
  document.body.appendChild(p);const r=btn.getBoundingClientRect();p.style.left=Math.min(r.left,innerWidth-p.offsetWidth-8)+"px";p.style.top=(r.bottom+4)+"px";
  const apply=()=>{filt[c.k]=[...p.querySelectorAll(".mslist input:checked")].map(i=>i.value);btn._upd();render()};
  p.addEventListener("click",e=>e.stopPropagation());
@@ -231,7 +239,7 @@ function render(){
   if(c.heat)return `<td class="n" style="background:${heat(v/c.heat)}33">${txt}</td>`;
   if(c.n)return `<td class="n">${txt}</td>`;
   if(c.wide)return `<td style="white-space:normal;min-width:260px">${esc(v)}</td>`;
-  if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:${col}" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
+  if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
   return `<td>${esc(v)}</td>`}).join("")+"</tr>").join("");
  document.getElementById("count").textContent=`Showing ${rows.length} of ${DATA.length}`;
  if(typeof applyCols==="function")applyCols();
@@ -251,7 +259,7 @@ function drawCols(){if(!colsDiv)return;
  const tagBtn=(t,user)=>{const ks=tagCols(t),on=ks.filter(k=>!hidden.has(k)).length,m=(CONFIG.tags||{})[t]||{};
   const cls=(on&&on===ks.length?" on":on?" part":"")+(user?" user":"")+(editTag===t?" edit":"");
   const tip=(m.tip?m.tip+" · ":"")+(user?"Your tag · ":"")+ks.length+" column"+(ks.length===1?"":"s")+" · click: show only these · Shift+click: add or remove them";
-  return `<span class="tagb${cls}"${m.color?` style="border-color:${esc(m.color)};color:${esc(m.color)}"`:""}><button data-t="${esc(t)}" title="${esc(tip)}">${user?"✱ ":""}${esc(t)} <span class="cnt">${ks.length}</span></button>`+
+  return `<span class="tagb${cls}"${m.color?` style="border-color:${esc(m.color)};color:color-mix(in srgb,${esc(m.color)} 60%,var(--ink))"`:""}><button data-t="${esc(t)}" title="${esc(tip)}">${user?"✱ ":""}${esc(t)} <span class="cnt">${ks.length}</span></button>`+
    (user?`<button data-e="${esc(t)}" title="Edit which columns this tag holds">✎</button><button data-x="${esc(t)}" title="Delete this tag">×</button>`:"")+`</span>`};
  colsDiv.innerHTML=`<div class="cphead"><a href="#" id="call">All</a> · `+Object.keys(CONFIG.presets||{}).map(p=>`<a href="#" data-p="${esc(p)}">${esc(p)}</a> · `).join("")+`<a href="#" id="corder">Reset column order</a></div>`
   +`<div class="cptags"><span class="lbl">Tags:</span>${Object.keys(SPEC_TAGS).map(t=>tagBtn(t,0)).join("")}${Object.keys(utags).map(t=>tagBtn(t,1)).join("")}<span class="tnew"><input id="tnew" placeholder="New tag" maxlength="40" aria-label="New tag name"><button id="tadd" title="Make a tag from the columns shown now, then tick or untick columns">+ Tag</button></span></div>`
@@ -402,7 +410,7 @@ function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);con
  const srcRow=COLS.filter(c=>c.src).map(c=>`<tr><th>${esc(c.l)}</th>${items.map(d=>`<td>${fmtVal(c,d)}</td>`).join("")}</tr>`).join("");
  cmpModal.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Compare ${items.length} ${CONFIG.rowNoun||"rows"}</div><label style="margin-left:auto;margin-right:12px;font-size:13px"><input type="checkbox" id="cmpdiff" ${only?"checked":""}> Only rows that differ</label><button data-a="x" title="Close (Esc)">×</button></div>
  <div class="cscroll"><table class="ctab"><thead><tr><th></th>${items.map(d=>`<th>${titleOf(d)[0]}<div class="dsub">${titleOf(d)[1]}</div><button data-rm="${esc(rowKey(d))}" title="Remove from compare">Remove</button></th>`).join("")}</tr></thead><tbody>${rows}${srcRow}</tbody></table></div>
- <div class="dnote" style="padding:8px 14px">Bold green = highest value in a number row (no judgement on whether higher is better; costs are not highlighted). Grey rows are the same for every vehicle.</div>`}
+ <div class="dnote" style="padding:8px 14px">Bold green = highest value in a number row (no judgement on whether higher is better; costs are not highlighted). Grey rows are the same for all of them.</div>`}
 // hook into render / view state
 const _afterRender0=afterRender;afterRender=function(){addCmpBoxes();_afterRender0();if(detKey&&dp.classList.contains("open"))openDetail(detKey)};
 const _getState0=getState;getState=function(){const st=_getState0();if(cmp.size)st.c=[...cmp];return st};
@@ -416,7 +424,7 @@ function markDis(){const ix=COLS.map((c,i)=>[c,i]);tb.querySelectorAll("tr[data-
 const _fmtVal0=fmtVal;fmtVal=function(c,d){const h=_fmtVal0(c,d);return d.dis&&d.dis[c.k]?`<span class="dis1" title="${esc(disTitle(c,d))}"><span class="dism">≠</span>${h}</span><div class="dnote">${esc(d.dis[c.k].map(x=>x.s+": "+(c.money?money(c,Number(x.v)):x.v)).join(" · "))}</div>`:h};
 // ---- Keyboard shortcuts ----
 const keysBox=document.getElementById("keys");
-const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],["↑ / ↓","Previous / next row (details panel open)"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
+const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],["↑ / ↓","Previous / next row (row focused, or details panel open)"],["Enter","Open or close the focused row's details; on a header, sort"],["Space","Pick the focused row for Compare"],["Home / End","First / last row"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
 keysBox.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Keyboard shortcuts</div><button data-a="x" title="Close (Esc)">×</button></div><table class="dtab">${KEYS.map(([k,t])=>`<tr><th><kbd>${esc(k)}</kbd></th><td>${esc(t)}</td></tr>`).join("")}</table><div class="dnote" style="padding:8px 14px">Shortcuts are off while you type in a box (except Esc).</div>`;
 keysBox.addEventListener("click",e=>{if(e.target===keysBox||e.target.dataset.a==="x")keysBox.classList.remove("open")});
 document.getElementById("keysbtn").onclick=e=>{e.stopPropagation();keysBox.classList.add("open")};
@@ -434,6 +442,40 @@ document.addEventListener("keydown",e=>{
  else if(k==="m"){if(cmp.size){drawCmp();cmpModal.classList.add("open")}}
  else if(k==="?"){keysBox.classList.toggle("open")}});
 const _afterRender1=afterRender;afterRender=function(){_afterRender1();markDis()};
+// ---- Accessibility: keyboard rows (roving tabindex), sortable headers, aria-sort, dialogs with focus handling ----
+let focusKey=null;
+const rowEl=k=>k==null?null:tb.querySelector(`tr[data-k="${CSS.escape(k)}"]`);
+function rovRows(){const trs=[...tb.querySelectorAll("tr[data-k]")];if(!trs.length)return;
+ const cur=rowEl(focusKey)||rowEl(detKey)||trs[0];trs.forEach(tr=>{tr.tabIndex=tr===cur?0:-1;const d=BYKEY.get(tr.dataset.k);
+  const b=tr.querySelector(".cmpb");if(b&&d)b.setAttribute("aria-label","Compare "+ID.map(k=>d[k]).join(" "))})}
+function focusRow(tr){if(!tr)return;focusKey=tr.dataset.k;rovRows();tr.focus();tr.scrollIntoView({block:"nearest"})}
+tb.addEventListener("focusin",e=>{const tr=e.target.closest("tr[data-k]");if(tr&&focusKey!==tr.dataset.k){focusKey=tr.dataset.k;rovRows()}});
+tb.addEventListener("keydown",e=>{const tr=e.target;if(!tr.matches||!tr.matches("tr[data-k]")||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;let go=null;
+ if(k==="ArrowDown")go=tr.nextElementSibling;else if(k==="ArrowUp")go=tr.previousElementSibling;else if(k==="Home")go=tb.firstElementChild;else if(k==="End")go=tb.lastElementChild;
+ else if(k==="Enter"){e.preventDefault();e.stopPropagation();tr.dataset.k===detKey?closeDetail():openDetail(tr.dataset.k,true);return}
+ else if(k===" "){e.preventDefault();e.stopPropagation();toggleCmp(tr.dataset.k,!cmp.has(tr.dataset.k));return}
+ else return;
+ e.preventDefault();e.stopPropagation();if(!go)return;if(detKey)openDetail(go.dataset.k);focusRow(go)});
+function ariaHead(){[...h.children].forEach((th,i)=>{const c=COLS[i];if(!c)return;
+ const s=c.k===sortK?(sortDir>0?"ascending":"descending"):(!sortK&&c.k===ID[0]?"ascending":null);s?th.setAttribute("aria-sort",s):th.removeAttribute("aria-sort");
+ if(!c.src)th.tabIndex=0;const a=th.querySelector(".arr");if(a)a.setAttribute("aria-hidden","true")})}
+h.addEventListener("keydown",e=>{const th=e.target.closest("th");if(!th||(e.key!=="Enter"&&e.key!==" "))return;e.preventDefault();e.stopPropagation();
+ const i=[...h.children].indexOf(th);th.click();const n=h.children[i];if(n)n.focus()});
+// dialogs: compare and shortcuts are modal (focus trapped); the details panel is not (rows stay usable). Focus returns to where it came from.
+const FOCUSABLE='button:not([disabled]),[href],input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
+function dialog(el,label,modal,close){el.setAttribute("role","dialog");if(modal)el.setAttribute("aria-modal","true");el.setAttribute("aria-label",label);let was=false,back=null;
+ new MutationObserver(()=>{const on=el.classList.contains("open");if(on===was)return;was=on;
+  if(on){back=document.activeElement;setTimeout(()=>{if(el.contains(document.activeElement))return;const f=el.querySelector(modal?FOCUSABLE:'[data-a="x"]')||el.querySelector(FOCUSABLE);if(f)f.focus()},0)}
+  else{const a=document.activeElement;if(a&&a!==document.body&&!el.contains(a))return;let t=back;if(t&&!t.isConnected)t=t.dataset&&t.dataset.k?rowEl(t.dataset.k):null;if(t&&t.focus)t.focus();back=null}}).observe(el,{attributes:true,attributeFilter:["class"]});
+ el.addEventListener("keydown",e=>{if(e.key==="Escape"&&el.classList.contains("open")){e.preventDefault();e.stopPropagation();close();return}if(!modal||e.key!=="Tab")return;const f=[...el.querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent!==null);if(!f.length)return;
+  const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}})}
+dialog(dp,"Row details",false,()=>closeDetail());dialog(cmpModal,"Compare rows",true,()=>cmpModal.classList.remove("open"));dialog(keysBox,"Keyboard shortcuts",true,()=>keysBox.classList.remove("open"));
+// keep focus in the details panel when it re-renders (stepping rows), and return it to the current row on close
+const _openDetail0=openDetail;openDetail=function(k,fromKey){const a=document.activeElement,inP=dp.contains(a),sel=inP&&a.dataset.a?`[data-a="${a.dataset.a}"]`:null;
+ _openDetail0(k);const d=BYKEY.get(k);if(d)dp.setAttribute("aria-label","Details: "+ID.map(x=>d[x]).join(" "));
+ if(inP){const n=(sel&&dp.querySelector(sel))||dp.querySelector('[data-a="x"]');if(n&&!n.disabled)n.focus();else dp.querySelector('[data-a="x"]').focus()}};
+const _closeDetail0=closeDetail;closeDetail=function(){const k=detKey,a=document.activeElement,inP=dp.contains(a)||a===document.body;_closeDetail0();if(inP){const tr=rowEl(k);if(tr)focusRow(tr)}};
+const _afterRender2=afterRender;afterRender=function(){_afterRender2();rovRows();ariaHead()};
 // ---- Column histogram on header hover (number columns, filtered rows; click a bar to filter to it) ----
 let histPop=null,histT=0,histHideT=0;
 function hideHist(){if(histPop){histPop.remove();histPop=null}}
@@ -464,7 +506,7 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
  const fd=s=>new Date(s+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
  const age=Math.floor((Date.now()-new Date(META.asOf+"T12:00:00"))/864e5);const ago=age<=0?"today":age===1?"1 day ago":age+" days ago";
  el.className="fresh"+(age>90?" old":age>30?" aging":"");
- el.innerHTML=`Data as of <b>${fd(META.asOf)}</b> (${ago})${age>30?" · may be out of date after game updates":""} · fetched: `+Object.entries(META.sources).map(([k,v])=>`${esc(k)} ${fd(v)}`).join(" · ");
+ el.innerHTML=`Data as of <b>${fd(META.asOf)}</b> (${ago})${age>30?" · may be out of date":""} · fetched: `+Object.entries(META.sources).map(([k,v])=>`${esc(k)} ${fd(v)}`).join(" · ");
  el.title="Last Checked (column, details panel) = the latest fetch date among the sources that row cites."})();
 // ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match}} or {label, tip, preset}; optional id = legacy view-link key ----
 const TOGGLES=(CONFIG.toggles||[]).filter(t=>t.filter||(CONFIG.presets||{})[t.preset]).map((t,i)=>{const o=Object.assign({},t,{i});

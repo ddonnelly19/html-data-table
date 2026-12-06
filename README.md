@@ -15,12 +15,12 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 - Shareable views: the whole view is in the URL; save named views
 - Export ▾ CSV / JSON / Markdown of exactly what's shown
 - Provenance: per-row source links, status, cells where sources disagree, data-as-of and per-row "last checked" dates
-- Keyboard shortcuts (`?` lists them)
+- Keyboard shortcuts (`?` lists them) and full keyboard use of rows, headers and dialogs; WCAG AA contrast in light and dark, checked with axe-core in the self-test
 
 ## Use
 ```sh
 python build.py examples/planets/spec.json examples/planets/data.json out.html
-npm install            # installs Playwright for the self-test
+npm install            # installs Playwright and axe-core for the self-test
 npx playwright install chromium
 node selftest.js out.html --shots shots/
 ```
