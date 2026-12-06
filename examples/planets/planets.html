@@ -35,7 +35,22 @@ tbody tr:hover{background:color-mix(in srgb,var(--acc) 7%,transparent)}
 td a{color:var(--acc);text-decoration:none}
 .hint{color:var(--mute);font-size:12px;padding:0 24px 16px}
 .hide{display:none}
-#cols label{display:block;white-space:nowrap;font-size:13px}
+#cols label{display:block;white-space:nowrap;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+#cols .ctg{color:var(--mute);font-size:11px}
+/* column tags */
+#cols .cphead,#cols .cptags,#cols .cpedit{column-span:all;margin-bottom:8px}
+.cptags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cptags .lbl{color:var(--mute);font-size:12px}
+.tagb{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tagb button{font:inherit;font-size:12px;padding:2px 8px;border:0;background:var(--card);color:inherit;cursor:pointer}
+.tagb button+button{padding:2px 6px;color:var(--mute);border-left:1px solid var(--line)}
+.tagb.part button[data-t]{background:color-mix(in srgb,var(--acc) 7%,var(--card))}
+.tagb.on{border-color:var(--acc)}.tagb.on button[data-t]{background:color-mix(in srgb,var(--acc) 16%,var(--card))}
+.tagb.user{border-style:dashed}.tagb.edit{box-shadow:0 0 0 2px var(--acc)}
+.tagb .cnt{color:var(--mute);font-size:11px}
+.tnew{display:inline-flex;gap:4px}
+.tnew input,.tnew button,.cpedit button{font:inherit;font-size:12px;padding:2px 8px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--ink)}
+.tnew input{width:110px}.tnew button,.cpedit button{cursor:pointer}
+.cpedit{padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--acc) 10%,var(--card));font-size:12px}
 button.ms{width:100%;min-width:70px;text-align:left;font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button.ms::after{content:" ▾";color:var(--mute)}
 button.ms.on{border-color:var(--acc);color:var(--acc)}
@@ -118,7 +133,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 </header>
 <div class="bar">
 <input type="search" id="q" placeholder="Search all columns…"><span id="toggles" style="display:contents"></span>
-<details id="colpick" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)">Columns</summary><div id="cols" style="position:absolute;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;columns:3;width:560px;box-shadow:0 6px 20px rgba(0,0,0,.15)"></div></details>
+<details id="colpick" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)">Columns</summary><div id="cols" style="position:absolute;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;columns:3;width:620px;max-width:94vw;box-shadow:0 6px 20px rgba(0,0,0,.15)"></div></details>
 <details id="views" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Share or save the current filters, sort and columns">Views ▾</summary><div class="vpop">
 <div class="vmute">Link to this exact view (filters, sort, columns, frozen columns):</div>
 <div class="vrow"><input id="vurl" readonly><button id="vcopy">Copy link</button></div>
@@ -133,13 +148,13 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 </div>
 <div class="wrap"><table id="t"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
-<div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<br><br><b>How to use:</b> click a header to sort (third click resets), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> for a histogram; click a bar to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</div>
+<div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<br><br><b>How to use:</b> click a header to sort (third click resets), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> for a histogram; click a bar to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</div>
 <script>
 // Generic data table template. build.py fills the placeholders listed in the README.
 const DATA=[{"name": "Mercury", "type": "Terrestrial", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 4879, "grav": 3.7, "day": 4222.6, "dist": 57.9, "per": 88.0, "temp": 167, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Venus", "type": "Terrestrial", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 12104, "grav": 8.9, "day": 2802.0, "dist": 108.2, "per": 224.7, "temp": 464, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Earth", "type": "Terrestrial", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 12756, "grav": 9.8, "day": 24.0, "dist": 149.6, "per": 365.2, "temp": 15, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Mars", "type": "Terrestrial", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 6792, "grav": 3.7, "day": 24.7, "dist": 228.0, "per": 687.0, "temp": -65, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Jupiter", "type": "Gas giant", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 142984, "grav": 23.1, "day": 9.9, "dist": 778.5, "per": 4331, "temp": -110, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Saturn", "type": "Gas giant", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 120536, "grav": 9.0, "day": 10.7, "dist": 1432.0, "per": 10747, "temp": -140, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Uranus", "type": "Ice giant", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 51118, "grav": 8.7, "day": 17.2, "dist": 2867.0, "per": 30589, "temp": -195, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Neptune", "type": "Ice giant", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 49528, "grav": 11.0, "day": 16.1, "dist": 4515.0, "per": 59800, "temp": -200, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}, {"name": "Pluto", "type": "Dwarf planet", "status": "Single source", "note": "Values from the NASA Planetary Fact Sheet only", "dia": 2376, "grav": 0.6, "day": 153.3, "dist": 5906.4, "per": 90560, "temp": -225, "src": [{"n": "NASA Planetary Fact Sheet", "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"}], "chk": "2026-12-06"}];
 const META={"asOf": "2026-12-06", "sources": {"NASA Planetary Fact Sheet": "2026-12-06"}};
-const CONFIG={"key": "planets", "idCols": ["name"], "fileName": "planets", "presets": {"Orbit": ["name", "type", "dist", "per", "day"]}, "status": {"col": "status", "colors": [["^Verified", "#2f9e44"], ["disagree", "#ae3ec9"], [".", "#868e96"]]}, "freeze": 1, "compareMax": 4, "rowNoun": "bodies", "toggles": [{"label": "Giant planets only", "tip": "Gas giants and ice giants", "filter": {"col": "type", "match": "giant$"}}, {"label": "Orbit columns only", "preset": "Orbit"}]};
-const COLS=[{"k": "name", "l": "Name"}, {"k": "type", "l": "Type", "sel": 1}, {"k": "status", "l": "Data Status", "sel": 1}, {"k": "dia", "l": "Diameter (km)", "n": 1, "int": 1}, {"k": "grav", "l": "Gravity (m/s²)", "n": 1, "heat": 25, "tip": "Surface gravity at the equator (m/s²)"}, {"k": "day", "l": "Length of Day (h)", "n": 1}, {"k": "dist", "l": "Distance from Sun (10⁶ km)", "n": 1}, {"k": "per", "l": "Orbital Period (days)", "n": 1}, {"k": "temp", "l": "Mean Temperature (°C)", "n": 1, "int": 1}, {"k": "chk", "l": "Last Checked", "sel": 1, "dh": 1}, {"k": "src", "l": "Sources", "src": 1}];
+const CONFIG={"key": "planets", "idCols": ["name"], "fileName": "planets", "presets": {"Overview": ["name", "type", "dia", "dist", "temp"]}, "status": {"col": "status", "colors": [["^Verified", "#2f9e44"], ["disagree", "#ae3ec9"], [".", "#868e96"]]}, "freeze": 1, "compareMax": 4, "rowNoun": "bodies", "tags": {"Physical": {"tip": "Size, gravity and temperature"}, "Orbit": {"tip": "Distance, year and day length"}, "Provenance": {"tip": "Data status and sources", "color": "#868e96"}}, "toggles": [{"label": "Giant planets only", "tip": "Gas giants and ice giants", "filter": {"col": "type", "match": "giant$"}}, {"label": "Overview columns only", "preset": "Overview"}]};
+const COLS=[{"k": "name", "l": "Name"}, {"k": "type", "l": "Type", "sel": 1}, {"k": "status", "l": "Data Status", "sel": 1, "tags": ["Provenance"]}, {"k": "dia", "l": "Diameter (km)", "n": 1, "int": 1, "tags": ["Physical"]}, {"k": "grav", "l": "Gravity (m/s²)", "n": 1, "heat": 25, "tags": ["Physical"], "tip": "Surface gravity at the equator (m/s²)"}, {"k": "day", "l": "Length of Day (h)", "n": 1, "tags": ["Orbit"]}, {"k": "dist", "l": "Distance from Sun (10⁶ km)", "n": 1, "tags": ["Orbit"]}, {"k": "per", "l": "Orbital Period (days)", "n": 1, "tags": ["Orbit"]}, {"k": "temp", "l": "Mean Temperature (°C)", "n": 1, "int": 1, "tags": ["Physical"]}, {"k": "chk", "l": "Last Checked", "sel": 1, "dh": 1}, {"k": "src", "l": "Sources", "src": 1, "tags": ["Provenance"]}];
 const K=s=>CONFIG.key+s,ID=CONFIG.idCols,STATUS=CONFIG.status&&CONFIG.status.col;
 const statusColor=v=>{for(const [re,col] of (CONFIG.status&&CONFIG.status.colors)||[])if(new RegExp(re).test(v))return col;return "#868e96"};
 const titleOf=d=>[esc(ID.slice(0,2).map(k=>d[k]).join(" ")),esc(ID.slice(2).map(k=>d[k]).join(" "))];
@@ -149,11 +164,20 @@ const h=document.querySelector("tr.h"),f=document.querySelector("tr.f"),tb=docum
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const heat=f=>f<0.3?"#e03131":f<0.5?"#f08c00":f<0.65?"#fab005":f<0.8?"#74b816":"#2f9e44";
 const DEFAULT_ORDER=COLS.map(c=>c.k);
+// Column tags. Spec tags: COLS[i].tags (+ optional CONFIG.tags {name: {tip, color}}). User tags: {name: [keys]}, saved per table and carried in views and the URL.
+const CK=new Set(DEFAULT_ORDER);
+const SPEC_TAGS=(()=>{const o={};Object.keys(CONFIG.tags||{}).forEach(t=>o[t]=[]);COLS.forEach(c=>(c.tags||[]).forEach(t=>(o[t]=o[t]||[]).push(c.k)));return o})();
+const cleanTags=o=>{const r={};if(o&&typeof o==="object"&&!Array.isArray(o))for(const [t,ks] of Object.entries(o)){const n=String(t).trim().slice(0,40);if(n&&!SPEC_TAGS[n]&&Array.isArray(ks))r[n]=DEFAULT_ORDER.filter(k=>ks.includes(k))}return r};
+let utags=cleanTags((()=>{try{return JSON.parse(localStorage.getItem(K("tags"))||"{}")}catch(e){return {}}})());
+const saveTags=()=>localStorage.setItem(K("tags"),JSON.stringify(utags));
+const tagCols=t=>SPEC_TAGS[t]||utags[t]||[];
+const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>SPEC_TAGS[t].includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
+const thTitle=c=>[c.tip,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src?"Drag to move":"Click to sort · drag to move"].filter(Boolean).join(" · ");
 (function(){const saved=JSON.parse(localStorage.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
 let dragK=null;
 function buildHeader(){h.innerHTML="";f.innerHTML="";
 COLS.forEach(c=>{
- const th=document.createElement("th");th.textContent=c.l;if(c.n)th.className="n";th.draggable=true;th.title="Click to sort · drag to move";if(c.badge){th.insertAdjacentHTML("beforeend",badge(c));if(c.badge.tip)th.title=c.badge.tip+" · click to sort · drag to move"}if(c.tip)th.title=c.tip+" · click to sort · drag to move";
+ const th=document.createElement("th");th.textContent=c.l;if(c.n)th.className="n";th.draggable=true;th.title=thTitle(c);if(c.badge)th.insertAdjacentHTML("beforeend",badge(c));
  if(!c.src)th.onclick=()=>{if(sortK===c.k){if((c.n&&sortDir>0)||(!c.n&&sortDir<0)){sortK=null;sortDir=1}else sortDir=-sortDir}else{sortK=c.k;sortDir=c.n?-1:1}render()};
  th.addEventListener("dragstart",e=>{dragK=c.k;e.dataTransfer.effectAllowed="move";th.style.opacity=".4"});
  th.addEventListener("dragend",()=>{th.style.opacity="";dragK=null});
@@ -194,7 +218,7 @@ function render(){
   return COLS.every(c=>{const e=filt[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||e.includes(String(d[c.k]));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);return String(d[c.k]).toLowerCase().includes(e.toLowerCase())})});
  const mk=x=>x==="—"?"\uffff":x;const dflt=(a,b)=>{for(const k of ID){const r=String(mk(a[k]??"—")).localeCompare(String(mk(b[k]??"—")),undefined,{numeric:true});if(r)return r}return 0};
  if(!sortK)rows.sort(dflt);else rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;const r=typeof x==="number"?x-y:String(x).localeCompare(String(y));return r*sortDir||dflt(a,b)});
- [...h.children].forEach((th,i)=>{const c=COLS[i];th.innerHTML=esc(c.l)+badge(c)+(c.k===sortK||(!sortK&&ID.includes(c.k))?`<span class="arr">${!sortK?"▲":sortDir>0?"▲":"▼"}</span>`:"")});
+ [...h.children].forEach((th,i)=>{const c=COLS[i];th.title=thTitle(c);th.innerHTML=esc(c.l)+badge(c)+(c.k===sortK||(!sortK&&ID.includes(c.k))?`<span class="arr">${!sortK?"▲":sortDir>0?"▲":"▼"}</span>`:"")});
  window._shown=rows;
  if(typeof buildSummary==="function")buildSummary(rows);
  tb.innerHTML=rows.map(d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
@@ -214,13 +238,42 @@ document.getElementById("q").oninput=render;
 document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortK=null;sortDir=1;f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
 var hidden=new Set(JSON.parse(localStorage.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
 function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>hidden.has(c.k)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
-const colsDiv=document.getElementById("cols");
-let setPreset=null;
-if(colsDiv){colsDiv.innerHTML=`<div style="column-span:all;margin-bottom:6px"><a href="#" id="call">All</a> · `+Object.keys(CONFIG.presets||{}).map(p=>`<a href="#" data-p="${esc(p)}">${esc(p)}</a> · `).join("")+`<a href="#" id="corder">Reset column order</a></div>`+COLS.map(c=>`<label${c.tip?` title="${esc(c.tip)}"`:""}><input type="checkbox" data-k="${c.k}" ${hidden.has(c.k)?"":"checked"}> ${esc(c.l)}</label>`).join("");
- colsDiv.addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)return;e.target.checked?hidden.delete(k):hidden.add(k);localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));applyCols()});
- const setAll=keep=>{hidden.clear();COLS.forEach(c=>{if(keep&&!keep.includes(c.k))hidden.add(c.k)});colsDiv.querySelectorAll("input").forEach(i=>i.checked=!hidden.has(i.dataset.k));localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));applyCols()};
- document.getElementById("call").onclick=e=>{e.preventDefault();setAll(null)};document.getElementById("corder").onclick=e=>{e.preventDefault();localStorage.removeItem(K("order"));COLS.sort((x,y)=>DEFAULT_ORDER.indexOf(x.k)-DEFAULT_ORDER.indexOf(y.k));buildHeader();render()}; colsDiv.querySelectorAll("a[data-p]").forEach(a=>a.onclick=e=>{e.preventDefault();setAll(CONFIG.presets[a.dataset.p])});
- setPreset=setAll;
+// ---- Columns picker: All, presets, tags (click: show only; Shift+click: add or remove), user tags ----
+const colsDiv=document.getElementById("cols");let editTag=null;
+const saveHidden=()=>localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));
+function setAll(keep){hidden.clear();COLS.forEach(c=>{if(keep&&!keep.includes(c.k))hidden.add(c.k)});saveHidden();drawCols();applyCols()}
+function showTag(t,add){const ks=tagCols(t);if(!add)return setAll([...ID,...ks]);
+ const allOn=ks.length&&ks.every(k=>!hidden.has(k));ks.forEach(k=>{if(allOn&&!ID.includes(k))hidden.add(k);else hidden.delete(k)});saveHidden();drawCols();applyCols()}
+function drawCols(){if(!colsDiv)return;
+ const a=document.activeElement;let ak="";if(a&&colsDiv.contains(a))ak=a.id?"#"+a.id:["k","t","e","x","p"].filter(d=>a.dataset[d]!==undefined).map(d=>`[data-${d}="${CSS.escape(a.dataset[d])}"]`).join("");
+ const tagBtn=(t,user)=>{const ks=tagCols(t),on=ks.filter(k=>!hidden.has(k)).length,m=(CONFIG.tags||{})[t]||{};
+  const cls=(on&&on===ks.length?" on":on?" part":"")+(user?" user":"")+(editTag===t?" edit":"");
+  const tip=(m.tip?m.tip+" · ":"")+(user?"Your tag · ":"")+ks.length+" column"+(ks.length===1?"":"s")+" · click: show only these · Shift+click: add or remove them";
+  return `<span class="tagb${cls}"${m.color?` style="border-color:${esc(m.color)};color:${esc(m.color)}"`:""}><button data-t="${esc(t)}" title="${esc(tip)}">${user?"✱ ":""}${esc(t)} <span class="cnt">${ks.length}</span></button>`+
+   (user?`<button data-e="${esc(t)}" title="Edit which columns this tag holds">✎</button><button data-x="${esc(t)}" title="Delete this tag">×</button>`:"")+`</span>`};
+ colsDiv.innerHTML=`<div class="cphead"><a href="#" id="call">All</a> · `+Object.keys(CONFIG.presets||{}).map(p=>`<a href="#" data-p="${esc(p)}">${esc(p)}</a> · `).join("")+`<a href="#" id="corder">Reset column order</a></div>`
+  +`<div class="cptags"><span class="lbl">Tags:</span>${Object.keys(SPEC_TAGS).map(t=>tagBtn(t,0)).join("")}${Object.keys(utags).map(t=>tagBtn(t,1)).join("")}<span class="tnew"><input id="tnew" placeholder="New tag" maxlength="40" aria-label="New tag name"><button id="tadd" title="Make a tag from the columns shown now, then tick or untick columns">+ Tag</button></span></div>`
+  +(editTag?`<div class="cpedit">Editing <b>✱ ${esc(editTag)}</b>: tick the columns it holds. <button id="tdone">Done</button></div>`:"")
+  +DEFAULT_ORDER.map(k=>{const c=COLS.find(x=>x.k===k),tg=tagsOf(k),on=editTag?utags[editTag].includes(k):!hidden.has(k);
+   return `<label title="${esc(c.l+(c.tip?" · "+c.tip:"")+(tg.length?" · Tags: "+tg.join(", "):""))}"><input type="checkbox" data-k="${esc(k)}" ${on?"checked":""}> ${esc(c.l)}${tg.length?` <span class="ctg">${tg.map(esc).join(", ")}</span>`:""}</label>`}).join("");
+ if(ak){const n=colsDiv.querySelector(ak);if(n)n.focus()}}
+function addTag(){const i=document.getElementById("tnew"),n=i.value.trim().slice(0,40);if(!n){i.focus();return}
+ if(SPEC_TAGS[n]){i.value="";i.placeholder="Name in use";i.focus();return}
+ if(!utags[n])utags[n]=DEFAULT_ORDER.filter(k=>!hidden.has(k));editTag=n;saveTags();drawCols();render()}
+if(colsDiv){drawCols();
+ colsDiv.addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)return;
+  if(editTag){const on=new Set(utags[editTag]);e.target.checked?on.add(k):on.delete(k);utags[editTag]=DEFAULT_ORDER.filter(x=>on.has(x));saveTags();drawCols();render();return}
+  e.target.checked?hidden.delete(k):hidden.add(k);saveHidden();drawCols();applyCols()});
+ colsDiv.addEventListener("click",e=>{const t=e.target.closest("a,button");if(!t)return;e.preventDefault();const d=t.dataset;
+  if(t.id==="call")setAll(null);
+  else if(t.id==="corder"){localStorage.removeItem(K("order"));COLS.sort((x,y)=>DEFAULT_ORDER.indexOf(x.k)-DEFAULT_ORDER.indexOf(y.k));buildHeader();render()}
+  else if(d.p!==undefined)setAll(CONFIG.presets[d.p]);
+  else if(d.t!==undefined)showTag(d.t,e.shiftKey);
+  else if(d.e!==undefined){editTag=editTag===d.e?null:d.e;drawCols()}
+  else if(d.x!==undefined){delete utags[d.x];if(editTag===d.x)editTag=null;saveTags();drawCols();render()}
+  else if(t.id==="tadd")addTag();
+  else if(t.id==="tdone"){editTag=null;drawCols()}});
+ colsDiv.addEventListener("keydown",e=>{if(e.target.id==="tnew"&&e.key==="Enter"){e.preventDefault();addTag()}});
 }
 document.getElementById("csv").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));const q=v=>{const s=v==null?"":String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>s.n+": "+s.u).join("; ");if(c.k===STATUS&&d.note)return v+" ("+d.note+")";return v};
@@ -260,14 +313,14 @@ const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortK)st.s=[sortK,sortDir];if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
- if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;return st}
+ if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(Object.keys(utags).length)st.t=utags;return st}
 function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
  sortK=st.s&&COLS.some(c=>c.k===st.s[0])?st.s[0]:null;sortDir=st.s?(st.s[1]<0?-1:1):1;
  const ord=Array.isArray(st.o)?st.o:DEFAULT_ORDER;const pos=k=>{const i=ord.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((a,b)=>pos(a.k)-pos(b.k));
  if(st.o)localStorage.setItem(K("order"),JSON.stringify(COLS.map(c=>c.k)));else localStorage.removeItem(K("order"));
  hidden.clear();(st.h||[]).forEach(k=>hidden.add(k));localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));
- document.querySelectorAll("#cols input[data-k]").forEach(i=>i.checked=!hidden.has(i.dataset.k));
+ if(st.t){Object.assign(utags,cleanTags(st.t));saveTags()}editTag=null;drawCols();
  frz=st.z??DEF_FRZ;frzSel.value=String(frz);localStorage.setItem(K("freeze"),frz);
  smOn=st.sm!==0;smBox.checked=smOn;localStorage.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
  closeMS();buildHeader();render()}
@@ -412,7 +465,7 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
  el.innerHTML=`Data as of <b>${fd(META.asOf)}</b> (${ago})${age>30?" · may be out of date after game updates":""} · fetched: `+Object.entries(META.sources).map(([k,v])=>`${esc(k)} ${fd(v)}`).join(" · ");
  el.title="Last Checked (column, details panel) = the latest fetch date among the sources that row cites."})();
 // ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match}} or {label, tip, preset}; optional id = legacy view-link key ----
-const TOGGLES=(CONFIG.toggles||[]).map((t,i)=>{const o=Object.assign({},t,{i});
+const TOGGLES=(CONFIG.toggles||[]).filter(t=>t.filter||(CONFIG.presets||{})[t.preset]).map((t,i)=>{const o=Object.assign({},t,{i});
  if(t.filter){const re=new RegExp(t.filter.match);o.vals=[...new Set(DATA.map(d=>d[t.filter.col]).filter(v=>v!=null&&re.test(String(v))).map(String))].sort()}return o});
 function toggleOn(t){if(t.filter){const v=filt[t.filter.col]||[];return Array.isArray(v)&&v.length===t.vals.length&&t.vals.every(x=>v.includes(x))}
  const keep=CONFIG.presets&&CONFIG.presets[t.preset]||[];return COLS.every(c=>keep.includes(c.k)?!hidden.has(c.k):hidden.has(c.k))}
@@ -421,7 +474,7 @@ function syncToggles(){document.querySelectorAll("#toggles input[data-t]").forEa
  box.innerHTML=TOGGLES.map(t=>`<label${t.tip?` title="${esc(t.tip)}"`:""}><input type="checkbox" data-t="${t.i}"> ${esc(t.label)}</label>`).join("");
  box.addEventListener("change",e=>{const t=TOGGLES[+e.target.dataset.t];if(!t)return;const on=e.target.checked;
   if(t.filter){if(on)filt[t.filter.col]=[...t.vals];else delete filt[t.filter.col];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()}
-  else if(setPreset)setPreset(on?CONFIG.presets[t.preset]:null)});
+  else setAll(on?CONFIG.presets[t.preset]:null)});
  const _ar=afterRender;afterRender=function(){_ar();syncToggles()};
  const _as=applyState;applyState=function(st){st=st||{};const add={};TOGGLES.forEach(t=>{if(t.id&&st[t.id]&&t.filter&&!(st.f&&st.f[t.filter.col]))add[t.filter.col]=[...t.vals]});
   if(Object.keys(add).length)st=Object.assign({},st,{f:Object.assign({},st.f,add)});_as(st)};

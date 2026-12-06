@@ -25,6 +25,7 @@ Apply all of this unless the user says otherwise for a specific table.
 - Sort: click a header (third click resets). The default sort is the identity columns (`CONFIG.idCols`), not a stat. Blanks sort last.
 - Filters in a second header row. Choice columns (`sel`) get a multi-select popover with search, Select all/Clear and counts. Number columns take `>7`, `<=5.5`, `6-8` or an exact value. Plus a global search and Clear filters.
 - Columns picker with presets (`CONFIG.presets`), drag-to-reorder headers, and "Reset column order", all saved in localStorage under `CONFIG.key`.
+- Column tags: give columns `tags` so the picker shows a toggle per tag (click: only that tag's columns plus the identity columns; Shift+click: add or remove them). Users can make their own tags (named from the columns shown, then edited by ticking columns); these are saved per table and carried in named views and view links. Tag related columns on any table with more than about 12 columns.
 - Scroll box sized to the window, so the horizontal scrollbar always shows. Header and filter rows are sticky.
 - Number cells tinted by value band (`heat: 10` or `heat: 1000` = scale max). No bars in cells.
 - Export ▾ menu: CSV (with BOM), JSON (keyed by label, "—" as null, links as {name,url}) and Markdown. It exports the filtered rows in sort order and only the visible columns in their order. The file name is `CONFIG.fileName` plus the date.
@@ -35,8 +36,8 @@ Apply all of this unless the user says otherwise for a specific table.
 - Keyboard: `/` search, `c` columns, `v` views, `e` export, `f` freeze, `s` summary, `m` compare, `?` list, Esc closes. Shortcuts are off while typing.
 
 ## Column flags (COLS)
-CONFIG: `key` (localStorage prefix), `idCols` (unique identity columns, default sort), `fileName`, `presets` ({name: [keys]}), `status` ({col, colors: [[regex, color]]}), `freeze`, `compareMax`, `rowNoun`, `toggles` (toolbar checkboxes, see below).
+CONFIG: `key` (localStorage prefix), `idCols` (unique identity columns, default sort), `fileName`, `presets` ({name: [keys]}), `tags` ({name: {tip, color}}, optional: order, tooltip and color for column tags), `status` ({col, colors: [[regex, color]]}), `freeze`, `compareMax`, `rowNoun`, `toggles` (toolbar checkboxes, see below).
 
-`k` key, `l` label, `n` number, `int` whole number, `money` ($), `dec` decimals, `heat` tint scale max, `sel` choice filter, `wide` wrapping text, `src` source links, `dh` hidden by default, `tip` header hover text (no visible label; also on the column picker), `badge: {t, tip}` visible header tag.
+`k` key, `l` label, `n` number, `int` whole number, `money` ($), `dec` decimals, `heat` tint scale max, `sel` choice filter, `wide` wrapping text, `src` source links, `dh` hidden by default, `tip` header hover text (no visible label; also on the column picker), `badge: {t, tip}` visible header badge, `tags: [names]` column tags for the picker.
 
-`toggles`: a list of toolbar checkboxes, each `{label, tip?, filter: {col, match}}` (ticks every value of that choice column matching the regex, as a normal column filter, so it is part of view links) or `{label, tip?, preset}` (shows that column preset; unticking shows all columns). The box stays in sync when the user changes the filter or columns by hand. Optional `id`: a filter toggle also applies when an old view link carries `{"<id>": 1}`.
+`toggles`: a list of toolbar checkboxes, each `{label, tip?, filter: {col, match}}` (ticks every value of that choice column matching the regex, as a normal column filter, so it is part of view links) or `{label, tip?, preset}` (shows that column preset; unticking shows all columns; skipped if the preset does not exist). The box stays in sync when the user changes the filter or columns by hand. Optional `id`: a filter toggle also applies when an old view link carries `{"<id>": 1}`.

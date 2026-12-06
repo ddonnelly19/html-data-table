@@ -46,6 +46,25 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  await p.keyboard.press('/');ok('shortcut /',await p.evaluate(()=>document.activeElement.id==='q'));await p.keyboard.press('Escape');
  await p.keyboard.press('c');ok('shortcut c',await p.evaluate(()=>document.getElementById('colpick').open));await p.keyboard.press('Escape');
  await p.keyboard.press('?');ok('shortcut ?',await p.evaluate(()=>keys.classList.contains('open')));await p.keyboard.press('Escape');
+ // column tags: spec tag shows only its columns (+ identity); user tag create/edit/apply/link/delete
+ const vis=()=>p.evaluate(()=>COLS.filter(c=>!hidden.has(c.k)).map(c=>c.k).sort().join());
+ await p.click('#colpick summary');
+ const st1=await p.evaluate(()=>Object.keys(SPEC_TAGS).find(t=>SPEC_TAGS[t].length));
+ if(st1){await p.click(`#cols button[data-t="${st1}"]`);
+  ok('spec tag shows its columns',await vis()===await p.evaluate(t=>[...new Set([...ID,...SPEC_TAGS[t]])].sort().join(),st1),st1);
+  await p.click(`#cols button[data-t="${st1}"]`,{modifiers:['Shift']});ok('Shift+click tag hides its columns',await p.evaluate(t=>SPEC_TAGS[t].every(k=>ID.includes(k)||hidden.has(k)),st1))}
+ await p.click('#call');
+ const drop=await p.evaluate(()=>COLS.find(c=>!ID.includes(c.k)).k);
+ await p.fill('#tnew','Selftest');await p.press('#tnew','Enter');
+ ok('new tag from shown columns',await p.evaluate(()=>!!utags.Selftest&&utags.Selftest.length===COLS.filter(c=>!hidden.has(c.k)).length&&editTag==='Selftest'));
+ await p.uncheck(`#cols input[data-k="${drop}"]`);await p.click('#tdone');
+ ok('edit tag columns',await p.evaluate(k=>!utags.Selftest.includes(k)&&!hidden.has(k)&&editTag===null,drop));
+ await p.click('#cols button[data-t="Selftest"]');ok('user tag shows its columns',await p.evaluate(k=>hidden.has(k)||ID.includes(k),drop));
+ const thref=await p.evaluate(()=>location.href);const c2=await b.newContext();const p3=await c2.newPage();await p3.goto(thref);
+ ok('user tag in view link',await p3.evaluate(()=>!!utags.Selftest&&JSON.parse(localStorage.getItem(CONFIG.key+'tags')||'{}').Selftest!==undefined));await c2.close();
+ if(shots)await p.screenshot({path:path.join(shots,'tags.png')});
+ await p.click('#cols button[data-x="Selftest"]');ok('delete tag',await p.evaluate(()=>!utags.Selftest&&!document.querySelector('#cols button[data-t="Selftest"]')&&!location.hash.includes('Selftest')));
+ await p.click('#call');await p.keyboard.press('Escape');
  // freeze + summary toggles
  await p.selectOption('#frz','1');ok('freeze 1',await p.evaluate(()=>document.querySelectorAll('#t thead tr.h th.fz').length===1));
  await p.uncheck('#smry');ok('summary off',await p.evaluate(()=>getComputedStyle(document.querySelector('#t tfoot')).display==='none'));await p.check('#smry');await p.selectOption('#frz',String(await p.evaluate(()=>CONFIG.freeze??3)));
