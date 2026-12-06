@@ -1,0 +1,32 @@
+name: selftest
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build example and run self-test (with screenshots)
+        run: npm run test:ci
+      - name: Committed example matches the template
+        run: git diff --exit-code -- examples/planets/planets.html || { echo "::error::examples/planets/planets.html is stale. Run 'npm run example' and commit it."; exit 1; }
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-shots
+          path: shots/
+          if-no-files-found: ignore
