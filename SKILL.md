@@ -37,4 +37,4 @@ Apply all of this unless the user says otherwise for a specific table.
 ## Column flags (COLS)
 CONFIG: `key` (localStorage prefix), `idCols` (unique identity columns, default sort), `fileName`, `presets` ({name: [keys]}), `status` ({col, colors: [[regex, color]]}), `freeze`, `compareMax`, `rowNoun`.
 
-`k` key, `l` label, `n` number, `int` whole number, `money` ($), `dec` decimals, `heat` tint scale max, `sel` choice filter, `wide` wrapping text, `src` source links, `dh` hidden by default, `badge: {t, tip}` header tag.
+`k` key, `l` label, `n` number, `int` whole number, `money` (`1` for "$1,234", or a unit string shown after the number, e.g. `"CR"` for "51,750 CR"), `dec` decimals, `heat` tint scale max, `sel` choice filter, `wide` wrapping text, `src` source links (`empty`: text for a row with no links, default an "original data" tag), `dh` hidden by default, `badge: {t, tip}` header tag.

@@ -147,6 +147,8 @@ const badge=c=>c.badge?`<span class="wk" title="${esc(c.badge.tip||"")}">${esc(c
 let sortK=null,sortDir=1;const filt={};
 const h=document.querySelector("tr.h"),f=document.querySelector("tr.f"),tb=document.querySelector("tbody");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// money: 1 gives "$1,234"; a unit string goes after the number, e.g. money:"CR" gives "51,750 CR"
+const money=(c,v)=>{const t=Math.round(v).toLocaleString("en-US");return typeof c.money==="string"?t+" "+c.money:"$"+t};
 const heat=f=>f<0.3?"#e03131":f<0.5?"#f08c00":f<0.65?"#fab005":f<0.8?"#74b816":"#2f9e44";
 const DEFAULT_ORDER=COLS.map(c=>c.k);
 (function(){const saved=JSON.parse(localStorage.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
@@ -198,9 +200,9 @@ function render(){
  window._shown=rows;
  if(typeof buildSummary==="function")buildSummary(rows);
  tb.innerHTML=rows.map(d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
-  if(c.src)return "<td>"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):'<span class="tag">original data</span>')+"</td>";
+  if(c.src)return "<td>"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
-  if(c.money)return `<td class="n">$${v.toLocaleString("en-US")}</td>`;
+  if(c.money)return `<td class="n">${money(c,v)}</td>`;
   const txt=c.n?(c.int?v.toLocaleString("en-US"):v.toFixed(c.dec??1)):"";
   if(c.heat)return `<td class="n" style="background:${heat(v/c.heat)}33">${txt}</td>`;
   if(c.n)return `<td class="n">${txt}</td>`;
@@ -228,7 +230,7 @@ document.getElementById("json").onclick=()=>{const cols=COLS.filter(c=>!hidden.h
  const out=window._shown.map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});return o});
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
 document.getElementById("md").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));const cell=v=>(v==null?"—":String(v)).replace(/\|/g,"\\|").replace(/[\r\n]+/g," ");
- const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>"["+s.n+"]("+s.u+")").join(", ");if(c.money&&v!=null)return "$"+v.toLocaleString("en-US");if(c.n&&!c.int&&v!=null)return v.toFixed(c.dec??1);return v};
+ const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>"["+s.n+"]("+s.u+")").join(", ");if(c.money&&v!=null)return money(c,v);if(c.n&&!c.int&&v!=null)return v.toFixed(c.dec??1);return v};
  const lines=["| "+cols.map(c=>cell(c.l)).join(" | ")+" |","| "+cols.map(c=>c.n?"---:":"---").join(" | ")+" |",...window._shown.map(d=>"| "+cols.map(c=>c.src?val(d,c).replace(/\|/g,"\\|"):cell(val(d,c))).join(" | ")+" |")];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\n")+"\n"],{type:"text/markdown;charset=utf-8"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".md";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
 ["csv","json","md"].forEach(id=>document.getElementById(id).addEventListener("click",()=>document.getElementById("exp").open=false));
@@ -238,7 +240,7 @@ const tfootTr=document.querySelector("#t tfoot tr");
 let frz=+(localStorage.getItem(K("freeze"))??(CONFIG.freeze??3)), smOn=(localStorage.getItem(K("summary"))??"1")==="1";
 const frzSel=document.getElementById("frz"),smBox=document.getElementById("smry");
 frzSel.value=String(frz);smBox.checked=smOn;document.querySelector("#t tfoot").classList.toggle("off",!smOn);
-function fmtNum(c,v){if(c.money)return "$"+Math.round(v).toLocaleString("en-US");if(c.int)return Math.round(v).toLocaleString("en-US");return v.toFixed(1)}
+function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return Math.round(v).toLocaleString("en-US");return v.toFixed(1)}
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
  tfootTr.innerHTML=COLS.map((c,i)=>{
   if(c.n){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");if(!v.length)return `<td class="n">—</td>`;
@@ -299,7 +301,7 @@ const cmp=new Set();const CMP_MAX=CONFIG.compareMax||4;let detKey=null;
 function fmtVal(c,d){const v=d[c.k];
  if(c.src)return v&&v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):"—";
  if(v==null||v==="—"||v==="")return '<span style="color:var(--mute)">—</span>';
- if(c.money)return "$"+v.toLocaleString("en-US");
+ if(c.money)return money(c,v);
 
  if(c.int)return v.toLocaleString("en-US");
  if(c.heat)return `<span class="chip" style="background:${heat(v/c.heat)}33">${c.int?v.toLocaleString("en-US"):v.toFixed(c.dec??1)}</span>`;
@@ -352,11 +354,11 @@ const _getState0=getState;getState=function(){const st=_getState0();if(cmp.size)
 const _applyState0=applyState;applyState=function(st){cmp.clear();((st&&st.c)||[]).forEach(k=>{if(BYKEY.has(k)&&cmp.size<CMP_MAX)cmp.add(k)});_applyState0(st)};
 
 // ---- Source disagreements on the cell (d.dis = {colKey:[{s:source,v:value}], shown source in d.disShown}) ----
-function disTitle(c,d){const L=d.dis&&d.dis[c.k];if(!L)return "";const f=v=>v==null?"—":c.money?"$"+Number(v).toLocaleString("en-US"):String(v);
+function disTitle(c,d){const L=d.dis&&d.dis[c.k];if(!L)return "";const f=v=>v==null?"—":c.money?money(c,Number(v)):String(v);
  return `Sources disagree. Shown: ${d.disShown||"primary source"} ${f(d[c.k])}. `+L.map(x=>`${x.s}: ${f(x.v)}`).join(" · ")}
 function markDis(){const ix=COLS.map((c,i)=>[c,i]);tb.querySelectorAll("tr[data-k]").forEach(tr=>{const d=BYKEY.get(tr.dataset.k);if(!d||!d.dis)return;
  ix.forEach(([c,i])=>{if(!d.dis[c.k])return;const td=tr.children[i];if(!td||td.classList.contains("dis"))return;td.classList.add("dis");td.title=disTitle(c,d);td.insertAdjacentHTML("afterbegin",'<span class="dism">≠</span>')})})}
-const _fmtVal0=fmtVal;fmtVal=function(c,d){const h=_fmtVal0(c,d);return d.dis&&d.dis[c.k]?`<span class="dis1" title="${esc(disTitle(c,d))}"><span class="dism">≠</span>${h}</span><div class="dnote">${esc(d.dis[c.k].map(x=>x.s+": "+(c.money?"$"+Number(x.v).toLocaleString("en-US"):x.v)).join(" · "))}</div>`:h};
+const _fmtVal0=fmtVal;fmtVal=function(c,d){const h=_fmtVal0(c,d);return d.dis&&d.dis[c.k]?`<span class="dis1" title="${esc(disTitle(c,d))}"><span class="dism">≠</span>${h}</span><div class="dnote">${esc(d.dis[c.k].map(x=>x.s+": "+(c.money?money(c,Number(x.v)):x.v)).join(" · "))}</div>`:h};
 // ---- Keyboard shortcuts ----
 const keysBox=document.getElementById("keys");
 const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],["↑ / ↓","Previous / next row (details panel open)"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
@@ -387,7 +389,7 @@ function showHist(c,th){hideHist();const rows=window._shown||[];const v=rows.map
   let mn=Math.min(...v),mx=Math.max(...v);const stat=c.heat===10&&!c.int&&mx<=10;
   let lo,w,nb;if(stat){lo=Math.floor(mn);nb=Math.max(1,Math.ceil(mx+1e-9)-lo);w=1}else{nb=Math.min(10,Math.max(1,new Set(v).size));lo=mn;w=(mx-mn)/nb||1}
   const bins=Array.from({length:nb},(_,i)=>({a:lo+i*w,b:lo+(i+1)*w,n:0}));v.forEach(x=>{let i=Math.floor((x-lo)/w);if(i>=nb)i=nb-1;if(i<0)i=0;bins[i].n++});
-  const top=Math.max(...bins.map(b=>b.n));const fmt=x=>c.money?"$"+Math.round(x).toLocaleString("en-US"):c.int?Math.round(x).toLocaleString("en-US"):stat?String(x):x.toFixed(1);
+  const top=Math.max(...bins.map(b=>b.n));const fmt=x=>c.money?money(c,x):c.int?Math.round(x).toLocaleString("en-US"):stat?String(x):x.toFixed(1);
   const col=b=>{const m=(b.a+b.b)/2;return c.heat?heat(m/c.heat):"var(--acc)"};
   p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${v.length} rows shown${blank?`, ${blank} blank`:""}</span><div class="hbars">`+
    bins.map((b,i)=>{const label=stat?`${fmt(b.a)}–${fmt(b.b-0.1)}`:`${fmt(b.a)}–${fmt(b.b)}`;return `<div class="hrow" data-i="${i}" title="Click to filter ${esc(c.l)} to ${label}"><span class="hl">${label}</span><span class="hb"><span style="width:${top?Math.max(2,b.n/top*100):0}%;background:${col(b)}"></span></span><span class="hn">${b.n}</span></div>`}).join("")+
