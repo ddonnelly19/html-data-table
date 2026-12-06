@@ -25,6 +25,7 @@ Apply all of this unless the user says otherwise for a specific table.
 - Sort: click a header (third click resets). The default sort is the identity columns (`CONFIG.idCols`), not a stat. Blanks sort last.
 - Filters in a second header row. Choice columns (`sel`) get a multi-select popover with search, Select all/Clear and counts. Number columns take `>7`, `<=5.5`, `6-8` or an exact value. Plus a global search and Clear filters.
 - Columns picker with presets (`CONFIG.presets`), drag-to-reorder headers, and "Reset column order", all saved in localStorage under `CONFIG.key`.
+- Column tags: give columns `tags` so the picker shows a toggle per tag (click: only that tag's columns plus the identity columns; Shift+click: add or remove them). Users can make their own tags (named from the columns shown, then edited by ticking columns); these are saved per table and carried in named views and view links. Tag related columns on any table with more than about 12 columns.
 - Scroll box sized to the window, so the horizontal scrollbar always shows. Header and filter rows are sticky.
 - Number cells tinted by value band (`heat: 10` or `heat: 1000` = scale max). No bars in cells.
 - Export ▾ menu: CSV (with BOM), JSON (keyed by label, "—" as null, links as {name,url}) and Markdown. It exports the filtered rows in sort order and only the visible columns in their order. The file name is `CONFIG.fileName` plus the date.
@@ -35,6 +36,6 @@ Apply all of this unless the user says otherwise for a specific table.
 - Keyboard: `/` search, `c` columns, `v` views, `e` export, `f` freeze, `s` summary, `m` compare, `?` list, Esc closes. Shortcuts are off while typing.
 
 ## Column flags (COLS)
-CONFIG: `key` (localStorage prefix), `idCols` (unique identity columns, default sort), `fileName`, `presets` ({name: [keys]}), `status` ({col, colors: [[regex, color]]}), `freeze`, `compareMax`, `rowNoun`.
+CONFIG: `key` (localStorage prefix), `idCols` (unique identity columns, default sort), `fileName`, `presets` ({name: [keys]}), `tags` ({name: {tip, color}}, optional: order, tooltip and color for column tags), `status` ({col, colors: [[regex, color]]}), `freeze`, `compareMax`, `rowNoun`.
 
-`k` key, `l` label, `n` number, `int` whole number, `money` (`1` for "$1,234", or a unit string shown after the number, e.g. `"CR"` for "51,750 CR"), `dec` decimals, `heat` tint scale max, `sel` choice filter, `wide` wrapping text, `src` source links (`empty`: text for a row with no links, default an "original data" tag), `dh` hidden by default, `badge: {t, tip}` header tag.
+`k` key, `l` label, `n` number, `int` whole number, `money` (`1` for "$1,234", or a unit string shown after the number, e.g. `"CR"` for "51,750 CR"), `dec` decimals, `heat` tint scale max, `sel` choice filter, `wide` wrapping text, `src` source links (`empty`: text for a row with no links, default an "original data" tag), `dh` hidden by default, `badge: {t, tip}` header badge, `tags: [names]` column tags for the picker.

@@ -1,12 +1,14 @@
 # html-data-table
 
+[![selftest](https://github.com/ddonnelly19/html-data-table/actions/workflows/selftest.yml/badge.svg)](https://github.com/ddonnelly19/html-data-table/actions/workflows/selftest.yml)
+
 A standard for single-file, self-contained HTML data tables, packaged as an agent skill ([`SKILL.md`](SKILL.md)) with a ready template, a build script and a self-test.
 
 **Example:** build [`examples/planets/planets.html`](examples/planets/planets.html) and open it in a browser.
 
 ## What every table gets
 - Sort, per-column filters (multi-select for categories; `>7`, `<=5.5`, `6-8` for numbers), global search
-- Column picker with presets, drag-to-reorder headers, all remembered per table
+- Column picker with presets and column tags (show or hide columns by tag; make your own tags), drag-to-reorder headers, all remembered per table
 - Sticky header, filter row and summary row (average and min–max of the shown rows); freeze 0–4 left columns
 - Number cells tinted by value band; a histogram popup on number headers (click a bar to filter)
 - Row details side panel, compare up to 4 rows side by side
@@ -22,6 +24,7 @@ npm install            # installs Playwright for the self-test
 npx playwright install chromium
 node selftest.js out.html --shots shots/
 ```
+GitHub Actions runs `npm run test:ci` on every push and pull request and uploads the screenshots as the `selftest-shots` artifact.
 `spec.json` holds the title, subtitle, notes, `config` and `cols`; `data.json` is a list of row objects. Field reference: see [`SKILL.md`](SKILL.md).
 
 ## As a Claude skill
