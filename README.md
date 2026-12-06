@@ -6,7 +6,7 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 
 ## What every table gets
 - Sort, per-column filters (multi-select for categories; `>7`, `<=5.5`, `6-8` for numbers), global search
-- Column picker with presets, drag-to-reorder headers, all remembered per table
+- Column picker with presets and column tags (show or hide columns by tag; make your own tags), drag-to-reorder headers, all remembered per table
 - Sticky header, filter row and summary row (average and min–max of the shown rows); freeze 0–4 left columns
 - Number cells tinted by value band; a histogram popup on number headers (click a bar to filter)
 - Row details side panel, compare up to 4 rows side by side
