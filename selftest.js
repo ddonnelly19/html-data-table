@@ -1,0 +1,56 @@
+#!/usr/bin/env node
+// Self-test for a page built from template.html. Usage: node selftest.js page.html [--shots dir]
+// Needs Playwright: npm i -D playwright && npx playwright install chromium
+const path=require('path');let pw;try{pw=require('playwright')}catch(e){try{pw=require(process.env.PLAYWRIGHT_PATH||'playwright-core')}catch(_){console.error('Install Playwright: npm i -D playwright && npx playwright install chromium');process.exit(2)}}
+const file=process.argv[2];if(!file){console.error('Usage: node selftest.js page.html [--shots dir]');process.exit(2)}
+const si=process.argv.indexOf('--shots'),shots=si>0?process.argv[si+1]:null;
+const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
+(async()=>{const b=await pw.chromium.launch();const ctx=await b.newContext({viewport:{width:1400,height:850},acceptDownloads:true});const p=await ctx.newPage();
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+ await p.goto(url);await p.evaluate(()=>localStorage.clear());await p.reload();
+ const n=await p.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,total:DATA.length,cols:COLS.length}));
+ ok('rows render',n.rows===n.total&&n.rows>0,`${n.rows}/${n.total}`);
+ ok('freeze applied',await p.evaluate(()=>frz===0||document.querySelectorAll('#t thead tr.h th.fz').length===Math.min(frz,COLS.filter(c=>!hidden.has(c.k)).length)));
+ ok('summary row',await p.evaluate(()=>document.querySelector('#t tfoot td')!==null));
+ ok('freshness line',await p.evaluate(()=>typeof META==='undefined'||/Data as of/.test(document.getElementById('fresh').textContent)));
+ // search filter
+ const term=await p.evaluate(()=>{const c=COLS.find(c=>!c.n&&!c.src);return String(DATA.find(d=>d[c.k]&&d[c.k]!=="—")[c.k]).slice(0,6)});
+ await p.fill('#q',term);const nf=await p.evaluate(()=>document.querySelectorAll('#t tbody tr').length);ok('search filters',nf>0&&nf<=n.total,`"${term}" -> ${nf}`);
+ // sort by first number column
+ const ni=await p.evaluate(()=>COLS.findIndex(c=>c.n&&!hidden.has(c.k)));
+ if(ni>=0){await p.click(`#t thead tr.h th:nth-child(${ni+1})`);ok('sort',await p.evaluate(()=>!!sortK))}
+ // view link
+ const href=await p.evaluate(()=>location.href);ok('view in URL',href.includes('#view='));
+ const p2=await ctx.newPage();await p2.goto(href);ok('view link reopens',await p2.evaluate(t=>document.getElementById('q').value===t&&!!sortK,term));await p2.close();
+ // named view
+ await p.click('#views summary');await p.fill('#vname','selftest');await p.click('#vsave');await p.click('#reset');
+ await p.click('#views summary');await p.click('#vlist a');ok('named view applies',await p.evaluate(t=>document.getElementById('q').value===t,term));
+ await p.click('#reset');
+ // details panel
+ await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);
+ ok('details panel',await p.evaluate(()=>detail.classList.contains('open')&&detail.querySelectorAll('.dtab tr').length===COLS.length));
+ await p.keyboard.press('ArrowDown');ok('details steps',await p.evaluate(()=>/^2 of/.test(detail.querySelector('.dnav span').textContent)));
+ if(shots)await p.screenshot({path:path.join(shots,'details.png')});
+ await p.keyboard.press('Escape');ok('Esc closes panel',await p.evaluate(()=>!detail.classList.contains('open')));
+ // compare
+ for(const i of [1,2,3])await p.click(`#t tbody tr:nth-child(${i}) .cmpb`);
+ await p.click('#cmpgo');ok('compare',await p.evaluate(()=>cmpm.classList.contains('open')&&cmpm.querySelectorAll('.ctab thead th').length===4));
+ if(shots)await p.screenshot({path:path.join(shots,'compare.png')});
+ await p.keyboard.press('Escape');await p.click('#cmpclr');
+ // histogram
+ if(ni>=0){await p.hover(`#t thead tr.h th:nth-child(${ni+1})`);await p.waitForTimeout(700);ok('histogram',await p.evaluate(()=>!!document.querySelector('.histpop')));
+  if(shots)await p.screenshot({path:path.join(shots,'histogram.png')});
+  const bar=await p.$('.histpop .hrow');if(bar){await bar.click();ok('histogram bar filters',await p.evaluate(()=>Object.values(filt).some(v=>typeof v==='string'&&v.includes('-'))))}}
+ await p.click('#reset');await p.mouse.move(5,5);
+ // shortcuts
+ await p.keyboard.press('/');ok('shortcut /',await p.evaluate(()=>document.activeElement.id==='q'));await p.keyboard.press('Escape');
+ await p.keyboard.press('c');ok('shortcut c',await p.evaluate(()=>document.getElementById('colpick').open));await p.keyboard.press('Escape');
+ await p.keyboard.press('?');ok('shortcut ?',await p.evaluate(()=>keys.classList.contains('open')));await p.keyboard.press('Escape');
+ // freeze + summary toggles
+ await p.selectOption('#frz','1');ok('freeze 1',await p.evaluate(()=>document.querySelectorAll('#t thead tr.h th.fz').length===1));
+ await p.uncheck('#smry');ok('summary off',await p.evaluate(()=>getComputedStyle(document.querySelector('#t tfoot')).display==='none'));await p.check('#smry');await p.selectOption('#frz',String(await p.evaluate(()=>CONFIG.freeze??3)));
+ // exports
+ for(const id of ['csv','json','md']){await p.click('#exp summary');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)]);ok('export '+id,!!dl.suggestedFilename(),dl.suggestedFilename())}
+ if(shots)await p.screenshot({path:path.join(shots,'table.png')});
+ ok('no console errors',errs.length===0,errs.slice(0,3).join(' | '));
+ await b.close();console.log(fails?`${fails} FAILED`:'ALL PASSED');process.exit(fails?1:0)})();

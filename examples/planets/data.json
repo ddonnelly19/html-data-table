@@ -1,0 +1,164 @@
+[
+ {
+  "name": "Mercury",
+  "type": "Terrestrial",
+  "status": "Single source",
+  "note": "Values from the NASA Planetary Fact Sheet only",
+  "dia": 4879,
+  "grav": 3.7,
+  "day": 4222.6,
+  "dist": 57.9,
+  "per": 88.0,
+  "temp": 167,
+  "src": [
+   {
+    "n": "NASA Planetary Fact Sheet",
+    "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+   }
+  ]
+ },
+ {
+  "name": "Venus",
+  "type": "Terrestrial",
+  "status": "Single source",
+  "note": "Values from the NASA Planetary Fact Sheet only",
+  "dia": 12104,
+  "grav": 8.9,
+  "day": 2802.0,
+  "dist": 108.2,
+  "per": 224.7,
+  "temp": 464,
+  "src": [
+   {
+    "n": "NASA Planetary Fact Sheet",
+    "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+   }
+  ]
+ },
+ {
+  "name": "Earth",
+  "type": "Terrestrial",
+  "status": "Single source",
+  "note": "Values from the NASA Planetary Fact Sheet only",
+  "dia": 12756,
+  "grav": 9.8,
+  "day": 24.0,
+  "dist": 149.6,
+  "per": 365.2,
+  "temp": 15,
+  "src": [
+   {
+    "n": "NASA Planetary Fact Sheet",
+    "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+   }
+  ]
+ },
+ {
+  "name": "Mars",
+  "type": "Terrestrial",
+  "status": "Single source",
+  "note": "Values from the NASA Planetary Fact Sheet only",
+  "dia": 6792,
+  "grav": 3.7,
+  "day": 24.7,
+  "dist": 228.0,
+  "per": 687.0,
+  "temp": -65,
+  "src": [
+   {
+    "n": "NASA Planetary Fact Sheet",
+    "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+   }
+  ]
+ },
+ {
+  "name": "Jupiter",
+  "type": "Gas giant",
+  "status": "Single source",
+  "note": "Values from the NASA Planetary Fact Sheet only",
+  "dia": 142984,
+  "grav": 23.1,
+  "day": 9.9,
+  "dist": 778.5,
+  "per": 4331,
+  "temp": -110,
+  "src": [
+   {
+    "n": "NASA Planetary Fact Sheet",
+    "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+   }
+  ]
+ },
+ {
+  "name": "Saturn",
+  "type": "Gas giant",
+  "status": "Single source",
+  "note": "Values from the NASA Planetary Fact Sheet only",
+  "dia": 120536,
+  "grav": 9.0,
+  "day": 10.7,
+  "dist": 1432.0,
+  "per": 10747,
+  "temp": -140,
+  "src": [
+   {
+    "n": "NASA Planetary Fact Sheet",
+    "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+   }
+  ]
+ },
+ {
+  "name": "Uranus",
+  "type": "Ice giant",
+  "status": "Single source",
+  "note": "Values from the NASA Planetary Fact Sheet only",
+  "dia": 51118,
+  "grav": 8.7,
+  "day": 17.2,
+  "dist": 2867.0,
+  "per": 30589,
+  "temp": -195,
+  "src": [
+   {
+    "n": "NASA Planetary Fact Sheet",
+    "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+   }
+  ]
+ },
+ {
+  "name": "Neptune",
+  "type": "Ice giant",
+  "status": "Single source",
+  "note": "Values from the NASA Planetary Fact Sheet only",
+  "dia": 49528,
+  "grav": 11.0,
+  "day": 16.1,
+  "dist": 4515.0,
+  "per": 59800,
+  "temp": -200,
+  "src": [
+   {
+    "n": "NASA Planetary Fact Sheet",
+    "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+   }
+  ]
+ },
+ {
+  "name": "Pluto",
+  "type": "Dwarf planet",
+  "status": "Single source",
+  "note": "Values from the NASA Planetary Fact Sheet only",
+  "dia": 2376,
+  "grav": 0.6,
+  "day": 153.3,
+  "dist": 5906.4,
+  "per": 90560,
+  "temp": -225,
+  "src": [
+   {
+    "n": "NASA Planetary Fact Sheet",
+    "u": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+   }
+  ]
+ }
+]

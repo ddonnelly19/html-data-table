@@ -1,0 +1,101 @@
+{
+ "title": "Planets of the Solar System",
+ "subtitle": "{count} bodies from the NASA Planetary Fact Sheet (example table for the html-data-table template).",
+ "notes": "<b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.",
+ "config": {
+  "key": "planets",
+  "idCols": [
+   "name"
+  ],
+  "fileName": "planets",
+  "presets": {
+   "Orbit": [
+    "name",
+    "type",
+    "dist",
+    "per",
+    "day"
+   ]
+  },
+  "status": {
+   "col": "status",
+   "colors": [
+    [
+     "^Verified",
+     "#2f9e44"
+    ],
+    [
+     "disagree",
+     "#ae3ec9"
+    ],
+    [
+     ".",
+     "#868e96"
+    ]
+   ]
+  },
+  "freeze": 1,
+  "compareMax": 4,
+  "rowNoun": "bodies"
+ },
+ "cols": [
+  {
+   "k": "name",
+   "l": "Name"
+  },
+  {
+   "k": "type",
+   "l": "Type",
+   "sel": 1
+  },
+  {
+   "k": "status",
+   "l": "Data Status",
+   "sel": 1
+  },
+  {
+   "k": "dia",
+   "l": "Diameter (km)",
+   "n": 1,
+   "int": 1
+  },
+  {
+   "k": "grav",
+   "l": "Gravity (m/s²)",
+   "n": 1,
+   "heat": 25
+  },
+  {
+   "k": "day",
+   "l": "Length of Day (h)",
+   "n": 1
+  },
+  {
+   "k": "dist",
+   "l": "Distance from Sun (10⁶ km)",
+   "n": 1
+  },
+  {
+   "k": "per",
+   "l": "Orbital Period (days)",
+   "n": 1
+  },
+  {
+   "k": "temp",
+   "l": "Mean Temperature (°C)",
+   "n": 1,
+   "int": 1
+  },
+  {
+   "k": "src",
+   "l": "Sources",
+   "src": 1
+  }
+ ],
+ "meta": {
+  "asOf": "2026-12-06",
+  "sources": {
+   "NASA Planetary Fact Sheet": "2026-12-06"
+  }
+ }
+}

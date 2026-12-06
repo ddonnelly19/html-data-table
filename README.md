@@ -1,0 +1,31 @@
+# html-data-table
+
+A standard for single-file, self-contained HTML data tables, packaged as an agent skill ([`SKILL.md`](SKILL.md)) with a ready template, a build script and a self-test.
+
+**Example:** build [`examples/planets/planets.html`](examples/planets/planets.html) and open it in a browser.
+
+## What every table gets
+- Sort, per-column filters (multi-select for categories; `>7`, `<=5.5`, `6-8` for numbers), global search
+- Column picker with presets, drag-to-reorder headers, all remembered per table
+- Sticky header, filter row and summary row (average and min–max of the shown rows); freeze 0–4 left columns
+- Number cells tinted by value band; a histogram popup on number headers (click a bar to filter)
+- Row details side panel, compare up to 4 rows side by side
+- Shareable views: the whole view is in the URL; save named views
+- Export ▾ CSV / JSON / Markdown of exactly what's shown
+- Provenance: per-row source links, status, cells where sources disagree, data-as-of and per-row "last checked" dates
+- Keyboard shortcuts (`?` lists them)
+
+## Use
+```sh
+python build.py examples/planets/spec.json examples/planets/data.json out.html
+npm install            # installs Playwright for the self-test
+npx playwright install chromium
+node selftest.js out.html --shots shots/
+```
+`spec.json` holds the title, subtitle, notes, `config` and `cols`; `data.json` is a list of row objects. Field reference: see [`SKILL.md`](SKILL.md).
+
+## As a Claude skill
+Copy this folder to `~/.claude/skills/html-data-table/` (Claude Code), or upload `SKILL.md` as a claude.ai skill.
+
+## License
+MIT
