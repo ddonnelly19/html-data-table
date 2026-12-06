@@ -48,7 +48,21 @@
     "tip": "Data status and sources",
     "color": "#868e96"
    }
-  }
+  },
+  "toggles": [
+   {
+    "label": "Giant planets only",
+    "tip": "Gas giants and ice giants",
+    "filter": {
+     "col": "type",
+     "match": "giant$"
+    }
+   },
+   {
+    "label": "Overview columns only",
+    "preset": "Overview"
+   }
+  ]
  },
  "cols": [
   {
@@ -84,7 +98,8 @@
    "heat": 25,
    "tags": [
     "Physical"
-   ]
+   ],
+   "tip": "Surface gravity at the equator (m/s²)"
   },
   {
    "k": "day",

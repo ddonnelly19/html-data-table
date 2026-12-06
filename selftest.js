@@ -68,6 +68,19 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  // freeze + summary toggles
  await p.selectOption('#frz','1');ok('freeze 1',await p.evaluate(()=>document.querySelectorAll('#t thead tr.h th.fz').length===1));
  await p.uncheck('#smry');ok('summary off',await p.evaluate(()=>getComputedStyle(document.querySelector('#t tfoot')).display==='none'));await p.check('#smry');await p.selectOption('#frz',String(await p.evaluate(()=>CONFIG.freeze??3)));
+ // column tooltips + toolbar toggles (only if the table defines them)
+ const tipOk=await p.evaluate(()=>COLS.every((c,i)=>!c.tip||document.querySelectorAll('#t thead tr.h th')[i].title.startsWith(c.tip)));ok('column tips',tipOk);
+ const nt=await p.evaluate(()=>(CONFIG.toggles||[]).length);
+ for(let i=0;i<nt;i++){const sel=`#toggles input[data-t="${i}"]`;await p.click('#reset');
+  const before=await p.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,vis:COLS.filter(c=>!hidden.has(c.k)).length}));
+  await p.check(sel);await p.waitForTimeout(150);
+  const on=await p.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,vis:COLS.filter(c=>!hidden.has(c.k)).length}));
+  const t=await p.evaluate(i=>Object.assign({pn:(CONFIG.presets||{})[CONFIG.toggles[i].preset]?.length},CONFIG.toggles[i]),i);
+  const changed=t.filter?on.rows>0&&on.rows<=before.rows:on.vis===t.pn;
+  const href=await p.evaluate(()=>location.href);const p3=await ctx.newPage();await p3.goto(href);await p3.waitForTimeout(150);const kept=await p3.evaluate(s=>document.querySelector(s).checked,sel);await p3.close();
+  await p.uncheck(sel);await p.waitForTimeout(150);const off=await p.evaluate(s=>!document.querySelector(s).checked,sel);
+  ok('toggle '+t.label,changed&&kept&&off,t.filter?`${before.rows} -> ${on.rows} rows`:`${on.vis} columns`)}
+ await p.click('#reset');
  // exports
  for(const id of ['csv','json','md']){await p.click('#exp summary');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)]);ok('export '+id,!!dl.suggestedFilename(),dl.suggestedFilename())}
  if(shots)await p.screenshot({path:path.join(shots,'table.png')});
