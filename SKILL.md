@@ -22,7 +22,7 @@ Apply all of this unless the user says otherwise for a specific table.
 - Don't present guesses as data; say in the notes what is inferred. The notes under the table explain every legend, color key and status label.
 
 ## Features (all built into the template; keep them when adapting it)
-- Sort: click a header (third click resets). The default sort is the identity columns (`CONFIG.idCols`), not a stat. Blanks sort last.
+- Sort: click a header (third click resets). Shift+click (or Shift+Enter) adds a column as the next sort key, shown as ▲1 ▲2…; Shift+clicking a key again reverses it, then removes it. All keys are in the view URL (old single-key links still load). The default sort is the identity columns (`CONFIG.idCols`), not a stat. Blanks sort last.
 - Filters in a second header row. Choice columns (`sel`) get a multi-select popover with search, Select all/Clear and counts. Number columns take `>7`, `<=5.5`, `6-8` or an exact value. Plus a global search and Clear filters.
 - Columns picker with presets (`CONFIG.presets`), drag-to-reorder headers, and "Reset column order", all saved in localStorage under `CONFIG.key`.
 - Column tags: give columns `tags` so the picker shows a toggle per tag (click: only that tag's columns plus the identity columns; Shift+click: add or remove them). Users can make their own tags (named from the columns shown, then edited by ticking columns); these are saved per table and carried in named views and view links. Tag related columns on any table with more than about 12 columns.
