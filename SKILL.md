@@ -34,6 +34,7 @@ Apply all of this unless the user says otherwise for a specific table.
 - Row details panel (click a row; ↑/↓ steps, Esc closes) and Compare (tick up to 4 rows; option to show only rows that differ; highest value bolded, costs never bolded).
 - Histogram popup on hovering a number header; clicking a bar filters to that range.
 - Keyboard: `/` search, `c` columns, `v` views, `e` export, `f` freeze, `s` summary, `m` compare, `?` list, Esc closes. Shortcuts are off while typing.
+- Accessibility: rows are reachable with Tab and ↑/↓/Home/End (Enter opens details, Space picks for Compare); headers sort with Enter and carry `aria-sort`; the details panel, Compare and shortcuts are labelled dialogs (Compare and shortcuts trap focus) and focus returns where it came from. Colors meet WCAG AA in light and dark; when adding status colors or tag colors, keep text readable (the template mixes them toward the text color). The self-test runs axe-core (WCAG 2 A/AA) in both color schemes.
 
 ## Column flags (COLS)
 CONFIG: `key` (localStorage prefix), `idCols` (unique identity columns, default sort), `fileName`, `presets` ({name: [keys]}), `tags` ({name: {tip, color}}, optional: order, tooltip and color for column tags), `status` ({col, colors: [[regex, color]]}), `freeze`, `compareMax`, `rowNoun`, `toggles` (toolbar checkboxes, see below).

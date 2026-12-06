@@ -9,6 +9,7 @@
     "test:ci": "npm run example && node selftest.js examples/planets/planets.html --shots shots"
   },
   "devDependencies": {
+    "axe-core": "^4.14.1",
     "playwright": "^1.49.0"
   },
   "license": "MIT"

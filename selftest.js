@@ -65,6 +65,24 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  if(shots)await p.screenshot({path:path.join(shots,'tags.png')});
  await p.click('#cols button[data-x="Selftest"]');ok('delete tag',await p.evaluate(()=>!utags.Selftest&&!document.querySelector('#cols button[data-t="Selftest"]')&&!location.hash.includes('Selftest')));
  await p.click('#call');await p.keyboard.press('Escape');
+ // keyboard and ARIA
+ await p.click('#reset');await p.focus('#t tbody tr:first-child');await p.keyboard.press('ArrowDown');
+ ok('rows: arrow keys move focus',await p.evaluate(()=>document.activeElement===document.querySelector('#t tbody tr:nth-child(2)')&&document.activeElement.tabIndex===0));
+ await p.keyboard.press('Enter');await p.waitForTimeout(250);
+ ok('rows: Enter opens details, focus in panel',await p.evaluate(()=>detail.classList.contains('open')&&detail.contains(document.activeElement)&&detail.getAttribute('role')==='dialog'));
+ await p.keyboard.press('ArrowDown');await p.waitForTimeout(100);ok('details: arrow steps keep focus in panel',await p.evaluate(()=>/^3 of/.test(detail.querySelector('.dnav span').textContent)&&detail.contains(document.activeElement)));
+ await p.keyboard.press('Escape');await p.waitForTimeout(100);
+ ok('details: Esc returns focus to the row',await p.evaluate(()=>!detail.classList.contains('open')&&document.activeElement===document.querySelector('#t tbody tr:nth-child(3)')));
+ await p.keyboard.press(' ');ok('rows: Space picks for compare',await p.evaluate(()=>cmp.size===1));
+ await p.keyboard.press('ArrowUp');await p.keyboard.press(' ');await p.keyboard.press('m');await p.waitForTimeout(100);
+ ok('compare: modal dialog takes focus',await p.evaluate(()=>cmpm.getAttribute('aria-modal')==='true'&&cmpm.contains(document.activeElement)));
+ for(let i=0;i<12;i++)await p.keyboard.press('Tab');ok('compare: Tab stays inside',await p.evaluate(()=>cmpm.contains(document.activeElement)));
+ await p.keyboard.press('Escape');await p.waitForTimeout(100);ok('compare: Esc returns focus',await p.evaluate(()=>!cmpm.classList.contains('open')&&document.activeElement===document.querySelector('#t tbody tr:nth-child(2)')));
+ await p.click('#cmpclr');
+ const si2=await p.evaluate(()=>COLS.findIndex(c=>c.n&&!hidden.has(c.k)));
+ if(si2>=0){await p.focus(`#t thead tr.h th:nth-child(${si2+1})`);await p.keyboard.press('Enter');
+  ok('headers: Enter sorts, aria-sort set',await p.evaluate(i=>!!sortK&&document.querySelector(`#t thead tr.h th:nth-child(${i+1})`).getAttribute('aria-sort')!==null&&document.querySelectorAll('#t thead [aria-sort]').length===1,si2))}
+ await p.click('#reset');
  // freeze + summary toggles
  await p.selectOption('#frz','1');ok('freeze 1',await p.evaluate(()=>document.querySelectorAll('#t thead tr.h th.fz').length===1));
  await p.uncheck('#smry');ok('summary off',await p.evaluate(()=>getComputedStyle(document.querySelector('#t tfoot')).display==='none'));await p.check('#smry');await p.selectOption('#frz',String(await p.evaluate(()=>CONFIG.freeze??3)));
@@ -84,5 +102,14 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  // exports
  for(const id of ['csv','json','md']){await p.click('#exp summary');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)]);ok('export '+id,!!dl.suggestedFilename(),dl.suggestedFilename())}
  if(shots)await p.screenshot({path:path.join(shots,'table.png')});
+ // accessibility audit (axe-core, WCAG 2 A/AA) in light and dark: details panel, compare, columns picker
+ let axeSrc=null;try{axeSrc=require('fs').readFileSync(require.resolve('axe-core/axe.min.js',{paths:[process.cwd(),__dirname]}),'utf8')}catch(e){}
+ if(!axeSrc)console.log('SKIP accessibility audit (npm i -D axe-core)');
+ else{const audit=async name=>{await p.addScriptTag({content:axeSrc});const v=await p.evaluate(async()=>(await axe.run(document,{runOnly:['wcag2a','wcag2aa']})).violations.map(x=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target.join(' ')}`));ok('accessibility '+name,v.length===0,v.slice(0,3).join(' | '))};
+  for(const scheme of ['light','dark']){await p.emulateMedia({colorScheme:scheme});
+   await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);await audit(scheme+': table + details');await p.keyboard.press('Escape');
+   for(const i of [1,2])await p.click(`#t tbody tr:nth-child(${i}) .cmpb`);await p.click('#cmpgo');await audit(scheme+': compare');await p.keyboard.press('Escape');await p.click('#cmpclr');
+   await p.click('#colpick summary');await audit(scheme+': columns');await p.keyboard.press('Escape')}}
+ await p.emulateMedia({colorScheme:null});
  ok('no console errors',errs.length===0,errs.slice(0,3).join(' | '));
  await b.close();console.log(fails?`${fails} FAILED`:'ALL PASSED');process.exit(fails?1:0)})();
