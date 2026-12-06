@@ -9,12 +9,12 @@
   ],
   "fileName": "planets",
   "presets": {
-   "Orbit": [
+   "Overview": [
     "name",
     "type",
+    "dia",
     "dist",
-    "per",
-    "day"
+    "temp"
    ]
   },
   "status": {
@@ -36,7 +36,19 @@
   },
   "freeze": 1,
   "compareMax": 4,
-  "rowNoun": "bodies"
+  "rowNoun": "bodies",
+  "tags": {
+   "Physical": {
+    "tip": "Size, gravity and temperature"
+   },
+   "Orbit": {
+    "tip": "Distance, year and day length"
+   },
+   "Provenance": {
+    "tip": "Data status and sources",
+    "color": "#868e96"
+   }
+  }
  },
  "cols": [
   {
@@ -51,45 +63,69 @@
   {
    "k": "status",
    "l": "Data Status",
-   "sel": 1
+   "sel": 1,
+   "tags": [
+    "Provenance"
+   ]
   },
   {
    "k": "dia",
    "l": "Diameter (km)",
    "n": 1,
-   "int": 1
+   "int": 1,
+   "tags": [
+    "Physical"
+   ]
   },
   {
    "k": "grav",
    "l": "Gravity (m/s²)",
    "n": 1,
-   "heat": 25
+   "heat": 25,
+   "tags": [
+    "Physical"
+   ]
   },
   {
    "k": "day",
    "l": "Length of Day (h)",
-   "n": 1
+   "n": 1,
+   "tags": [
+    "Orbit"
+   ]
   },
   {
    "k": "dist",
    "l": "Distance from Sun (10⁶ km)",
-   "n": 1
+   "n": 1,
+   "tags": [
+    "Orbit"
+   ]
   },
   {
    "k": "per",
    "l": "Orbital Period (days)",
-   "n": 1
+   "n": 1,
+   "tags": [
+    "Orbit"
+   ]
   },
   {
    "k": "temp",
    "l": "Mean Temperature (°C)",
    "n": 1,
-   "int": 1
+   "int": 1,
+   "tags": [
+    "Physical"
+   ]
   },
   {
    "k": "src",
    "l": "Sources",
-   "src": 1
+   "src": 1,
+   "tags": [
+    "Provenance"
+   ]
   }
  ],
  "meta": {

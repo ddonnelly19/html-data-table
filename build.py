@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fill template.html with a spec and data.  python build.py spec.json data.json out.html
-spec.json: {title, subtitle, notes (HTML), config: {key, idCols, fileName, presets, status: {col, colors: [[regex, color]]}, freeze, compareMax, rowNoun},
+spec.json: {title, subtitle, notes (HTML), config: {key, idCols, fileName, presets, tags: {name: {tip, color}}, status: {col, colors: [[regex, color]]}, freeze, compareMax, rowNoun},
             cols: [...], meta: {asOf, sources: {name: date}}}   data.json: list of row objects."""
 import json, sys, os, html
 def build(spec, rows, tpl=os.path.join(os.path.dirname(os.path.abspath(__file__)), "template.html")):
