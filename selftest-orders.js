@@ -30,6 +30,13 @@ let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+na
  // sort by revenue, multi-key
  await p.click('#t thead tr.h th:nth-child(12)');await p.waitForTimeout(250);
  ok('sort by revenue',await q(()=>{const f=BYKEY.get(document.querySelector('#t tbody tr[data-k]').dataset.k);const nums=DATA.map(d=>d.revenue);return f.revenue===(sortL[0][1]>0?Math.min:Math.max)(...nums)}));
+ // print: 15 columns shrink to fit the page; the shrink is undone afterwards
+ await q(()=>{filt.units='>30';render()});await p.waitForTimeout(200);
+ await q(()=>{window._ev=[];addEventListener('beforeprint',()=>_ev.push(['b',document.documentElement.style.getPropertyValue('--pz'),document.documentElement.classList.contains('pfit')]));addEventListener('afterprint',()=>_ev.push(['a',document.documentElement.style.getPropertyValue('--pz'),document.documentElement.classList.contains('pfit')]))});
+ await p.pdf({preferCSSPageSize:true});const ev=await q(()=>_ev);
+ ok('print: wide table is shrunk to fit, between 50% and 100%',ev[0]&&+ev[0][1]>=0.5&&+ev[0][1]<1&&ev[0][2]===true,JSON.stringify(ev[0]));
+ ok('print: shrink is removed afterwards',ev[1]&&ev[1][1]===''&&ev[1][2]===false);
+ await q(()=>{filt.units='';render()});
  if(process.argv[2])await p.screenshot({path:process.argv[2]});
  // accessibility: status colours, heat tints and the money columns, light and dark
  let axeSrc=null;try{axeSrc=fs.readFileSync(require.resolve('axe-core/axe.min.js',{paths:[process.cwd(),__dirname]}),'utf8')}catch(e){}

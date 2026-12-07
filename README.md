@@ -27,7 +27,7 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 - Big tables: above 3,000 shown rows only the rows in view are in the page (virtualized, `CONFIG.virtual` / `virtualAbove`), so 50,000 rows stay fast
 - Display ▾: theme (auto / light / dark) and row density (comfortable / compact), remembered per table and carried in the view link
 - Cards: under 700 px wide (or any width, from Display ▾ Layout: Auto / Table / Cards) each row becomes a card with the identity columns as its title; sort buttons and a Filters sheet replace the header rows; tap a card for details
-- Print / Save as PDF prints the title, freshness line, active-filter chips, notes and exactly the shown rows and columns, in landscape, with the header row repeated on each page
+- Print / Save as PDF prints the title, freshness line, active-filter chips, notes and exactly the shown rows and columns, in landscape, shrunk (down to 50%) so the shown columns fit the page on one line each, with the header row repeated on each page
 - Provenance: per-row source links, status, cells where sources disagree, data-as-of and per-row "last checked" dates
 - Keyboard shortcuts (`?` lists them) and full keyboard use of rows, headers and dialogs; WCAG AA contrast in light and dark, checked with axe-core in the self-test
 
