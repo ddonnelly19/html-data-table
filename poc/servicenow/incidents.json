@@ -1,0 +1,20 @@
+{
+  "name": "hdt_poc_incident",
+  "table": "incident",
+  "query": "",
+  "title": "Incidents (live)",
+  "rowNoun": "incidents",
+  "fileName": "incidents",
+  "idCols": ["number"],
+  "fields": [
+    ["number", "Number"],
+    ["short_description", "Short description", { "wide": 1 }],
+    ["priority", "Priority", { "sel": 1 }],
+    ["state", "State", { "sel": 1 }],
+    ["category", "Category", { "sel": 1 }],
+    ["assignment_group", "Assignment group", { "sel": 1 }],
+    ["assigned_to", "Assigned to", { "sel": 1 }],
+    ["opened_at", "Opened"],
+    ["reassignment_count", "Reassignments", { "n": 1, "int": 1 }]
+  ]
+}

@@ -1,18 +1,13 @@
-/* Table definition and read-only loader for the incident proof of concept. Only GET requests. */
+/* Read-only loader for a hosted table. Only GET requests. generate.js fills it from a table spec. */
 (function () {
-  var TABLE = "incident", PAGE = 1000, MAX = 10000;
-  var FIELDS = [
-    ["number", "Number"], ["short_description", "Short description", { wide: 1 }],
-    ["priority", "Priority", { sel: 1 }], ["state", "State", { sel: 1 }], ["category", "Category", { sel: 1 }],
-    ["assignment_group", "Assignment group", { sel: 1 }], ["assigned_to", "Assigned to", { sel: 1 }],
-    ["opened_at", "Opened"], ["reassignment_count", "Reassignments", { n: 1, int: 1 }]
-  ];
+  var SPEC = __SPEC__; // set by generate.js
+  var TABLE = SPEC.table, FIELDS = SPEC.fields, PAGE = 1000, MAX = 10000;
   var status = function (text) { (document.getElementById("hdt_load") || document.body).textContent = text; };
   var names = FIELDS.map(function (f) { return f[0]; });
 
   function page(offset, rows) {
     var url = "/api/now/table/" + TABLE + "?sysparm_display_value=all&sysparm_exclude_reference_link=true" +
-      "&sysparm_query=ORDERBYnumber&sysparm_fields=sys_id," + names.join(",") +
+      "&sysparm_query=" + encodeURIComponent(SPEC.query) + "&sysparm_fields=sys_id," + names.join(",") +
       "&sysparm_limit=" + PAGE + "&sysparm_offset=" + offset;
     return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json", "X-UserToken": window.g_ck } })
       .then(function (r) {
@@ -69,13 +64,13 @@
       : res.rows.length < res.total ? res.rows.length + " of " + res.total + " matching records returned"
       : res.rows.length + " records visible to your account";
     window.HDT = {
-      title: "Incidents (live)",
+      title: SPEC.title,
       subtitle: count + " · loaded " + loaded + " · read-only",
-      notes: "Read live from the <b>incident</b> table with your session. Access rules can remove rows or blank fields " +
+      notes: "Read live from the <b>" + TABLE + "</b> table with your session. Access rules can remove rows or blank fields " +
         "without an error, so another user may see a different table. Blank values show as —. Reload the page to refresh.",
       DATA: res.rows.map(toRow),
       META: { asOf: new Date().toLocaleDateString("en-CA"), sources: {} },
-      CONFIG: { key: "hdt_poc_incident_", idCols: ["number"], fileName: "incidents", rowNoun: "incidents", freeze: 1,
+      CONFIG: { key: SPEC.name + "_", idCols: SPEC.idCols, fileName: SPEC.fileName, rowNoun: SPEC.rowNoun, freeze: 1,
         status: { col: "", colors: [] } },
       COLS: cols
     };

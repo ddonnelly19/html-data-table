@@ -1,4 +1,4 @@
-// Install the proof of concept. Dry run unless --execute:  tsx build.ts && tsx deploy.ts [--execute]
+// Install the proof of concept. Dry run unless --execute:  tsx build.ts && tsx generate.js incidents.json && tsx deploy.ts [--execute]
 // The loader is renamed to include a hash of its content, so browsers cannot keep running an old copy.
 import { createHash } from "node:crypto";
 import { execFileSync, execSync } from "node:child_process";
@@ -19,9 +19,9 @@ const snu = (args: string) => JSON.parse(execSync(`snu ${args} --instance ${INST
 const get = (table: string, id: string, field: string): string => lf(snu(`record get ${table} ${id} --fields ${field}`).record[field]);
 
 const engine = lf(readFileSync("out/hdt_engine.js", "utf8"));
-const loader = lf(readFileSync("hdt_incidents.js", "utf8")).replace("__ENGINE_VERSION__", hash(engine));
+const loader = lf(readFileSync("out/loader.template.js", "utf8")).replace("__ENGINE_VERSION__", hash(engine));
 const loaderName = "hdt_incidents_" + hash(loader);
-const page = lf(readFileSync("hdt_incidents.xml", "utf8")).replace("__LOADER__", loaderName);
+const page = lf(readFileSync("page.xml", "utf8")).replace("__LOADER__", loaderName);
 mkdirSync("out", { recursive: true });
 writeFileSync("out/loader.js", loader);
 writeFileSync("out/page.xml", page);

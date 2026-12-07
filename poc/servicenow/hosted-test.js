@@ -1,4 +1,4 @@
-// Local test of the hosted loader and engine with a mocked Table API:  tsx build.ts && node hosted-test.js
+// Local test of the hosted loader and engine with a mocked Table API:  tsx build.ts && tsx generate.js incidents.json && node hosted-test.js
 // It does not emulate how the instance serves the files.
 const fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
@@ -17,7 +17,7 @@ function record(i) {
 
 async function open(browser, total, opts = {}, hash = "") {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 800 }, acceptDownloads: true, ...opts });
-  const page = await ctx.newPage(), errors = [], offsets = [];
+  const page = await ctx.newPage(), errors = [], offsets = [], queries = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.route(BASE + "/**", (route) => {
@@ -25,11 +25,11 @@ async function open(browser, total, opts = {}, hash = "") {
     const js = (body) => route.fulfill({ contentType: "text/javascript; charset=utf-8", body });
     if (u.pathname === "/hdt_incidents.do") return route.fulfill({ contentType: "text/html; charset=utf-8",
       body: '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>window.g_ck="t"</script><div id="hdt_load">Loading</div><script src="/loader.js"></script></body></html>' });
-    if (u.pathname === "/loader.js") return js(here("hdt_incidents.js"));
+    if (u.pathname === "/loader.js") return js(here("out/loader.template.js"));
     if (u.pathname === "/hdt_engine.jsdbx") return js(here("out/hdt_engine.js"));
     if (u.pathname === "/api/now/table/incident") {
       const off = Number(u.searchParams.get("sysparm_offset")), lim = Number(u.searchParams.get("sysparm_limit"));
-      offsets.push(off);
+      offsets.push(off); queries.push(u.searchParams.get("sysparm_query"));
       const result = Array.from({ length: Math.max(0, Math.min(lim, total - off)) }, (_, i) => record(off + i + 1));
       return route.fulfill({ contentType: "application/json", headers: { "X-Total-Count": String(total) }, body: JSON.stringify({ result }) });
     }
@@ -37,7 +37,7 @@ async function open(browser, total, opts = {}, hash = "") {
   });
   await page.goto(BASE + "/hdt_incidents.do" + hash);
   await page.waitForSelector("#hdt_notes", { timeout: 20000 });
-  return { ctx, page, errors, offsets };
+  return { ctx, page, errors, offsets, queries };
 }
 const text = (page, sel) => page.locator(sel).innerText();
 const download = async (page, id) => {
@@ -51,6 +51,8 @@ const noPageScroll = (page) => page.evaluate(() => document.documentElement.scro
   const browser = await chromium.launch();
   let t = await open(browser, 60), page = t.page;
   check("loads all rows", (await text(page, "#count")).includes("60 of 60"), await text(page, "#count"));
+  check("spec query is sent", t.queries[0] === "ORDERBYnumber", t.queries[0]);
+  check("spec title is shown", (await text(page, "header")).includes("Incidents (live)"));
   check("window itself does not scroll", await noPageScroll(page));
   check("markup in data is shown as text", (await page.locator("#t tbody b").count()) === 0);
   await page.fill("#q", "Issue 1");
