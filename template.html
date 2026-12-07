@@ -135,30 +135,32 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 /* freshness */
 .fresh{font-size:12px;color:var(--mute);margin-top:6px}.fresh b{color:var(--ink)}.fresh.aging{color:var(--warn)}.fresh.old{color:var(--bad)}
 #fbtn{display:none}
-@media screen and (max-width:700px){
-header{padding:14px 14px 6px}
-.bar{padding:6px 14px 10px}.bar input[type=search]{min-width:0;width:100%;flex:1 1 100%}
-.bar>label,#keysbtn{display:none}.bar .count{margin-left:0;flex:1 1 100%}
-#fbtn{display:inline-block}
-#chips{padding:0 14px 8px}
-.hint{margin:0 14px 14px}
-.wrap{margin:0 14px 14px;overflow:visible;max-height:none;border:0;background:none}
-#t,#t thead,#t tbody,#t tr,#t td,#t th{display:block;white-space:normal}
-#t thead th,#t .fz{position:static!important;left:auto!important}
-#t thead tr.h{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px}
-#t thead tr.h::before{content:"Sort by";color:var(--mute);font-size:12px;margin-right:2px}
-#t thead tr.h th{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;background:var(--card)}
-#t thead tr.f{display:none;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:10px;background:var(--card)}
-body.showf #t thead tr.f{display:block}
-#t thead tr.f th{display:block;border:0;padding:4px 0;background:none}
-#t thead tr.f th::before{content:attr(data-l);display:block;color:var(--mute);font-size:12px}
-#t tbody tr{border:1px solid var(--line);border-radius:8px;background:var(--card);margin-bottom:8px;padding:6px 12px}
-#t tbody td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
-#t tbody td.hide,#t thead th.hide{display:none}
-#t tbody td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none}
-#t tbody td.cid{display:block;text-align:left;font-weight:600;font-size:15px}
-#t tbody td.cid::before{content:none}
-#t tfoot{display:none}
+@media screen{
+:root.cards header{padding:14px 14px 6px}
+:root.cards .bar{padding:6px 14px 10px}:root.cards .bar input[type=search]{min-width:0;width:100%;flex:1 1 100%}
+:root.cards .bar>label,:root.cards #keysbtn{display:none}:root.cards .bar .count{margin-left:0;flex:1 1 100%}
+:root.cards #fbtn{display:inline-block}
+:root.cards #chips{padding:0 14px 8px}
+:root.cards .hint{margin:0 14px 14px}
+:root.cards .wrap{margin:0 14px 14px;overflow:visible;max-height:none;border:0;background:none}
+:root.cards #t,:root.cards #t thead,:root.cards #t tbody,:root.cards #t tr,:root.cards #t td,:root.cards #t th{display:block;white-space:normal}
+:root.cards #t thead th,:root.cards #t .fz{position:static!important;left:auto!important}
+:root.cards #t thead tr.h{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px}
+:root.cards #t thead tr.h::before{content:"Sort by";color:var(--mute);font-size:12px;margin-right:2px}
+:root.cards #t thead tr.h th{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;background:var(--card)}
+:root.cards #t thead tr.f{display:none;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:10px;background:var(--card)}
+:root.cards body.showf #t thead tr.f{display:block}
+:root.cards #t thead tr.f th{display:block;border:0;padding:4px 0;background:none}
+:root.cards #t thead tr.f th::before{content:attr(data-l);display:block;color:var(--mute);font-size:12px}
+:root.cards #t tbody tr{border:1px solid var(--line);border-radius:8px;background:var(--card);margin-bottom:8px;padding:6px 12px}
+:root.cards #t tbody td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
+:root.cards #t tbody td.hide,:root.cards #t thead th.hide{display:none}
+:root.cards #t tbody td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none}
+:root.cards #t tbody td.cid{display:block;text-align:left;font-weight:600;font-size:15px}
+:root.cards #t tbody td.cid::before{content:none}
+:root.cards #t tfoot{display:none}
+:root.cards #t .fzl{box-shadow:none}
+:root.cards #t tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;align-items:start}:root.cards #t tbody tr{margin-bottom:0}
 }
 @media print{
 :root:root:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#000;--mute:#444;--line:#bbb;--acc:#a61e4d;--head:#eee;--dis:#6a1b9a;--good:#1b5e20;--warn:#a33a00;--bad:#8e1b1b}
@@ -194,8 +196,9 @@ header{padding:0 0 6px}
 <div class="vrow"><input id="vurl" readonly><button id="vcopy">Copy link</button></div>
 <div class="vrow"><input id="vname" placeholder="Name this view, e.g. My shortlist"><button id="vsave">Save</button></div>
 <div class="vmute">Saved views (this browser):</div><div class="vlist" id="vlist"></div></div></details>
-<details id="disp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Theme and row density">Display ▾</summary><div class="vpop" style="width:240px">
+<details id="disp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Layout, theme and row density">Display ▾</summary><div class="vpop" style="width:240px">
 <label>Theme <select id="themesel"><option value="auto">Auto (system)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<label>Layout <select id="layoutsel"><option value="auto">Auto (cards on narrow screens)</option><option value="table">Table</option><option value="cards">Cards</option></select></label>
 <label>Row density <select id="densesel"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label></div></details>
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
 <label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
@@ -277,10 +280,11 @@ function openMS(c,btn){const same=msPop&&msPop._k===c.k;closeMS();if(same)return
 function numMatch(v,e){e=e.replace(/[$,\s]/g,"");if(!e)return true;let m;
  if(m=e.match(/^(>=|<=|>|<|=)?(-?\d*\.?\d+)$/)){const x=+m[2];switch(m[1]){case">":return v>x;case"<":return v<x;case">=":return v>=x;case"<=":return v<=x;default:return v===x}}
  if(m=e.match(/^(\d*\.?\d+)-(\d*\.?\d+)$/))return v>=+m[1]&&v<=+m[2];return true}
-const MOBILE=matchMedia("(max-width:700px)");
-function labelCells(){if(!MOBILE.matches)return;
+const MOBILE=matchMedia("(max-width:700px)");let layout="auto",cardsNow=false;
+function applyLayout(){const on=layout==="cards"||(layout==="auto"&&MOBILE.matches);const ch=on!==cardsNow;cardsNow=on;document.documentElement.classList.toggle("cards",on);if(!on)document.body.classList.remove("showf");return ch}
+function labelCells(){if(!cardsNow)return;
  document.querySelectorAll("#t tbody tr,#t thead tr.f").forEach(tr=>{const body=tr.parentNode.tagName==="TBODY";[...tr.children].forEach((td,i)=>{const c=COLS[i];if(!c)return;td.dataset.l=c.l;if(body)td.classList.toggle("cid",ID.includes(c.k))})})}
-MOBILE.addEventListener("change",labelCells);
+MOBILE.addEventListener("change",()=>{if(applyLayout()&&typeof render==="function")render()});
 document.getElementById("fbtn").onclick=e=>{const on=document.body.classList.toggle("showf");e.currentTarget.setAttribute("aria-expanded",on);e.currentTarget.textContent=on?"Hide filters":"Filters"};
 function drawChips(){const box=document.getElementById("chips");if(!box)return;const out=[];
  const add=(label,note,fn,aria)=>out.push({label,note,fn,aria});
@@ -305,7 +309,7 @@ const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
   if(c.wide)return virtNow?`<td title="${esc(v)}">${esc(v)}</td>`:`<td style="white-space:normal;min-width:260px">${esc(v)}</td>`;
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
   return `<td>${esc(v)}</td>`}).join("")+"</tr>";
-const useVirt=()=>!printing&&!MOBILE.matches&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
+const useVirt=()=>!printing&&!cardsNow&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!hidden.has(c.k)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
  const show=(c,d)=>{const v=d[c.k];return v==null?"—":c.money?money(c,v):c.n?(c.int?Math.round(v).toLocaleString("en-US"):v.toFixed(c.dec??1)):String(v)};
@@ -410,11 +414,12 @@ const tfootTr=document.querySelector("#t tfoot tr");
 let frz=+(localStorage.getItem(K("freeze"))??(CONFIG.freeze??3)), smOn=(localStorage.getItem(K("summary"))??"1")==="1";
 const frzSel=document.getElementById("frz"),smBox=document.getElementById("smry");
 frzSel.value=String(frz);smBox.checked=smOn;
-const rootEl=document.documentElement,themeSel=document.getElementById("themesel"),denseSel=document.getElementById("densesel");
+const rootEl=document.documentElement,layoutSel=document.getElementById("layoutsel"),themeSel=document.getElementById("themesel"),denseSel=document.getElementById("densesel");
 let theme="auto",density="comfortable";
 function setTheme(v){theme=v==="light"||v==="dark"?v:"auto";if(theme==="auto")rootEl.removeAttribute("data-theme");else rootEl.dataset.theme=theme;themeSel.value=theme;localStorage.setItem(K("theme"),theme)}
 function setDensity(v){density=v==="compact"?"compact":"comfortable";if(density==="compact")rootEl.dataset.density="compact";else rootEl.removeAttribute("data-density");denseSel.value=density;localStorage.setItem(K("density"),density)}
-setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
+function setLayout(v){layout=v==="table"||v==="cards"?v:"auto";layoutSel.value=layout;localStorage.setItem(K("layout"),layout);if(applyLayout()&&typeof render==="function"&&window._shown)render()}
+setLayout(localStorage.getItem(K("layout")));setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
 document.querySelector("#t tfoot").classList.toggle("off",!smOn);
 function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return Math.round(v).toLocaleString("en-US");return v.toFixed(1)}
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
@@ -436,7 +441,7 @@ const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
- if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;return st}
+ if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;return st}
 function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
  const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
@@ -447,13 +452,14 @@ function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  if(st.t){Object.assign(utags,cleanTags(st.t));saveTags()}editTag=null;drawCols();
  frz=st.z??DEF_FRZ;frzSel.value=String(frz);localStorage.setItem(K("freeze"),frz);
  smOn=st.sm!==0;smBox.checked=smOn;localStorage.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
- if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);
+ if(st.ly)setLayout(st.ly);if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);
  closeMS();buildHeader();render()}
 const viewUrl=st=>{const base=location.href.split("#")[0];return Object.keys(st).length?base+"#view="+encodeURIComponent(JSON.stringify(st)):base};
 function syncHash(){const st=getState(),u=viewUrl(st);if(u!==location.href)history.replaceState(null,"",u);const vu=document.getElementById("vurl");if(vu)vu.value=u}
 function readHash(){const m=location.hash.match(/^#view=(.*)$/);if(!m)return null;try{return JSON.parse(decodeURIComponent(m[1]))}catch(e){return null}}
 let _fzT=0;
 function afterRender(){rootEl.style.setProperty("--hh",h.offsetHeight+"px");freeze();if(!window._vp)syncHash()}
+layoutSel.onchange=()=>{setLayout(layoutSel.value);afterRender()};
 themeSel.onchange=()=>{setTheme(themeSel.value);afterRender()};
 denseSel.onchange=()=>{setDensity(denseSel.value);afterRender()};
 document.addEventListener("click",e=>{const x=document.getElementById("disp");if(x.open&&!x.contains(e.target))x.open=false});
