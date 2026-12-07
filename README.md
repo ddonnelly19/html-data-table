@@ -33,7 +33,7 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 
 ## Use
 ```sh
-python build.py examples/planets/spec.json examples/planets/data.json out.html
+node build.js examples/planets/spec.json examples/planets/data.json out.html
 npm install            # installs Playwright and axe-core for the self-test
 npx playwright install chromium
 node selftest.js out.html --shots shots/

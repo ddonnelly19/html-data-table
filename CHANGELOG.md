@@ -4,7 +4,12 @@ When the template or skill changes in a release, raise the version in `.claude-p
 
 ## Unreleased
 
+### Changed
+- The build script is now `build.js` (`node build.js spec.json data.json out.html`); `build.py` is gone and Python is no longer needed.
+
 ### Fixed
+- Build: a `</script>` in a column, config or source value no longer breaks the page.
+- Build: placeholder text such as `__TITLE__` inside a data value is no longer replaced.
 - Card layout: a table taller than the window no longer spills over the notes below it (the window-fit height limit is ignored in cards).
 - Card layout: source links wrap under their label instead of running off the right edge.
 
