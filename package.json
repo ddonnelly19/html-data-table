@@ -8,6 +8,7 @@
     "example:orders": "node examples/orders/gen.js && python build.py examples/orders/spec.json examples/orders/data.json examples/orders/orders.html",
     "test": "npm run example && node selftest.js examples/planets/planets.html && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
     "test:ci": "npm run example && node selftest.js examples/planets/planets.html --shots shots && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
+    "test:browsers": "npm run example && node selftest.js examples/planets/planets.html && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
     "screenshots": "npm run example && node selftest.js examples/planets/planets.html --shots docs/screenshots"
   },
   "devDependencies": {

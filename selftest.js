@@ -5,7 +5,10 @@ const path=require('path');let pw;try{pw=require('playwright')}catch(e){try{pw=r
 const file=process.argv[2];if(!file){console.error('Usage: node selftest.js page.html [--shots dir]');process.exit(2)}
 const si=process.argv.indexOf('--shots'),shots=si>0?process.argv[si+1]:null;
 const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
-(async()=>{const b=await pw.chromium.launch();const ctx=await b.newContext({viewport:{width:1400,height:850},acceptDownloads:true});const p=await ctx.newPage();
+// HDT_BROWSER picks the engine (chromium, firefox, webkit). Only Chromium can make a PDF; the others just fire the print events.
+const ENGINE=process.env.HDT_BROWSER||'chromium';
+const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate(()=>{dispatchEvent(new Event('beforeprint'));dispatchEvent(new Event('afterprint'))});return null};
+(async()=>{const b=await pw[ENGINE].launch();const ctx=await b.newContext({viewport:{width:1400,height:850},acceptDownloads:true});const p=await ctx.newPage();
  const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
  await p.goto(url);await p.evaluate(()=>localStorage.clear());await p.reload();
  const n=await p.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,total:DATA.length,cols:COLS.length}));
@@ -86,7 +89,7 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  ok('print: how-to hidden, title and chips shown',!pr.howto&&pr.title&&pr.chips);
  ok('print: light colours',pr.bg==='rgb(255, 255, 255)');
  ok('print: a table that fits is not shrunk',await p.evaluate(()=>{const keep=[...hidden];COLS.slice(3).forEach(c=>hidden.add(c.k));printFit();const z=document.documentElement.style.getPropertyValue('--pz');document.documentElement.style.removeProperty('--pz');document.documentElement.classList.remove('pfit');hidden.clear();keep.forEach(k=>hidden.add(k));return z==='1.000'}));
- if(shots){require('fs').mkdirSync(shots,{recursive:true});await p.pdf({path:path.join(shots,'print.pdf'),preferCSSPageSize:true});ok('print: PDF written',require('fs').statSync(path.join(shots,'print.pdf')).size>1000)}
+ if(shots&&ENGINE==='chromium'){require('fs').mkdirSync(shots,{recursive:true});await p.pdf({path:path.join(shots,'print.pdf'),preferCSSPageSize:true});ok('print: PDF written',require('fs').statSync(path.join(shots,'print.pdf')).size>1000)}
  await p.emulateMedia({media:'screen'});
  ok('print: screen layout back',await p.evaluate(()=>getComputedStyle(document.querySelector('#t thead tr.f')).display!=='none'));
  await p.click('#reset');
@@ -216,6 +219,7 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  await p.keyboard.press('ArrowUp');await p.keyboard.press(' ');await p.keyboard.press('m');await p.waitForTimeout(100);
  ok('compare: modal dialog takes focus',await p.evaluate(()=>cmpm.getAttribute('aria-modal')==='true'&&cmpm.contains(document.activeElement)));
  for(let i=0;i<12;i++)await p.keyboard.press('Tab');ok('compare: Tab stays inside',await p.evaluate(()=>cmpm.contains(document.activeElement)));
+ for(let i=0;i<12;i++)await p.keyboard.press('Shift+Tab');ok('compare: Shift+Tab stays inside',await p.evaluate(()=>cmpm.contains(document.activeElement)));
  await p.keyboard.press('Escape');await p.waitForTimeout(100);ok('compare: Esc returns focus',await p.evaluate(()=>!cmpm.classList.contains('open')&&document.activeElement===document.querySelector('#t tbody tr:nth-child(2)')));
  await p.click('#cmpclr');
  const si2=await p.evaluate(()=>COLS.findIndex(c=>c.n&&!hidden.has(c.k)));

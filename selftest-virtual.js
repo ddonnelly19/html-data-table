@@ -12,7 +12,10 @@ fs.writeFileSync(path.join(dir,'spec.json'),JSON.stringify(spec));fs.writeFileSy
 const out=path.join(dir,'large.html');
 cp.execFileSync('python',[path.join(__dirname,'build.py'),path.join(dir,'spec.json'),path.join(dir,'data.json'),out],{stdio:'inherit'});
 let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
-(async()=>{const b=await pw.chromium.launch();const ctx=await b.newContext({viewport:{width:1400,height:850}});const p=await ctx.newPage();
+// HDT_BROWSER picks the engine (chromium, firefox, webkit). Only Chromium can make a PDF; the others just fire the print events.
+const ENGINE=process.env.HDT_BROWSER||'chromium';
+const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate(()=>{dispatchEvent(new Event('beforeprint'));dispatchEvent(new Event('afterprint'))});return null};
+(async()=>{const b=await pw[ENGINE].launch();const ctx=await b.newContext({viewport:{width:1400,height:850}});const p=await ctx.newPage();
  const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
  const t0=Date.now();await p.goto('file://'+out);await p.evaluate(()=>localStorage.clear());await p.reload();const load=Date.now()-t0;
  const dom=()=>p.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr[data-k]').length,first:(document.querySelector('#t tbody tr[data-k]')||{}).dataset?.k,last:[...document.querySelectorAll('#t tbody tr[data-k]')].pop()?.dataset.k,virt:document.getElementById('t').classList.contains('virt'),h:document.querySelector('.wrap').scrollHeight,rowH:rowH,view:document.querySelector('.wrap').clientHeight}));
@@ -98,11 +101,11 @@ let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+na
  await p.evaluate(()=>{CONFIG.virtualAbove=100;window._ev=[];addEventListener('beforeprint',()=>_ev.push(['before',document.querySelectorAll('#t tbody tr[data-k]').length]));addEventListener('afterprint',()=>_ev.push(['after',document.querySelectorAll('#t tbody tr[data-k]').length]));render()});
  const nVirt=await p.evaluate(()=>({n:window._shown.length,virt:virtNow,rows:document.querySelectorAll('#t tbody tr[data-k]').length}));
  ok('print setup: a virtual table with a few hundred rows',nVirt.virt&&nVirt.rows<100&&nVirt.n>200,`${nVirt.rows} of ${nVirt.n} in the DOM`);
- const pdf=await p.pdf({preferCSSPageSize:true});
+ const pdf=await toPdf(p,{preferCSSPageSize:true});
  const ev=await p.evaluate(()=>_ev);
  ok('print: every row is in the page while printing',ev[0]&&ev[0][0]==='before'&&ev[0][1]===nVirt.n,JSON.stringify(ev));
  ok('print: the row window is restored afterwards',ev[1]&&ev[1][0]==='after'&&ev[1][1]<100&&await p.evaluate(()=>virtNow));
- ok('print: a PDF of all the rows was produced',pdf.length>20000,`${pdf.length} bytes`);
+ if(pdf)ok('print: a PDF of all the rows was produced',pdf.length>20000,`${pdf.length} bytes`);
  ok('no console errors',errs.length===0,errs.slice(0,2).join(' | '));
  await b.close();fs.rmSync(dir,{recursive:true,force:true});
  console.log(fails?`${fails} FAILED`:'ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.error(e);process.exit(1)});
