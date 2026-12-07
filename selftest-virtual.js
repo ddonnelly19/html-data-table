@@ -19,6 +19,7 @@ let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+na
  const scrollTo=async f=>{await p.evaluate(f);await p.waitForTimeout(200)};
  const d0=await dom();
  ok('virtual mode on above 3000 rows',d0.virt);
+ ok('chip bar is hidden with no quick filters and no active filters',await p.evaluate(()=>document.getElementById('chipbar').hidden));
  ok('only the rows in view are in the DOM',d0.rows>10&&d0.rows<200,`${d0.rows} of ${N}`);
  ok('page loads in a sensible time',load<8000,`${load} ms`);
  ok('count shows every row',await p.evaluate(n=>document.getElementById('count').textContent.includes(String(n)),N));

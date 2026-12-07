@@ -24,7 +24,8 @@ h1{margin:0 0 4px;font-size:20px}
 .count{color:var(--mute);margin-left:auto}
 #t.virt{table-layout:fixed;min-width:100%}#t.virt td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#t.virt tbody tr{height:var(--rh)}#t.virt .tag{line-height:1.2;vertical-align:middle}
 #t tbody tr.vsp{height:auto;cursor:default}#t tbody tr.vsp:hover{background:none}#t tbody tr.vsp td{padding:0;border:0}
-#chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 24px 8px}#chips:empty{display:none}
+#chipbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 24px 8px}#chipbar[hidden]{display:none}#chips,#toggles{display:contents}
+#toggles label{display:inline-flex;gap:6px;align-items:center;padding:2px 10px 2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;cursor:pointer}#toggles label:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}#toggles label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:1px}#toggles input{margin:0}
 #chips button{font:inherit;font-size:13px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer}#chips button:hover{border-color:var(--acc)}#chips button.hid{border-style:dashed}#chips .hn{color:var(--mute);font-size:12px}
 .wrap{margin:0 24px 24px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);max-height:calc(100vh - 150px)}
 table{border-collapse:collapse;width:100%;white-space:nowrap}
@@ -33,7 +34,7 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
 thead th{position:sticky;background:var(--head);z-index:2}
 thead tr.h th{top:0;cursor:pointer;user-select:none;font-weight:600}
 thead tr.f th{top:var(--hh,35px);padding:4px 6px}
-thead tr.h th:hover{color:var(--acc)}
+thead tr.h th:hover{color:color-mix(in srgb,var(--acc) 70%,var(--ink))}
 th .arr{color:var(--acc);margin-left:4px;font-size:11px}
 thead tr.f input,thead tr.f select{width:100%;min-width:60px;font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink)}
 td.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -140,7 +141,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards .bar{padding:6px 14px 10px}:root.cards .bar input[type=search]{min-width:0;width:100%;flex:1 1 100%}
 :root.cards .bar>label,:root.cards #keysbtn{display:none}:root.cards .bar .count{margin-left:0;flex:1 1 100%}
 :root.cards #fbtn{display:inline-block}
-:root.cards #chips{padding:0 14px 8px}
+:root.cards #chipbar{padding:0 14px 8px}
 :root.cards .hint{margin:0 14px 14px}
 :root.cards .wrap{margin:0 14px 14px;overflow:visible;max-height:none;border:0;background:none}
 :root.cards #t,:root.cards #t thead,:root.cards #t tbody,:root.cards #t tr,:root.cards #t td,:root.cards #t th{display:block;white-space:normal}
@@ -168,7 +169,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 body{background:#fff;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 header{padding:0 0 6px}
 .bar{display:block;padding:0 0 6px}.bar>*{display:none!important}.bar>.count{display:block!important;margin:0}
-#chips{padding:0 0 6px}#chips button{pointer-events:none;border-color:#888}
+#chipbar{padding:0 0 6px}#toggles{display:none}#chips button{pointer-events:none;border-color:#888}
 .hint .howto,#t thead tr.f,.cmpb,#detail,#cmpbar,#cmpm,#keys,.mspop,.histpop{display:none!important}
 .hint{margin:6px 0 0;font-size:11px}
 .wrap{margin:0;overflow:visible;max-height:none;border:0;border-radius:0}
@@ -189,7 +190,7 @@ header{padding:0 0 6px}
 </header>
 <main>
 <div class="bar">
-<input type="search" id="q" placeholder="Search all columns…"><span id="toggles" style="display:contents"></span>
+<input type="search" id="q" placeholder="Search all columns…">
 <details id="colpick" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)">Columns</summary><div id="cols" style="position:absolute;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;columns:3;width:620px;max-width:94vw;box-shadow:0 6px 20px rgba(0,0,0,.15)"></div></details>
 <details id="views" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Share or save the current filters, sort and columns">Views ▾</summary><div class="vpop">
 <div class="vmute">Link to this exact view (filters, sort, columns, frozen columns):</div>
@@ -208,7 +209,7 @@ header{padding:0 0 6px}
 <details id="exp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Download the rows and columns currently shown">Export ▾</summary><div style="position:absolute;z-index:6;right:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:150px;box-shadow:0 6px 20px rgba(0,0,0,.15)"><button id="csv">CSV (Excel, Sheets)</button><button id="json">JSON (Claude, code)</button><button id="md">Markdown (notes, chat)</button></div></details>
 <span class="count" id="count"></span>
 </div>
-<div id="chips" role="group" aria-label="Active filters and sort"></div>
+<div id="chipbar"><span id="toggles"></span><span id="chips" role="group" aria-label="Active filters and sort"></span></div>
 <div class="wrap"><table id="t"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
 <div class="hint">__NOTES__<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> for a histogram; click a bar to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
@@ -290,10 +291,12 @@ function drawChips(){const box=document.getElementById("chips");if(!box)return;c
  const add=(label,note,fn,aria)=>out.push({label,note,fn,aria});
  const q=document.getElementById("q").value.trim();
  if(q)add("Search: "+q,"",()=>{document.getElementById("q").value=""},"search "+q);
- COLS.forEach((c,i)=>{const e=filt[c.k];if(!e||(Array.isArray(e)&&!e.length))return;
+ const covered=new Set(typeof TOGGLES!=="undefined"?TOGGLES.filter(t=>t.filter&&toggleOn(t)).map(t=>t.filter.col):[]);  // a pressed quick filter already shows that column's filter
+ COLS.forEach((c,i)=>{const e=filt[c.k];if(!e||(Array.isArray(e)&&!e.length)||covered.has(c.k))return;
   const txt=Array.isArray(e)?e.join(", "):e;
   add(c.l+": "+txt,typeof hidden!=="undefined"&&hidden.has(c.k)?"hidden column":"",()=>{delete filt[c.k];const th=f.children[i];if(th){th.querySelectorAll("input").forEach(x=>x.value="");th.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd())}},"filter "+c.l+" "+txt)});
  sortL.forEach(([k,d],i)=>{const c=COLS.find(x=>x.k===k);if(c)add("Sort: "+c.l+(d>0?" ▲":" ▼"),"",()=>{sortL=sortL.filter((_,j)=>j!==i)},"sort "+c.l)});
+ document.getElementById("chipbar").hidden=!out.length&&!document.getElementById("toggles").children.length;
  box.textContent="";out.forEach(o=>{const b=document.createElement("button");b.type="button";b.className=o.note?"hid":"";b.title="Remove this filter"+(o.note?" ("+o.note+")":"");b.setAttribute("aria-label","Remove "+o.aria+(o.note?" ("+o.note+")":""));
   b.append(o.label+" ×");if(o.note){const n=document.createElement("span");n.className="hn";n.textContent=" · "+o.note;b.append(n)}
   b.onclick=()=>{const ids=[...box.children].indexOf(b);o.fn();render();const nb=document.getElementById("chips").children;const t=nb[Math.min(ids,nb.length-1)];if(t)t.focus();else document.getElementById("q").focus()};box.appendChild(b)})}
