@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:j2="null" xmlns:g2="null">
 <div id="hdt_load">Loading…</div>
-<g:requires name="hdt_incidents_v2.jsdbx" includes="true"/>
+<g:requires name="__LOADER__.jsdbx" includes="true"/>
 </j:jelly>

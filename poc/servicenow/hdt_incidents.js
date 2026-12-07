@@ -80,7 +80,7 @@
       COLS: cols
     };
     var s = document.createElement("script");
-    s.src = "/hdt_engine.jsdbx?v=" + Date.now();
+    s.src = "/hdt_engine.jsdbx?v=__ENGINE_VERSION__"; // set by deploy.ts
     // The page uses none of the platform UI, so drop its styles before the template adds its own.
     Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"], style'), function (el) { el.disabled = true; });
     s.onload = tidy;
