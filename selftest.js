@@ -102,6 +102,8 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  ok('mobile: rows are cards',mo.block&&mo.rows);
  ok('mobile: no sideways page scroll',mo.noHScroll);
  ok('mobile: identity columns are the title',mo.title);
+ ok('mobile: cards are not held to the table box height',await m.evaluate(()=>getComputedStyle(document.querySelector('.wrap')).maxHeight==='none'));
+ ok('mobile: source links wrap under their label',await m.evaluate(()=>{const td=document.querySelector('#t tbody td.srcl');return !td||getComputedStyle(td).display==='block'}));
  ok('mobile: other values carry their column label',mo.label);
  ok('mobile: headers not sticky, summary row hidden',mo.stuck==='static'&&mo.sfoot);
  ok('mobile: filter sheet hidden until Filters is tapped',mo.filterHidden&&mo.fbtn);

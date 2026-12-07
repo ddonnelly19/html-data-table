@@ -2,6 +2,12 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here.
 
+## Unreleased
+
+### Fixed
+- Card layout: a table taller than the window no longer spills over the notes below it (the window-fit height limit is ignored in cards).
+- Card layout: source links wrap under their label instead of running off the right edge.
+
 ## 1.1.1 (2026-12-07)
 
 ### Fixed
