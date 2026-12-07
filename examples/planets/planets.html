@@ -21,6 +21,8 @@ h1{margin:0 0 4px;font-size:20px}
 .bar input[type=search]{min-width:240px}
 .bar button{cursor:pointer}
 .count{color:var(--mute);margin-left:auto}
+#chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 24px 8px}#chips:empty{display:none}
+#chips button{font:inherit;font-size:13px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer}#chips button:hover{border-color:var(--acc)}#chips button.hid{border-style:dashed}#chips .hn{color:var(--mute);font-size:12px}
 .wrap{margin:0 24px 24px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);max-height:calc(100vh - 150px)}
 table{border-collapse:collapse;width:100%;white-space:nowrap}
 th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
@@ -152,6 +154,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 <details id="exp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Download the rows and columns currently shown">Export ▾</summary><div style="position:absolute;z-index:6;right:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:150px;box-shadow:0 6px 20px rgba(0,0,0,.15)"><button id="csv">CSV (Excel, Sheets)</button><button id="json">JSON (Claude, code)</button><button id="md">Markdown (notes, chat)</button></div></details>
 <span class="count" id="count"></span>
 </div>
+<div id="chips" role="group" aria-label="Active filters and sort"></div>
 <div class="wrap"><table id="t"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
 <div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> for a histogram; click a bar to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</div>
@@ -223,6 +226,17 @@ function openMS(c,btn){const same=msPop&&msPop._k===c.k;closeMS();if(same)return
 function numMatch(v,e){e=e.replace(/[$,\s]/g,"");if(!e)return true;let m;
  if(m=e.match(/^(>=|<=|>|<|=)?(-?\d*\.?\d+)$/)){const x=+m[2];switch(m[1]){case">":return v>x;case"<":return v<x;case">=":return v>=x;case"<=":return v<=x;default:return v===x}}
  if(m=e.match(/^(\d*\.?\d+)-(\d*\.?\d+)$/))return v>=+m[1]&&v<=+m[2];return true}
+function drawChips(){const box=document.getElementById("chips");if(!box)return;const out=[];
+ const add=(label,note,fn,aria)=>out.push({label,note,fn,aria});
+ const q=document.getElementById("q").value.trim();
+ if(q)add("Search: "+q,"",()=>{document.getElementById("q").value=""},"search "+q);
+ COLS.forEach((c,i)=>{const e=filt[c.k];if(!e||(Array.isArray(e)&&!e.length))return;
+  const txt=Array.isArray(e)?e.join(", "):e;
+  add(c.l+": "+txt,typeof hidden!=="undefined"&&hidden.has(c.k)?"hidden column":"",()=>{delete filt[c.k];const th=f.children[i];if(th){th.querySelectorAll("input").forEach(x=>x.value="");th.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd())}},"filter "+c.l+" "+txt)});
+ sortL.forEach(([k,d],i)=>{const c=COLS.find(x=>x.k===k);if(c)add("Sort: "+c.l+(d>0?" ▲":" ▼"),"",()=>{sortL=sortL.filter((_,j)=>j!==i)},"sort "+c.l)});
+ box.textContent="";out.forEach(o=>{const b=document.createElement("button");b.type="button";b.className=o.note?"hid":"";b.title="Remove this filter"+(o.note?" ("+o.note+")":"");b.setAttribute("aria-label","Remove "+o.aria+(o.note?" ("+o.note+")":""));
+  b.append(o.label+" ×");if(o.note){const n=document.createElement("span");n.className="hn";n.textContent=" · "+o.note;b.append(n)}
+  b.onclick=()=>{const ids=[...box.children].indexOf(b);o.fn();render();const nb=document.getElementById("chips").children;const t=nb[Math.min(ids,nb.length-1)];if(t)t.focus();else document.getElementById("q").focus()};box.appendChild(b)})}
 function render(){
  const q=document.getElementById("q").value.toLowerCase();
  let rows=DATA.filter(d=>{
@@ -245,6 +259,7 @@ function render(){
   return `<td>${esc(v)}</td>`}).join("")+"</tr>").join("");
  document.getElementById("count").textContent=`Showing ${rows.length} of ${DATA.length}`;
  if(typeof applyCols==="function")applyCols();
+ drawChips();
 }
 document.getElementById("q").oninput=render;
 document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};

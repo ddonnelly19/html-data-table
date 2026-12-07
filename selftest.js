@@ -26,6 +26,26 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  await p.click('#views summary');await p.fill('#vname','selftest');await p.click('#vsave');await p.click('#reset');
  await p.click('#views summary');await p.click('#vlist a');ok('named view applies',await p.evaluate(t=>document.getElementById('q').value===t,term));
  await p.click('#reset');
+ // filter chips
+ await p.click('#reset');
+ ok('chips: none when nothing active',await p.evaluate(()=>document.querySelectorAll('#chips button').length===0));
+ await p.fill('#q',term);
+ ok('chips: search chip',await p.evaluate(t=>[...document.querySelectorAll('#chips button')].some(b=>b.textContent.includes('Search: '+t)),term));
+ await p.click('#chips button');
+ ok('chips: x clears search',await p.evaluate(()=>document.getElementById('q').value===''&&document.querySelectorAll('#chips button').length===0&&document.querySelectorAll('#t tbody tr').length===DATA.length));
+ const ck=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.src);return c&&c.k});
+ if(ck){await p.evaluate(k=>{const i=COLS.findIndex(c=>c.k===k);const inp=document.querySelector(`#t thead tr.f th:nth-child(${i+1}) input`);inp.value='>0';inp.dispatchEvent(new Event('input',{bubbles:true}))},ck);
+  ok('chips: column filter chip',await p.evaluate(k=>{const c=COLS.find(c=>c.k===k);return [...document.querySelectorAll('#chips button')].some(b=>b.textContent.startsWith(c.l+': >0'))},ck));
+  await p.evaluate(k=>{hidden.add(k);render()},ck);
+  ok('chips: hidden-column flag',await p.evaluate(()=>/hidden column/.test(document.querySelector('#chips button').textContent)));
+  await p.evaluate(k=>{hidden.delete(k);render()},ck);
+  await p.click('#chips button');
+  ok('chips: x clears column filter and its input',await p.evaluate(k=>{const i=COLS.findIndex(c=>c.k===k);return !filt[k]&&document.querySelector(`#t thead tr.f th:nth-child(${i+1}) input`).value===''&&document.querySelectorAll('#chips button').length===0},ck))}
+ const sk=await p.evaluate(()=>{const c=COLS.find(c=>!c.src);return c.k});
+ await p.evaluate(k=>{sortL=[[k,1]];render()},sk);
+ ok('chips: sort chip',await p.evaluate(()=>/^Sort: /.test(document.querySelector('#chips button').textContent)));
+ await p.click('#chips button');
+ ok('chips: x removes sort',await p.evaluate(()=>sortL.length===0&&document.querySelectorAll('#chips button').length===0));
  // details panel
  await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);
  ok('details panel',await p.evaluate(()=>detail.classList.contains('open')&&detail.querySelectorAll('.dtab tr').length===COLS.length));
