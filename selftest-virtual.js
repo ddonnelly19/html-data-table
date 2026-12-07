@@ -70,6 +70,15 @@ let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+na
  await p.evaluate(()=>{const i=COLS.findIndex(c=>c.k==='n1');const inp=document.querySelector(`#t thead tr.f th:nth-child(${i+1}) input`);inp.value='<2000';inp.dispatchEvent(new Event('input',{bubbles:true}))});await p.waitForTimeout(250);
  const d2=await dom();const cnt=await p.evaluate(()=>window._shown.length);
  ok('few matching rows: plain table again',!d2.virt&&d2.rows===cnt&&cnt>0&&cnt<3000,`${cnt} rows`);
+ // printing a virtual table: every row is painted for the print, then the window comes back
+ await p.evaluate(()=>{CONFIG.virtualAbove=100;window._ev=[];addEventListener('beforeprint',()=>_ev.push(['before',document.querySelectorAll('#t tbody tr[data-k]').length]));addEventListener('afterprint',()=>_ev.push(['after',document.querySelectorAll('#t tbody tr[data-k]').length]));render()});
+ const nVirt=await p.evaluate(()=>({n:window._shown.length,virt:virtNow,rows:document.querySelectorAll('#t tbody tr[data-k]').length}));
+ ok('print setup: a virtual table with a few hundred rows',nVirt.virt&&nVirt.rows<100&&nVirt.n>200,`${nVirt.rows} of ${nVirt.n} in the DOM`);
+ const pdf=await p.pdf({preferCSSPageSize:true});
+ const ev=await p.evaluate(()=>_ev);
+ ok('print: every row is in the page while printing',ev[0]&&ev[0][0]==='before'&&ev[0][1]===nVirt.n,JSON.stringify(ev));
+ ok('print: the row window is restored afterwards',ev[1]&&ev[1][0]==='after'&&ev[1][1]<100&&await p.evaluate(()=>virtNow));
+ ok('print: a PDF of all the rows was produced',pdf.length>20000,`${pdf.length} bytes`);
  ok('no console errors',errs.length===0,errs.slice(0,2).join(' | '));
  await b.close();fs.rmSync(dir,{recursive:true,force:true});
  console.log(fails?`${fails} FAILED`:'ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.error(e);process.exit(1)});
