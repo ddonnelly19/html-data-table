@@ -20,7 +20,7 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 - Sort (Shift+click for multi-column sort), per-column filters (multi-select for categories; `>7`, `<=5.5`, `6-8` for numbers), global search; one bar above the table holds the quick-filter toggles and a removable chip for every other active filter and sort key (flagged when its column is hidden)
 - Column picker with presets and column tags (show or hide columns by tag; make your own tags), drag-to-reorder headers, all remembered per table
 - Sticky header, filter row and summary row (average and min–max of the shown rows); freeze 0–4 left columns
-- Number cells tinted by value band; a histogram popup on number headers (click a bar to filter)
+- Number cells tinted by value band; a histogram popup on number headers and a value breakdown (count and share) on choice headers; click a bar to filter
 - Row details side panel, compare up to 4 rows side by side
 - Shareable views: the whole view is in the URL; save named views
 - Export ▾ CSV / JSON / Markdown of exactly what's shown

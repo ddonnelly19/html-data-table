@@ -172,6 +172,16 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   if(shots)await p.screenshot({path:path.join(shots,'histogram.png')});
   const bar=await p.$('.histpop .hrow');if(bar){await bar.click();ok('histogram bar filters',await p.evaluate(()=>Object.values(filt).some(v=>typeof v==='string'&&v.includes('-'))))}}
  await p.click('#reset');await p.mouse.move(5,5);
+ // choice breakdown
+ const bi=await p.evaluate(()=>COLS.findIndex(c=>c.sel&&!hidden.has(c.k)));
+ if(bi>=0){const hdr=`#t thead tr.h th:nth-child(${bi+1})`;const open=async()=>{await p.mouse.move(5,5);await p.waitForTimeout(500);await p.hover(hdr);await p.waitForTimeout(700)};
+  await open();ok('breakdown: counts add up to the rows shown',await p.evaluate(()=>{const n=[...document.querySelectorAll('.histpop .hn')].map(e=>+e.textContent);return n.length>0&&(n.length===12||n.reduce((a,b)=>a+b,0)===window._shown.length)}));
+  if(shots)await p.screenshot({path:path.join(shots,'breakdown.png')});
+  const want=await p.evaluate(()=>+document.querySelector('.histpop .hn').textContent);
+  await p.click('.histpop .hrow');ok('breakdown: bar filters to that value',await p.evaluate(([i,n])=>(filt[COLS[i].k]||[]).length===1&&window._shown.length===n,[bi,want]));
+  await open();await p.click('.histpop .hrow');ok('breakdown: same bar clears the filter',await p.evaluate(i=>!filt[COLS[i].k]&&window._shown.length===DATA.length,bi));
+  ok('breakdown: blank values can be filtered',await p.evaluate(i=>{const k=COLS[i].k,d=DATA[0],old=d[k];d[k]=null;filt[k]=['—'];render();const r=window._shown.length===1;d[k]=old;delete filt[k];render();return r},bi))}
+ await p.click('#reset');await p.mouse.move(5,5);
  // shortcuts
  await p.keyboard.press('/');ok('shortcut /',await p.evaluate(()=>document.activeElement.id==='q'));await p.keyboard.press('Escape');
  await p.keyboard.press('c');ok('shortcut c',await p.evaluate(()=>document.getElementById('colpick').open));await p.keyboard.press('Escape');

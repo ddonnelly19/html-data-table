@@ -132,7 +132,8 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 .hbars{margin:8px 0 6px;display:flex;flex-direction:column;gap:3px}
 .hrow{display:flex;align-items:center;gap:6px;cursor:pointer;border-radius:3px;padding:1px 2px}.hrow:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .hl{width:96px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}.hb{flex:1;height:12px}.hb span{display:block;height:100%;border-radius:2px;opacity:.85}
-.hn{width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.hn{width:34px;text-align:right;font-variant-numeric:tabular-nums}.hp{width:30px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.hl{overflow:hidden;text-overflow:ellipsis}
 /* freshness */
 .fresh{font-size:12px;color:var(--mute);margin-top:6px}.fresh b{color:var(--ink)}.fresh.aging{color:var(--warn)}.fresh.old{color:var(--bad)}
 #fbtn{display:none}
@@ -213,7 +214,7 @@ header{padding:0 0 6px}
 <div id="chipbar"><span id="toggles"></span><span id="chips" role="group" aria-label="Active filters and sort"></span></div>
 <div class="wrap"><table id="t"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
-<div class="hint">__NOTES__<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> for a histogram; click a bar to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
+<div class="hint">__NOTES__<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> for a histogram, or a choice header for a count of each value; click a bar to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
 </main>
 <script>
 // Generic data table template. build.py fills the placeholders listed in the README.
@@ -359,7 +360,7 @@ function render(){
  const q=document.getElementById("q").value.toLowerCase();
  let rows=DATA.filter(d=>{
   if(q&&!COLS.some(c=>!c.src&&String(d[c.k]??"").toLowerCase().includes(q)))return false;
-  return COLS.every(c=>{const e=filt[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||e.includes(String(d[c.k]));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);return String(d[c.k]).toLowerCase().includes(e.toLowerCase())})});
+  return COLS.every(c=>{const e=filt[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||e.includes(String(d[c.k]??"—"));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);return String(d[c.k]).toLowerCase().includes(e.toLowerCase())})});
  const mk=x=>x==="—"?"\uffff":x;const dflt=(a,b)=>{for(const k of ID){const r=String(mk(a[k]??"—")).localeCompare(String(mk(b[k]??"—")),undefined,{numeric:true});if(r)return r}return 0};
  rows.sort((a,b)=>{for(const [k,dir] of sortL){const x=a[k],y=b[k];if(x==null||y==null){if(x==null&&y==null)continue;return x==null?1:-1}const r=typeof x==="number"?x-y:String(x).localeCompare(String(y));if(r)return r*dir}return dflt(a,b)});
  [...h.children].forEach((th,i)=>{const c=COLS[i];th.title=thTitle(c);const si=sortL.findIndex(x=>x[0]===c.k);th.innerHTML=esc(c.l)+badge(c)+(si>=0?`<span class="arr">${sortL[si][1]>0?"▲":"▼"}${sortL.length>1?`<sup>${si+1}</sup>`:""}</span>`:!sortL.length&&ID.includes(c.k)?`<span class="arr">▲</span>`:"")});
@@ -618,11 +619,11 @@ const _openDetail0=openDetail;openDetail=function(k,fromKey){const a=document.ac
  if(inP){const n=(sel&&dp.querySelector(sel))||dp.querySelector('[data-a="x"]');if(n&&!n.disabled)n.focus();else dp.querySelector('[data-a="x"]').focus()}};
 const _closeDetail0=closeDetail;closeDetail=function(){const k=detKey,a=document.activeElement,inP=dp.contains(a)||a===document.body;_closeDetail0();if(inP){let tr=rowEl(k);if(!tr&&k!=null){const i=window._shown.findIndex(x=>rowKey(x)===k);if(i>=0)tr=ensureRow(i)}if(tr)focusRow(tr)}};
 const _afterRender2=afterRender;afterRender=function(){_afterRender2();rovRows();ariaHead()};
-// ---- Column histogram on header hover (number columns, filtered rows; click a bar to filter to it) ----
+// ---- Column histogram on header hover (number and choice columns, filtered rows; click a bar to filter to it) ----
 let histPop=null,histT=0,histHideT=0;
 function hideHist(){if(histPop){histPop.remove();histPop=null}}
 const cancelHist=()=>{clearTimeout(histT);hideHist()};
-function showHist(c,th){hideHist();const rows=window._shown||[];const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const blank=rows.length-v.length;
+function showHist(c,th){if(c.sel)return showBreakdown(c,th);hideHist();const rows=window._shown||[];const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const blank=rows.length-v.length;
  const p=document.createElement("div");p.className="histpop";
  if(!v.length){p.innerHTML=`<b>${esc(c.l)}</b><div class="dnote">No values in the rows shown.</div>`}else{
   let mn=Math.min(...v),mx=Math.max(...v);const stat=c.heat===10&&!c.int&&mx<=10;
@@ -636,10 +637,24 @@ function showHist(c,th){hideHist();const rows=window._shown||[];const v=rows.map
   p.addEventListener("click",e=>{const r=e.target.closest(".hrow");if(!r)return;const b=bins[+r.dataset.i];
    const a=stat?b.a:(c.int||c.money)?Math.floor(b.a):+b.a.toFixed(2),z=stat?+(b.b-0.1).toFixed(1):(c.int||c.money)?Math.ceil(b.b):+b.b.toFixed(2);
    filt[c.k]=a+"-"+z;const inp=f.children[COLS.indexOf(c)]?.querySelector("input");if(inp)inp.value=filt[c.k];hideHist();render()})}
- document.body.appendChild(p);const r=th.getBoundingClientRect();p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+"px";p.style.top=(r.bottom+4)+"px";
+ placeHist(p,th)}
+function placeHist(p,th){document.body.appendChild(p);const r=th.getBoundingClientRect();p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+"px";p.style.top=(r.bottom+4)+"px";
  p.addEventListener("mouseenter",()=>clearTimeout(histHideT));p.addEventListener("mouseleave",()=>{histHideT=setTimeout(hideHist,200)});histPop=p}
+// choice columns: one bar per value, most common first, blanks last
+const BREAK_MAX=12;
+function showBreakdown(c,th){hideHist();const rows=window._shown||[],counts=new Map();rows.forEach(d=>{const v=String(d[c.k]??"—");counts.set(v,(counts.get(v)||0)+1)});
+ const all=[...counts].sort((a,b)=>(a[0]==="—")-(b[0]==="—")||b[1]-a[1]||a[0].localeCompare(b[0])),vals=all.slice(0,BREAK_MAX),rest=all.slice(BREAK_MAX);
+ const p=document.createElement("div");p.className="histpop";
+ if(!rows.length){p.innerHTML=`<b>${esc(c.l)}</b><div class="dnote">No values in the rows shown.</div>`}else{
+  const top=Math.max(...vals.map(x=>x[1])),pct=n=>{const x=n/rows.length*100;return x<1?"<1%":Math.round(x)+"%"};
+  p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${rows.length} rows shown, ${all.length} value${all.length===1?"":"s"}</span><div class="hbars">`+
+   vals.map(([v,n],i)=>`<div class="hrow" data-i="${i}" title="${esc(v)}: ${n} (${pct(n)}). Click to filter."><span class="hl">${esc(v)}</span><span class="hb"><span style="width:${Math.max(2,n/top*100)}%;background:${c.k===STATUS?statusColor(v):"var(--acc)"}"></span></span><span class="hn">${n}</span><span class="hp">${pct(n)}</span></div>`).join("")+
+   `</div>`+(rest.length?`<div class="dnote">${rest.length} more value${rest.length===1?"":"s"} (${rest.reduce((s,x)=>s+x[1],0)} rows): use the filter menu.</div>`:"")+`<div class="dnote">Click a bar to filter to that value; click it again to clear.</div>`;
+  p.addEventListener("click",e=>{const r=e.target.closest(".hrow");if(!r)return;e.stopPropagation();const v=vals[+r.dataset.i][0],cur=filt[c.k]||[];
+   if(cur.length===1&&cur[0]===v)delete filt[c.k];else filt[c.k]=[v];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());hideHist();render()})}
+ placeHist(p,th)}
 h.addEventListener("mouseover",e=>{const th=e.target.closest("th");if(!th||th._hov)return;const c=COLS[[...h.children].indexOf(th)];
- [...h.children].forEach(x=>x._hov=false);th._hov=true;clearTimeout(histT);clearTimeout(histHideT);if(!c||!c.n){histHideT=setTimeout(hideHist,200);return}
+ [...h.children].forEach(x=>x._hov=false);th._hov=true;clearTimeout(histT);clearTimeout(histHideT);if(!c||!(c.n||c.sel)){histHideT=setTimeout(hideHist,200);return}
  histT=setTimeout(()=>{if(!dragK)showHist(c,th)},450)});
 h.addEventListener("mouseleave",()=>{[...h.children].forEach(x=>x._hov=false);clearTimeout(histT);histHideT=setTimeout(cancelHist,200)});
 h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e=>{if(e.key==="Escape")cancelHist()});document.querySelector(".wrap").addEventListener("scroll",hideHist);
