@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here.
 
+## 1.1.1 (2026-12-07)
+
+### Fixed
+- SKILL.md now lists the filter chips, Display menu, card layout and print behavior, so they are kept when the template is adapted.
+
 ## 1.1.0 (2026-12-07)
 
 ### Added
