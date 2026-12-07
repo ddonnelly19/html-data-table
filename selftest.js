@@ -55,6 +55,22 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
   await p.evaluate(()=>{filt.type=['Gas giant'];render()});
   ok('chip bar: a hand-made filter on that column gets a chip, the toggle unticks',await p.evaluate(i=>document.querySelectorAll('#chips button').length===1&&!document.querySelector(`#toggles input[data-t="${i}"]`).checked,ti));
   await p.click('#reset');await p.waitForTimeout(100)}
+ // multi-select filter chips: pick values in the popup, see one chip, remove it
+ const msf=await p.evaluate(()=>{const c=COLS.find(c=>c.sel&&!c.src&&new Set(DATA.map(d=>String(d[c.k]))).size>=3);return c&&{k:c.k,l:c.l,i:COLS.indexOf(c),vals:[...new Set(DATA.map(d=>String(d[c.k])))].sort()}});
+ if(msf){
+  await p.click(`#t thead tr.f th:nth-child(${msf.i+1}) button.ms`);
+  const boxes=await p.$$('.mspop .mslist input');await boxes[0].check();await boxes[1].check();
+  const want=msf.vals.slice(0,2).join(', ');
+  const chip=()=>p.evaluate(l=>[...document.querySelectorAll('#chips button')].map(b=>b.textContent).filter(t=>t.startsWith(l+': ')),msf.l);
+  ok('multi-select chip: one chip lists the picked values',(await chip()).join('|')===`${msf.l}: ${want} ×`,(await chip()).join('|'));
+  ok('multi-select chip: the filter button agrees',await p.evaluate(i=>document.querySelector(`#t thead tr.f th:nth-child(${i+1}) button.ms`).textContent==='2 selected',msf.i));
+  await p.keyboard.press('Escape');
+  await p.evaluate(k=>{hidden.add(k);render()},msf.k);
+  ok('multi-select chip: flagged when the column is hidden',await p.evaluate(l=>[...document.querySelectorAll('#chips button')].some(b=>b.textContent.startsWith(l+': ')&&/hidden column/.test(b.textContent)),msf.l));
+  await p.evaluate(k=>{hidden.delete(k);render()},msf.k);
+  await p.click(`#chips button:has-text("${msf.l}: ")`);
+  ok('multi-select chip: x clears the filter, the button and the rows',await p.evaluate(([k,i])=>!(filt[k]||[]).length&&document.querySelector(`#t thead tr.f th:nth-child(${i+1}) button.ms`).textContent==='All'&&document.querySelectorAll('#chips button').length===0&&window._shown.length===DATA.length,[msf.k,msf.i]));
+ }
  // print layout
  await p.fill('#q',term);
  await p.emulateMedia({media:'print'});
