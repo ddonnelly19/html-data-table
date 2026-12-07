@@ -84,6 +84,28 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  await m.keyboard.press('Escape');
  await m.waitForTimeout(500);if(shots)await m.screenshot({path:path.join(shots,'mobile.png')});
  await m.close();
+ // theme and density
+ const bgOf=()=>p.evaluate(()=>getComputedStyle(document.body).backgroundColor);
+ await p.emulateMedia({colorScheme:'light'});
+ ok('theme: auto follows a light system',await bgOf()==='rgb(247, 247, 248)');
+ await p.evaluate(()=>{document.getElementById('disp').open=true});await p.selectOption('#themesel','dark');
+ ok('theme: Dark overrides a light system',await bgOf()==='rgb(20, 20, 24)'&&await p.evaluate(()=>document.documentElement.dataset.theme==='dark'));
+ ok('theme: in the view URL',await p.evaluate(()=>decodeURIComponent(location.hash).includes('"th":"dark"')));
+ await p.reload();
+ ok('theme: remembered after reload',await bgOf()==='rgb(20, 20, 24)'&&await p.evaluate(()=>document.getElementById('themesel').value==='dark'));
+ await p.emulateMedia({colorScheme:'dark'});await p.evaluate(()=>{document.getElementById('disp').open=true});await p.selectOption('#themesel','light');
+ ok('theme: Light overrides a dark system',await bgOf()==='rgb(247, 247, 248)');
+ await p.selectOption('#themesel','auto');
+ ok('theme: Auto follows a dark system',await bgOf()==='rgb(20, 20, 24)'&&await p.evaluate(()=>!document.documentElement.dataset.theme&&!/"th"/.test(decodeURIComponent(location.hash))));
+ await p.emulateMedia({colorScheme:'light'});
+ const rowH=()=>p.evaluate(()=>document.querySelector('#t tbody tr:first-child').getBoundingClientRect().height);
+ const h0=await rowH();await p.evaluate(()=>{document.getElementById('disp').open=true});await p.selectOption('#densesel','compact');const h1=await rowH();
+ ok('density: compact makes rows shorter',h1<h0,`${h0.toFixed(0)} -> ${h1.toFixed(0)} px`);
+ ok('density: filter row sticks under the header',await p.evaluate(()=>{const hh=document.querySelector('#t thead tr.h').getBoundingClientRect().height;return Math.abs(parseFloat(getComputedStyle(document.querySelector('#t thead tr.f th')).top)-hh)<1.5}));
+ ok('density: in the view URL and remembered',await p.evaluate(()=>decodeURIComponent(location.hash).includes('"dn":"compact"'))&&(await p.reload(),await p.evaluate(()=>document.getElementById('densesel').value==='compact')));
+ await p.evaluate(()=>{document.getElementById('disp').open=true});await p.selectOption('#densesel','comfortable');
+ ok('density: comfortable restores the height',Math.abs(await rowH()-h0)<1);
+ await p.evaluate(()=>localStorage.clear());await p.reload();
  // details panel
  await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);
  ok('details panel',await p.evaluate(()=>detail.classList.contains('open')&&detail.querySelectorAll('.dtab tr').length===COLS.length));
