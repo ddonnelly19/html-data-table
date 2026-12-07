@@ -69,7 +69,7 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  ok('print: table not in a scroll box',pr.wrapOverflow==='visible');
  ok('print: how-to hidden, title and chips shown',!pr.howto&&pr.title&&pr.chips);
  ok('print: light colours',pr.bg==='rgb(255, 255, 255)');
- ok('print: a table that fits is not shrunk',await p.evaluate(()=>{printFit();const z=document.documentElement.style.getPropertyValue('--pz');document.documentElement.style.removeProperty('--pz');document.documentElement.classList.remove('pfit');return z==='1.000'}));
+ ok('print: a table that fits is not shrunk',await p.evaluate(()=>{const keep=[...hidden];COLS.slice(3).forEach(c=>hidden.add(c.k));printFit();const z=document.documentElement.style.getPropertyValue('--pz');document.documentElement.style.removeProperty('--pz');document.documentElement.classList.remove('pfit');hidden.clear();keep.forEach(k=>hidden.add(k));return z==='1.000'}));
  if(shots){require('fs').mkdirSync(shots,{recursive:true});await p.pdf({path:path.join(shots,'print.pdf'),preferCSSPageSize:true});ok('print: PDF written',require('fs').statSync(path.join(shots,'print.pdf')).size>1000)}
  await p.emulateMedia({media:'screen'});
  ok('print: screen layout back',await p.evaluate(()=>getComputedStyle(document.querySelector('#t thead tr.f')).display!=='none'));
