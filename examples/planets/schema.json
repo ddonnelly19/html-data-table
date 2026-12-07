@@ -1,0 +1,17 @@
+{
+ "fields": [
+  {"name": "name", "title": "Name", "type": "string", "constraints": {"required": true}},
+  {"name": "type", "title": "Type", "type": "string", "x-table": {"sel": 1}},
+  {"name": "status", "title": "Data Status", "type": "string", "x-table": {"sel": 1, "tags": ["Provenance"]}},
+  {"name": "note", "title": "Note", "type": "string", "x-table": {"column": false}},
+  {"name": "dia", "title": "Diameter (km)", "type": "integer", "x-table": {"tags": ["Physical"]}},
+  {"name": "grav", "title": "Gravity (m/s²)", "type": "number", "description": "Surface gravity at the equator (m/s²)", "x-table": {"heat": 25, "tags": ["Physical"]}},
+  {"name": "day", "title": "Length of Day (h)", "type": "number", "x-table": {"tags": ["Orbit"]}},
+  {"name": "dist", "title": "Distance from Sun (10⁶ km)", "type": "number", "x-table": {"tags": ["Orbit"]}},
+  {"name": "per", "title": "Orbital Period (days)", "type": "number", "x-table": {"tags": ["Orbit"]}},
+  {"name": "temp", "title": "Mean Temperature (°C)", "type": "integer", "x-table": {"tags": ["Physical"]}},
+  {"name": "src", "title": "Sources", "type": "array", "x-table": {"src": 1, "tags": ["Provenance"]}}
+ ],
+ "primaryKey": ["name"],
+ "missingValues": ["", "—"]
+}
