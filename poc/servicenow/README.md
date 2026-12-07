@@ -36,5 +36,11 @@ gets a new URL. The page is changed last, so a load during a deploy can fail.
 
 `build.ts` takes esbuild from the global `tsx` install.
 
+## Tests
+`tsx build.ts && node hosted-test.js` runs the loader and engine locally against a mocked Table API: filters, export,
+saved views, details, compare, shortcuts, dark theme, notes, print, cards and paging. It does not emulate the instance.
+
+On `dev387380` (2026-12-07): a view link with a filter and sort, CSV download, cards and dark theme.
+
 ## Follow-up
 Remaining work is tracked in [sn-skills issue #384](https://github.com/ddonnelly19/sn-skills/issues/384).
