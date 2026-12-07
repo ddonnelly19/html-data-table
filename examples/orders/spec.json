@@ -1,0 +1,49 @@
+{
+ "title": "Synthetic order book",
+ "subtitle": "{count} generated orders (example table for the html-data-table template: money, dates, many categories, virtualized rows).",
+ "notes": "<b>This is synthetic data</b> made by <code>examples/orders/gen.js</code> with a fixed seed; no order, customer or price here is real, and the source links are placeholders on example.com. <b>Dates</b> are ISO text (YYYY-MM-DD), so they sort correctly and filter by prefix (type <b>2026-03</b> in the date filter). <b>Revenue</b> is units × price less the discount. <b>Data Status</b> colours: green delivered, blue shipped, orange backordered, purple returned, grey cancelled. Purple outlined revenue cells with ≠ are where the ERP export and the billing system disagree. With more than 3,000 rows shown the table keeps only the rows in view in the page; filter below 3,000 rows and it becomes a plain table.",
+ "config": {
+  "key": "orders",
+  "idCols": ["order"],
+  "fileName": "orders",
+  "freeze": 1,
+  "compareMax": 4,
+  "rowNoun": "orders",
+  "presets": {
+   "Sales": ["order", "date", "country", "category", "units", "price", "revenue"],
+   "Logistics": ["order", "date", "ship", "country", "status", "src"]
+  },
+  "status": {
+   "col": "status",
+   "colors": [["^Delivered", "#2f9e44"], ["^Shipped", "#1c7ed6"], ["^Backordered", "#e8590c"], ["^Returned", "#ae3ec9"], [".", "#868e96"]]
+  },
+  "tags": {
+   "Dates": {"tip": "Order and ship dates"},
+   "Where": {"tip": "Region and country"},
+   "Money": {"tip": "Price, discount, revenue and margin"},
+   "Provenance": {"tip": "Status and sources", "color": "#868e96"}
+  },
+  "toggles": [
+   {"label": "Problem orders only", "tip": "Backordered, returned and cancelled", "filter": {"col": "status", "match": "^(Backordered|Returned|Cancelled)"}},
+   {"label": "Sales columns only", "preset": "Sales"}
+  ]
+ },
+ "cols": [
+  {"k": "order", "l": "Order"},
+  {"k": "date", "l": "Order Date", "tags": ["Dates"]},
+  {"k": "ship", "l": "Ship Date", "tags": ["Dates"]},
+  {"k": "region", "l": "Region", "sel": 1, "tags": ["Where"]},
+  {"k": "country", "l": "Country", "sel": 1, "tags": ["Where"]},
+  {"k": "category", "l": "Category", "sel": 1},
+  {"k": "segment", "l": "Segment", "sel": 1},
+  {"k": "status", "l": "Data Status", "sel": 1, "tags": ["Provenance"]},
+  {"k": "units", "l": "Units", "n": 1, "int": 1, "heat": 40},
+  {"k": "price", "l": "Unit Price", "n": 1, "money": 1, "tags": ["Money"]},
+  {"k": "disc", "l": "Discount (%)", "n": 1, "heat": 30, "tags": ["Money"], "tip": "Higher discount is tinted greener only because the scale runs up; it is not better or worse."},
+  {"k": "revenue", "l": "Revenue", "n": 1, "money": 1, "tags": ["Money"]},
+  {"k": "margin", "l": "Margin (%)", "n": 1, "tags": ["Money"]},
+  {"k": "comment", "l": "Comment", "wide": 1, "dh": 1},
+  {"k": "src", "l": "Sources", "src": 1, "tags": ["Provenance"]}
+ ],
+ "meta": {"asOf": "2026-12-07", "sources": {"ERP export (synthetic)": "2026-12-07", "Billing system (synthetic)": "2026-12-07"}}
+}

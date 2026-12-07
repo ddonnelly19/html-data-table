@@ -14,6 +14,8 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 
 **Example:** build [`examples/planets/planets.html`](examples/planets/planets.html) and open it in a browser.
 
+**Second example:** [`examples/orders/`](examples/orders/spec.json) is a synthetic 5,000-row order book (money, ISO dates, 24 countries and 12 categories, source disagreements, virtualized rows). `npm run example:orders` generates the data (`gen.js`, fixed seed) and builds `examples/orders/orders.html`; neither generated file is committed.
+
 ## What every table gets
 - Sort (Shift+click for multi-column sort), per-column filters (multi-select for categories; `>7`, `<=5.5`, `6-8` for numbers), global search; every active filter and sort key shows as a removable chip above the table (flagged when its column is hidden)
 - Column picker with presets and column tags (show or hide columns by tag; make your own tags), drag-to-reorder headers, all remembered per table
