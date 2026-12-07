@@ -4,6 +4,8 @@ When the template or skill changes in a release, raise the version in `.claude-p
 
 ## Unreleased
 
+## 1.3.0 (2026-12-07)
+
 ### Added
 - Column flag `link` (a data field holding the address for the value) and `CONFIG.layout` (starting layout).
 - `CONFIG.keyCol`: a unique data field used to identify rows when the identity columns can repeat.
