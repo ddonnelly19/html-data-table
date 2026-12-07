@@ -46,6 +46,15 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  ok('chips: sort chip',await p.evaluate(()=>/^Sort: /.test(document.querySelector('#chips button').textContent)));
  await p.click('#chips button');
  ok('chips: x removes sort',await p.evaluate(()=>sortL.length===0&&document.querySelectorAll('#chips button').length===0));
+ // quick filters share the chip bar
+ ok('chip bar: quick filters sit in it, not in the toolbar',await p.evaluate(()=>document.querySelectorAll('#chipbar #toggles input[data-t]').length>0&&document.querySelectorAll('.bar input[data-t]').length===0&&!document.getElementById('chipbar').hidden));
+ if(await p.evaluate(()=>TOGGLES.some(t=>t.filter&&t.filter.col==='type'))){
+  const ti=await p.evaluate(()=>TOGGLES.findIndex(t=>t.filter&&t.filter.col==='type'));
+  await p.check(`#toggles input[data-t="${ti}"]`);await p.waitForTimeout(150);
+  ok('chip bar: a pressed quick filter is not repeated as a chip',await p.evaluate(()=>window._shown.length<DATA.length&&document.querySelectorAll('#chips button').length===0));
+  await p.evaluate(()=>{filt.type=['Gas giant'];render()});
+  ok('chip bar: a hand-made filter on that column gets a chip, the toggle unticks',await p.evaluate(i=>document.querySelectorAll('#chips button').length===1&&!document.querySelector(`#toggles input[data-t="${i}"]`).checked,ti));
+  await p.click('#reset');await p.waitForTimeout(100)}
  // print layout
  await p.fill('#q',term);
  await p.emulateMedia({media:'print'});
