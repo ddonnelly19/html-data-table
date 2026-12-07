@@ -33,6 +33,7 @@ Apply all of this unless the user says otherwise for a specific table.
 - Freeze 0–4 columns (sticky, offsets re-measured after each render) and a sticky summary row (average and min–max of the shown rows, ignoring blanks).
 - Row details panel (click a row; ↑/↓ steps, Esc closes) and Compare (tick up to 4 rows; option to show only rows that differ; highest value bolded, costs never bolded).
 - Histogram popup on hovering a number header; clicking a bar filters to that range.
+- Breakdown popup on hovering a choice (`sel`) header: count and share of each value in the rows shown (top 12); clicking a bar filters to that value, clicking it again clears.
 - Keyboard: `/` search, `c` columns, `v` views, `e` export, `f` freeze, `s` summary, `m` compare, `?` list, Esc closes. Shortcuts are off while typing.
 - Accessibility: rows are reachable with Tab and ↑/↓/Home/End (Enter opens details, Space picks for Compare); headers sort with Enter and carry `aria-sort`; the details panel, Compare and shortcuts are labelled dialogs (Compare and shortcuts trap focus) and focus returns where it came from. Colors meet WCAG AA in light and dark; when adding status colors or tag colors, keep text readable (the template mixes them toward the text color). The self-test runs axe-core (WCAG 2 A/AA) in both color schemes.
 
