@@ -28,4 +28,4 @@ def build(spec, rows, tpl=os.path.join(os.path.dirname(os.path.abspath(__file__)
 if __name__ == "__main__":
     if len(sys.argv) != 4: raise SystemExit(__doc__)
     spec = json.load(open(sys.argv[1], encoding="utf-8")); rows = json.load(open(sys.argv[2], encoding="utf-8"))
-    open(sys.argv[3], "w", encoding="utf-8").write(build(spec, rows)); print(f"wrote {sys.argv[3]} ({len(rows)} rows)")
+    open(sys.argv[3], "w", encoding="utf-8", newline="\n").write(build(spec, rows)); print(f"wrote {sys.argv[3]} ({len(rows)} rows)")
