@@ -3,3 +3,5 @@ shots/
 __pycache__/
 out.html
 docs/screenshots/print.pdf
+examples/orders/data.json
+examples/orders/orders.html
