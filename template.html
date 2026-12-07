@@ -176,7 +176,7 @@ header{padding:0 0 6px}
 #t{width:100%}
 #t.virt{table-layout:auto}#t thead{display:table-header-group}#t tfoot{display:table-row-group}
 #t thead th,#t tfoot td,#t .fz{position:static!important;left:auto!important}
-#t tr{break-inside:avoid}
+#t{zoom:var(--pz,1)}:root.pfit #t td{white-space:nowrap}:root.pfit #t td:has(a),:root.pfit #t td[style*=normal]{white-space:normal}#t .fzl{box-shadow:none}#t tr{break-inside:avoid}
 #t td,#t th{white-space:normal;overflow-wrap:break-word;padding:3px 5px}
 #t a{color:inherit;text-decoration:none}
 }
@@ -335,8 +335,12 @@ function applyCols0(){const idx=COLS.map((c,i)=>hidden.has(c.k)?i:-1).filter(i=>
 function postPaint(){window._vp=true;try{applyCols()}finally{window._vp=false}}
 document.querySelector(".wrap").addEventListener("scroll",()=>{if(!virtNow||vRaf)return;vRaf=requestAnimationFrame(()=>{vRaf=0;paintRows(false)})});
 window.addEventListener("resize",()=>{if(virtNow)paintRows(false)});
-window.addEventListener("beforeprint",()=>{if(!virtNow)return;printing=true;paintRows(true);postPaint()});
-window.addEventListener("afterprint",()=>{if(!printing)return;printing=false;paintRows(true);postPaint()});
+// Print: zoom the table out (never below 50%) until the shown columns fit a landscape page on one line each; source-link and wide-text columns may wrap. If that would need less than 50%, print at 60% and let every cell wrap.
+const PRINT_W=960;
+function printFit(){const wd=colWidths(window._shown||[]);let n=0,wraps=0;COLS.forEach((c,i)=>{if(hidden.has(c.k))return;if(c.src||c.wide)wraps++;else n+=Math.max(0,wd[i]-20)*11/14+10});
+ const raw=PRINT_W/(n+170*wraps||1),fit=raw>=.5,root=document.documentElement;root.classList.toggle("pfit",fit);root.style.setProperty("--pz",(fit?Math.min(1,raw):.6).toFixed(3))}
+window.addEventListener("beforeprint",()=>{printFit();if(!virtNow)return;printing=true;paintRows(true);postPaint()});
+window.addEventListener("afterprint",()=>{document.documentElement.style.removeProperty("--pz");document.documentElement.classList.remove("pfit");if(!printing)return;printing=false;paintRows(true);postPaint()});
 // Make row i (index in the shown rows) exist in the DOM and visible; returns its <tr>
 function ensureRow(i){const rows=window._shown;if(i<0||i>=rows.length)return null;if(!virtNow)return tb.children[i]||null;
  const w=document.querySelector(".wrap"),hh=document.querySelector("#t thead").offsetHeight,fh=document.querySelector("#t tfoot").offsetHeight,vis=w.clientHeight-hh-fh,top=i*rowH;
