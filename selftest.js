@@ -46,6 +46,24 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  ok('chips: sort chip',await p.evaluate(()=>/^Sort: /.test(document.querySelector('#chips button').textContent)));
  await p.click('#chips button');
  ok('chips: x removes sort',await p.evaluate(()=>sortL.length===0&&document.querySelectorAll('#chips button').length===0));
+ // print layout
+ await p.fill('#q',term);
+ await p.emulateMedia({media:'print'});
+ const pr=await p.evaluate(()=>{const v=s=>{const e=document.querySelector(s);return e?getComputedStyle(e):null};const vis=s=>{const e=document.querySelector(s);return !!e&&getComputedStyle(e).display!=='none'};
+  const bar=[...document.querySelectorAll('.bar>*')].filter(e=>getComputedStyle(e).display!=='none');
+  return {barOnlyCount:bar.length===1&&bar[0].id==='count',filterRow:vis('#t thead tr.f'),thPos:v('#t thead tr.h th').position,tfPos:v('#t tfoot td')&&v('#t tfoot td').position,
+   thead:v('#t thead').display,wrapOverflow:v('.wrap').overflow,howto:vis('.hint .howto'),title:vis('h1'),chips:vis('#chips button'),bg:v('body').backgroundColor,cmpb:vis('.cmpb')}});
+ ok('print: toolbar hidden, row count kept',pr.barOnlyCount);
+ ok('print: filter row hidden',!pr.filterRow);
+ ok('print: headers not sticky',pr.thPos==='static'&&pr.tfPos!=='sticky');
+ ok('print: header repeats per page',pr.thead==='table-header-group');
+ ok('print: table not in a scroll box',pr.wrapOverflow==='visible');
+ ok('print: how-to hidden, title and chips shown',!pr.howto&&pr.title&&pr.chips);
+ ok('print: light colours',pr.bg==='rgb(255, 255, 255)');
+ if(shots){require('fs').mkdirSync(shots,{recursive:true});await p.pdf({path:path.join(shots,'print.pdf'),preferCSSPageSize:true});ok('print: PDF written',require('fs').statSync(path.join(shots,'print.pdf')).size>1000)}
+ await p.emulateMedia({media:'screen'});
+ ok('print: screen layout back',await p.evaluate(()=>getComputedStyle(document.querySelector('#t thead tr.f')).display!=='none'));
+ await p.click('#reset');
  // details panel
  await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);
  ok('details panel',await p.evaluate(()=>detail.classList.contains('open')&&detail.querySelectorAll('.dtab tr').length===COLS.length));
