@@ -47,8 +47,9 @@
     return Promise.all([get("/api/now/ui/meta/" + TABLE).then(json), layout]).then(function (res) {
       var meta = (res[0].result && res[0].result.columns) || {};
       // A card shows the list columns first, then the other fields, up to the column limit.
+      // System (sys_) fields are on a card only when the list layout or fields= names them.
       // A card asks for every field, and is cut to the limit after the blank ones are gone.
-      var schema = HDT_CONVERT.toSchema(meta, record && !wanted.length ? res[1].concat(Object.keys(meta)) : res[1], record ? Infinity : 0);
+      var schema = HDT_CONVERT.toSchema(meta, record && !wanted.length ? res[1].concat(Object.keys(meta).filter(function (n) { return n.indexOf("sys_") !== 0; })) : res[1], record ? Infinity : 0);
       if (!schema.fields.length && !wanted.length) schema = HDT_CONVERT.toSchema(meta, ["number", "name", "sys_updated_on", "sys_created_on"]);
       if (!schema.fields.length) throw new Error("no fields of " + TABLE + " are available to your account");
       FIELDS = HDT_CONVERT.toFields(schema);

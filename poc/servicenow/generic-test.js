@@ -122,6 +122,21 @@ async function open(browser, search, { total = 3, row = rec, fields = meta, layo
   check("a list still stops at 30 columns", (await t.cols()).split(",").length <= 31);
   await t.page.close();
 
+  const sys = { name: meta.name, sys_class_path: { label: "Class path", internal_type: "string" },
+    sys_updated_on: { label: "Updated", internal_type: "glide_date_time" }, extra: meta.extra };
+  const sysRow = () => Object.fromEntries(["sys_id", ...Object.keys(sys)].map((k) => {
+    const v = k === "sys_id" ? "d".repeat(32) : "v";
+    return [k, { value: v, display_value: v }];
+  }));
+  const card = "?table=u_thing&record=" + "d".repeat(32);
+  const opts = { total: 1, row: sysRow, fields: sys, layout: ["name", "sys_updated_on"] };
+  t = await open(browser, card, opts);
+  check("a card keeps only the system fields in the list layout", (await t.cols()) === "name,sys_updated_on,extra,src", await t.cols());
+  await t.page.close();
+  t = await open(browser, card + "&fields=name,sys_class_path", opts);
+  check("fields= can still ask for a system field", (await t.cols()) === "name,sys_class_path,src", await t.cols());
+  await t.page.close();
+
   t = await open(browser, "?table=u_thing&record=abc");
   check("a bad record id is refused without a request", (await t.body()).includes("must be a sys_id") && !t.urls.length);
   await t.page.close();
