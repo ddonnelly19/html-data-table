@@ -144,7 +144,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #fbtn{display:inline-block}
 :root.cards #chipbar{padding:0 14px 8px}
 :root.cards .hint{margin:0 14px 14px}
-:root.cards .wrap{margin:0 14px 14px;overflow:visible;max-height:none;border:0;background:none}
+:root.cards .wrap{margin:0 14px 14px;overflow:visible;max-height:none!important;border:0;background:none}  /* !important: beats the inline max-height that fits the table box to the window */
 :root.cards #t,:root.cards #t thead,:root.cards #t tbody,:root.cards #t tr,:root.cards #t td,:root.cards #t th{display:block;white-space:normal}
 :root.cards #t thead th,:root.cards #t .fz{position:static!important;left:auto!important}
 :root.cards #t thead tr.h{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px}
@@ -160,6 +160,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #t tbody td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none}
 :root.cards #t tbody td.cid{display:block;text-align:left;font-weight:600;font-size:15px}
 :root.cards #t tbody td.cid::before{content:none}
+:root.cards #t tbody td.srcl{display:block;text-align:left}:root.cards #t tbody td.srcl::before{display:block}  /* source links wrap under their label */
 :root.cards #t tfoot{display:none}
 :root.cards #t .fzl{box-shadow:none}
 :root.cards #t tbody tr.vsp{grid-column:1/-1;border:0;background:none;padding:0}:root.cards #t tbody tr.vsp td{display:block;padding:0}:root.cards #t.virt td.wd{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root.cards #t.virt td.wd::before{display:inline;margin-right:12px}
@@ -305,7 +306,7 @@ function drawChips(){const box=document.getElementById("chips");if(!box)return;c
 // ---- Row painting; above CONFIG.virtualAbove rows (default 3000) only the rows in view are in the DOM (CONFIG.virtual true/false forces it) ----
 let virtNow=false,printing=false,rowH=0,vC=1,vCards=false,paintedFrom=0,paintedTo=0,vRaf=0;const VBUF=20,VGAP=8;  // rowH: pixels per row of the table, or per row of cards (card + gap); vC: cards per row
 const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
-  if(c.src)return "<td>"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
+  if(c.src)return "<td class=\"srcl\">"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
   if(c.money)return `<td class="n">${money(c,v)}</td>`;
   const txt=c.n?(c.int?v.toLocaleString("en-US"):v.toFixed(c.dec??1)):"";
