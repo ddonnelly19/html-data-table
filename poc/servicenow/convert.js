@@ -20,6 +20,7 @@ var HDT_CONVERT = (function () {
         if (choice || type === "reference" || type === "boolean") flags.sel = 1;
         else if (type === "string" && Number(m.max_length) >= 160) flags.wide = 1;
       }
+      if (type === "reference" && /^[a-z0-9_]+$/.test(m.reference || "")) flags.ref = m.reference;
       var field = { name: name, title: String(m.label || name).replace(/[<>&"]/g, ""), type: number || OTHER[type] || "string" };
       if (Object.keys(flags).length) field["x-table"] = flags;
       fields.push(field);

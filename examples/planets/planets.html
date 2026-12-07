@@ -183,6 +183,7 @@ header{padding:0 0 6px}
 #t td,#t th{white-space:normal;overflow-wrap:break-word;padding:3px 5px}
 #t a{color:inherit;text-decoration:none}
 }
+a.ref{color:var(--acc)}
 </style>
 </head>
 <body>
@@ -305,6 +306,8 @@ function drawChips(){const box=document.getElementById("chips");if(!box)return;c
   b.onclick=()=>{const ids=[...box.children].indexOf(b);o.fn();render();const nb=document.getElementById("chips").children;const t=nb[Math.min(ids,nb.length-1)];if(t)t.focus();else document.getElementById("q").focus()};box.appendChild(b)})}
 // ---- Row painting; above CONFIG.virtualAbove rows (default 3000) only the rows in view are in the DOM (CONFIG.virtual true/false forces it) ----
 let virtNow=false,printing=false,rowH=0,vC=1,vCards=false,paintedFrom=0,paintedTo=0,vRaf=0;const VBUF=20,VGAP=8;  // rowH: pixels per row of the table, or per row of cards (card + gap); vC: cards per row
+// A column with link:"<data field>" shows its value as a link when that field holds an address.
+const linked=(c,d,html)=>c.link&&d[c.link]&&d[c.k]!=="—"?`<a class="ref" href="${esc(d[c.link])}" target="_blank" rel="noopener">${html}</a>`:html;
 const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
   if(c.src)return "<td class=\"srcl\">"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
@@ -312,9 +315,9 @@ const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
   const txt=c.n?(c.int?v.toLocaleString("en-US"):v.toFixed(c.dec??1)):"";
   if(c.heat)return `<td class="n" style="background:${heat(v/c.heat)}33">${txt}</td>`;
   if(c.n)return `<td class="n">${txt}</td>`;
-  if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${esc(v)}</td>`:`<td style="white-space:normal;min-width:260px">${esc(v)}</td>`;
+  if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td style="white-space:normal;min-width:260px">${linked(c,d,esc(v))}</td>`;
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
-  return `<td>${esc(v)}</td>`}).join("")+"</tr>";
+  return `<td>${linked(c,d,esc(v))}</td>`}).join("")+"</tr>";
 const useVirt=()=>!printing&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!hidden.has(c.k)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
@@ -437,7 +440,7 @@ let theme="auto",density="comfortable";
 function setTheme(v){theme=v==="light"||v==="dark"?v:"auto";if(theme==="auto")rootEl.removeAttribute("data-theme");else rootEl.dataset.theme=theme;themeSel.value=theme;localStorage.setItem(K("theme"),theme)}
 function setDensity(v){density=v==="compact"?"compact":"comfortable";if(density==="compact")rootEl.dataset.density="compact";else rootEl.removeAttribute("data-density");denseSel.value=density;localStorage.setItem(K("density"),density)}
 function setLayout(v){layout=v==="table"||v==="cards"?v:"auto";layoutSel.value=layout;localStorage.setItem(K("layout"),layout);if(applyLayout()&&typeof render==="function"&&window._shown)render()}
-setLayout(localStorage.getItem(K("layout")));setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
+setLayout(localStorage.getItem(K("layout"))||CONFIG.layout);setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
 document.querySelector("#t tfoot").classList.toggle("off",!smOn);
 function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return Math.round(v).toLocaleString("en-US");return v.toFixed(1)}
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
@@ -512,7 +515,7 @@ function fmtVal(c,d){const v=d[c.k];
  if(c.heat)return `<span class="chip" style="background:${heat(v/c.heat)}33">${c.int?v.toLocaleString("en-US"):v.toFixed(c.dec??1)}</span>`;
  if(c.n)return v.toFixed(c.dec??1);
  if(c.k===STATUS)return esc(v)+(d.note?`<div class="dnote">${esc(d.note)}</div>`:"");
- return esc(v)}
+ return linked(c,d,esc(v))}
 const dp=document.getElementById("detail");
 function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  const pos=window._shown.findIndex(x=>rowKey(x)===k);
