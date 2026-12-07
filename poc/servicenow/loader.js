@@ -47,7 +47,8 @@
     return Promise.all([get("/api/now/ui/meta/" + TABLE).then(json), layout]).then(function (res) {
       var meta = (res[0].result && res[0].result.columns) || {};
       // A card shows the list columns first, then the other fields, up to the column limit.
-      var schema = HDT_CONVERT.toSchema(meta, record && !wanted.length ? res[1].concat(Object.keys(meta)) : res[1]);
+      // A card asks for every field, and is cut to the limit after the blank ones are gone.
+      var schema = HDT_CONVERT.toSchema(meta, record && !wanted.length ? res[1].concat(Object.keys(meta)) : res[1], record ? Infinity : 0);
       if (!schema.fields.length && !wanted.length) schema = HDT_CONVERT.toSchema(meta, ["number", "name", "sys_updated_on", "sys_created_on"]);
       if (!schema.fields.length) throw new Error("no fields of " + TABLE + " are available to your account");
       FIELDS = HDT_CONVERT.toFields(schema);
@@ -141,6 +142,7 @@
         if (!FIELDS.some(function (f) { return f[0] === idCols[0]; })) idCols = [FIELDS[0][0]];
       }
     }
+    if (record) FIELDS = FIELDS.slice(0, HDT_CONVERT.MAX_COLS);
     var cols = FIELDS.map(function (f) {
       var col = Object.assign({ k: f[0], l: f[1] }, f[2] || {});
       if (col.ref) col.link = "_ref_" + f[0];

@@ -21,7 +21,7 @@ const meta = {
 const rec = (i) => ({ sys_id: { value: "id" + i, display_value: "id" + i }, name: { value: "same", display_value: "same" },
   state: { value: String(i), display_value: "On" }, owner: { value: "a".repeat(32), display_value: "Pat" }, extra: { value: "x", display_value: "x" }, blank: { value: "", display_value: "" } });
 
-async function open(browser, search, { total = 3, row = rec, layout = ["name", "state", "owner", "secret", "pw", "owner.name"] } = {}) {
+async function open(browser, search, { total = 3, row = rec, fields = meta, layout = ["name", "state", "owner", "secret", "pw", "owner.name"] } = {}) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 800 } }), errors = [], urls = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route(BASE + "/**", (route) => {
@@ -35,7 +35,7 @@ async function open(browser, search, { total = 3, row = rec, layout = ["name", "
     urls.push(u);
     // u_base is a parent table of u_thing
     if (u.pathname === "/api/now/table/u_base") return json([{ sys_class_name: "u_thing" }]);
-    if (u.pathname === "/api/now/ui/meta/u_thing") return json({ columns: meta });
+    if (u.pathname === "/api/now/ui/meta/u_thing") return json({ columns: fields });
     if (u.pathname === "/api/now/ui/table_layout/u_thing")
       return layout ? json({ columns: layout.map((name) => ({ name })) }) : route.fulfill({ status: 404, body: "" });
     if (u.pathname === "/api/now/table/u_thing") return json(Array.from({ length: total }, (_, i) => row(i + 1)), { "X-Total-Count": String(total) });
@@ -104,6 +104,22 @@ async function open(browser, search, { total = 3, row = rec, layout = ["name", "
   check("a card is wide", width > 600, Math.round(width) + "px");
   check("a card link is also on the card", (await t.page.locator("#t tbody a.ref").count()) === 1);
   check("no page errors on a card", !t.errors.length, t.errors.join("; "));
+  await t.page.close();
+
+  // 40 blank fields ahead of 35 filled ones
+  const many = { name: meta.name };
+  for (let i = 0; i < 40; i++) many["b" + i] = { label: "B" + i, internal_type: "string" };
+  for (let i = 0; i < 35; i++) many["f" + i] = { label: "F" + i, internal_type: "string" };
+  const wide = () => Object.fromEntries(["sys_id", ...Object.keys(many)].map((k) => {
+    const v = k.startsWith("b") ? "" : k === "sys_id" ? "c".repeat(32) : "v";
+    return [k, { value: v, display_value: v }];
+  }));
+  t = await open(browser, "?table=u_thing&record=" + "c".repeat(32), { total: 1, row: wide, fields: many, layout: ["name"] });
+  const got = (await t.cols()).split(",");
+  check("blank fields do not use up the card's limit", got.length === 31 && got[1] === "f0" && !got.some((k) => k.startsWith("b")), got.length - 1 + " fields");
+  await t.page.close();
+  t = await open(browser, "?table=u_thing", { fields: many, layout: Object.keys(many) });
+  check("a list still stops at 30 columns", (await t.cols()).split(",").length <= 31);
   await t.page.close();
 
   t = await open(browser, "?table=u_thing&record=abc");

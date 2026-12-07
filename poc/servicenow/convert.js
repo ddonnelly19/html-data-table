@@ -6,12 +6,13 @@ var HDT_CONVERT = (function () {
   var MAX_COLS = 30;
 
   // meta: result.columns of /api/now/ui/meta; names: wanted fields in order. Unknown, dot-walked and skipped types drop out.
-  function toSchema(meta, names) {
+  function toSchema(meta, names, max) {
+    max = max || MAX_COLS;
     var fields = [], seen = {};
     names.forEach(function (name) {
       if (!/^[a-z0-9_]+$/.test(name) || !Object.prototype.hasOwnProperty.call(meta, name) || seen[name] || name === "src" || name === "_id") return;
       var m = meta[name], type = m.internal_type || m.type || "string";
-      if (SKIP.test(type) || fields.length >= MAX_COLS) return;
+      if (SKIP.test(type) || fields.length >= max) return;
       seen[name] = 1;
       // A number field with a choice list shows its labels, so it is text.
       var choice = type === "choice" || !!(m.choices && m.choices.length), number = choice ? null : NUMBER[type];

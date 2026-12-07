@@ -31,8 +31,8 @@ business rule would not let move to Default; leave them out of any transfer.
 `generate.js generic.json` (`"generic": true`) writes a loader that takes the table from the address:
 `?table=<name>`, plus optional `query=` (encoded query) and `fields=` (comma separated).
 Reference values link to `?table=<referenced table>&record=<sys_id>`, which opens that record as a card in a new tab,
-with up to 30 fields and under the record's own class when it can be read.
-A card leaves out blank fields (after the 30-field limit) and has no search, filter, sort or compare controls.
+with up to 30 filled fields and under the record's own class when it can be read.
+A card requests every field, leaves out the blank ones, then applies the limit. It has no search, filter, sort or compare controls.
 
 - Field labels and types come from `/api/now/ui/meta`, default columns from `/api/now/ui/table_layout`
   (30 at most). `convert.js` turns them into a Table Schema and then into columns. Both endpoints are undocumented.
