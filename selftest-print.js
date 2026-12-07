@@ -9,17 +9,20 @@ const build=nc=>{const cols=[{k:'id',l:'Identifier'}];for(let c=1;c<nc;c++)cols.
  const f=n=>path.join(dir,n+nc);fs.writeFileSync(f('spec')+'.json',JSON.stringify({title:'Wide table',subtitle:'{count} rows',notes:'',config:{key:'wide'+nc,idCols:['id'],fileName:'wide',rowNoun:'rows'},cols,meta:{asOf:'2026-01-01',sources:{}}}));
  fs.writeFileSync(f('data')+'.json',JSON.stringify(rows));cp.execFileSync('python',[path.join(__dirname,'build.py'),f('spec')+'.json',f('data')+'.json',f('page')+'.html'],{stdio:'ignore'});return f('page')+'.html'};
 let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
-(async()=>{const b=await pw.chromium.launch();const errs=[];
+// HDT_BROWSER picks the engine (chromium, firefox, webkit). Only Chromium can make a PDF; the others just fire the print events.
+const ENGINE=process.env.HDT_BROWSER||'chromium';
+const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate(()=>{dispatchEvent(new Event('beforeprint'));dispatchEvent(new Event('afterprint'))});return null};
+(async()=>{const b=await pw[ENGINE].launch();const errs=[];
  for(const [nc,expectFit] of [[14,true],[40,false]]){
   const p=await b.newPage({viewport:{width:960,height:800}});p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
   await p.goto('file://'+build(nc));
   await p.evaluate(()=>{window._ev=[];const st=()=>[document.documentElement.style.getPropertyValue('--pz'),document.documentElement.classList.contains('pfit')];addEventListener('beforeprint',()=>_ev.push(['b',...st()]));addEventListener('afterprint',()=>_ev.push(['a',...st()]))});
-  const pdf=await p.pdf({preferCSSPageSize:true});const ev=await p.evaluate(()=>_ev);
+  const pdf=await toPdf(p,{preferCSSPageSize:true});const ev=await p.evaluate(()=>_ev);
   const z=+ev[0][1];
   if(expectFit)ok(`${nc} columns: shrunk to fit, one line per value`,ev[0][2]===true&&z>=0.5&&z<1,JSON.stringify(ev[0]));
   else ok(`${nc} columns: needs under 50%, falls back to 60% with wrapping`,ev[0][2]===false&&Math.abs(z-0.6)<0.001,JSON.stringify(ev[0]));
   ok(`${nc} columns: the shrink is removed after printing`,ev[1]&&ev[1][1]===''&&ev[1][2]===false);
-  ok(`${nc} columns: a PDF came out`,pdf.length>20000,`${pdf.length} bytes`);
+  if(pdf)ok(`${nc} columns: a PDF came out`,pdf.length>20000,`${pdf.length} bytes`);
   // what the print stylesheet does with the chosen mode
   await p.evaluate(()=>printFit());await p.emulateMedia({media:'print'});
   const ws=await p.evaluate(()=>{const td=[...document.querySelectorAll('#t tbody tr:first-child td')].find(t=>!t.classList.contains('n'));return {ws:getComputedStyle(td).whiteSpace,zoom:getComputedStyle(document.getElementById('t')).zoom}});

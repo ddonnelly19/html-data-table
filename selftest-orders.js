@@ -6,7 +6,10 @@ const pw=require('playwright');
 const file=path.join(__dirname,'examples','orders','orders.html');
 if(!fs.existsSync(file)){console.error('Build it first: npm run example:orders');process.exit(2)}
 let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
-(async()=>{const b=await pw.chromium.launch();const ctx=await b.newContext({viewport:{width:1500,height:800}});const p=await ctx.newPage();
+// HDT_BROWSER picks the engine (chromium, firefox, webkit). Only Chromium can make a PDF; the others just fire the print events.
+const ENGINE=process.env.HDT_BROWSER||'chromium';
+const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate(()=>{dispatchEvent(new Event('beforeprint'));dispatchEvent(new Event('afterprint'))});return null};
+(async()=>{const b=await pw[ENGINE].launch();const ctx=await b.newContext({viewport:{width:1500,height:800}});const p=await ctx.newPage();
  const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
  await p.goto('file://'+file);await p.evaluate(()=>localStorage.clear());await p.reload();
  const q=f=>p.evaluate(f);
@@ -33,7 +36,7 @@ let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+na
  // print: 15 columns shrink to fit the page; the shrink is undone afterwards
  await q(()=>{filt.units='>30';render()});await p.waitForTimeout(200);
  await q(()=>{window._ev=[];addEventListener('beforeprint',()=>_ev.push(['b',document.documentElement.style.getPropertyValue('--pz'),document.documentElement.classList.contains('pfit')]));addEventListener('afterprint',()=>_ev.push(['a',document.documentElement.style.getPropertyValue('--pz'),document.documentElement.classList.contains('pfit')]))});
- await p.pdf({preferCSSPageSize:true});const ev=await q(()=>_ev);
+ await toPdf(p,{preferCSSPageSize:true});const ev=await q(()=>_ev);
  ok('print: wide table is shrunk to fit, between 50% and 100%',ev[0]&&+ev[0][1]>=0.5&&+ev[0][1]<1&&ev[0][2]===true,JSON.stringify(ev[0]));
  ok('print: shrink is removed afterwards',ev[1]&&ev[1][1]===''&&ev[1][2]===false);
  await q(()=>{filt.units='';render()});

@@ -609,7 +609,8 @@ function dialog(el,label,modal,close){el.setAttribute("role","dialog");if(modal)
   if(on){back=document.activeElement;setTimeout(()=>{if(el.contains(document.activeElement))return;const f=el.querySelector(modal?FOCUSABLE:'[data-a="x"]')||el.querySelector(FOCUSABLE);if(f)f.focus()},0)}
   else{const a=document.activeElement;if(a&&a!==document.body&&!el.contains(a))return;let t=back;if(t&&!t.isConnected)t=t.dataset&&t.dataset.k?rowEl(t.dataset.k):null;if(t&&t.focus)t.focus();back=null}}).observe(el,{attributes:true,attributeFilter:["class"]});
  el.addEventListener("keydown",e=>{if(e.key==="Escape"&&el.classList.contains("open")){e.preventDefault();e.stopPropagation();close();return}if(!modal||e.key!=="Tab")return;const f=[...el.querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent!==null);if(!f.length)return;
-  const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}})}
+  // move focus ourselves: Safari skips links on Tab, so waiting for the last element would let focus leave the dialog
+  const i=f.indexOf(document.activeElement),n=f.length;e.preventDefault();f[i<0?(e.shiftKey?n-1:0):(i+(e.shiftKey?n-1:1))%n].focus()})}
 dialog(dp,"Row details",false,()=>closeDetail());dialog(cmpModal,"Compare rows",true,()=>cmpModal.classList.remove("open"));dialog(keysBox,"Keyboard shortcuts",true,()=>keysBox.classList.remove("open"));
 // keep focus in the details panel when it re-renders (stepping rows), and return it to the current row on close
 const _openDetail0=openDetail;openDetail=function(k,fromKey){const a=document.activeElement,inP=dp.contains(a),sel=inP&&a.dataset.a?`[data-a="${a.dataset.a}"]`:null;
