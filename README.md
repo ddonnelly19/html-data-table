@@ -4,6 +4,14 @@
 
 A standard for single-file, self-contained HTML data tables, packaged as an agent skill ([`SKILL.md`](SKILL.md)) with a ready template, a build script and a self-test.
 
+![The planets example table](docs/screenshots/table.png)
+
+| Details panel | Compare | Histogram | Phone |
+|---|---|---|---|
+| ![Details](docs/screenshots/details.png) | ![Compare](docs/screenshots/compare.png) | ![Histogram](docs/screenshots/histogram.png) | ![Phone cards](docs/screenshots/mobile.png) |
+
+(Screenshots come from `npm run screenshots`; rerun it after a UI change and commit the images.)
+
 **Example:** build [`examples/planets/planets.html`](examples/planets/planets.html) and open it in a browser.
 
 ## What every table gets
@@ -31,7 +39,12 @@ GitHub Actions runs `npm run test:ci` on every push and pull request and uploads
 `spec.json` holds the title, subtitle, notes, `config` and `cols`; `data.json` is a list of row objects. Field reference: see [`SKILL.md`](SKILL.md).
 
 ## As a Claude skill
-Copy this folder to `~/.claude/skills/html-data-table/` (Claude Code), or upload `SKILL.md` as a claude.ai skill.
+As a Claude Code plugin (the repo is its own marketplace; the skill, template and build script install together):
+```
+/plugin marketplace add ddonnelly19/html-data-table
+/plugin install html-data-table@html-data-table
+```
+The repo is private, so this needs GitHub access (for example `gh auth login`). Or copy this folder to `~/.claude/skills/html-data-table/`, or upload `SKILL.md` as a claude.ai skill.
 
 ## License
 MIT

@@ -1,0 +1,14 @@
+{
+  "name": "html-data-table",
+  "description": "Single-file HTML data table standard as a Claude Code skill",
+  "owner": {
+    "name": "ddonnelly19"
+  },
+  "plugins": [
+    {
+      "name": "html-data-table",
+      "source": "./",
+      "description": "Build single-file HTML data tables from a template, with sort, filters, details, compare and export"
+    }
+  ]
+}
