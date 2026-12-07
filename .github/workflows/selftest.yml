@@ -18,7 +18,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
       - name: Build example and run self-test (with screenshots)
         run: npm run test:ci
       - name: Committed example matches the template
