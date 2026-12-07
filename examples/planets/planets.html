@@ -130,6 +130,32 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 .hn{width:34px;text-align:right;font-variant-numeric:tabular-nums}
 /* freshness */
 .fresh{font-size:12px;color:var(--mute);margin-top:6px}.fresh b{color:var(--ink)}.fresh.aging{color:var(--warn)}.fresh.old{color:var(--bad)}
+#fbtn{display:none}
+@media screen and (max-width:700px){
+header{padding:14px 14px 6px}
+.bar{padding:6px 14px 10px}.bar input[type=search]{min-width:0;width:100%;flex:1 1 100%}
+.bar label,#keysbtn{display:none}.bar .count{margin-left:0;flex:1 1 100%}
+#fbtn{display:inline-block}
+#chips{padding:0 14px 8px}
+.hint{margin:0 14px 14px}
+.wrap{margin:0 14px 14px;overflow:visible;max-height:none;border:0;background:none}
+#t,#t thead,#t tbody,#t tr,#t td,#t th{display:block;white-space:normal}
+#t thead th,#t .fz{position:static!important;left:auto!important}
+#t thead tr.h{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px}
+#t thead tr.h::before{content:"Sort by";color:var(--mute);font-size:12px;margin-right:2px}
+#t thead tr.h th{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;background:var(--card)}
+#t thead tr.f{display:none;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:10px;background:var(--card)}
+body.showf #t thead tr.f{display:block}
+#t thead tr.f th{display:block;border:0;padding:4px 0;background:none}
+#t thead tr.f th::before{content:attr(data-l);display:block;color:var(--mute);font-size:12px}
+#t tbody tr{border:1px solid var(--line);border-radius:8px;background:var(--card);margin-bottom:8px;padding:6px 12px}
+#t tbody td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
+#t tbody td.hide,#t thead th.hide{display:none}
+#t tbody td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none}
+#t tbody td.cid{display:block;text-align:left;font-weight:600;font-size:15px}
+#t tbody td.cid::before{content:none}
+#t tfoot{display:none}
+}
 @media print{
 :root{--bg:#fff;--card:#fff;--ink:#000;--mute:#444;--line:#bbb;--acc:#a61e4d;--head:#eee;--dis:#6a1b9a;--good:#1b5e20;--warn:#a33a00;--bad:#8e1b1b}
 @page{size:landscape;margin:12mm}
@@ -166,6 +192,7 @@ header{padding:0 0 6px}
 <div class="vmute">Saved views (this browser):</div><div class="vlist" id="vlist"></div></div></details>
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
 <label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
+<button id="fbtn" type="button" aria-expanded="false" title="Show the filter fields">Filters</button>
 <button id="reset">Clear filters</button>
 <button id="keysbtn" title="Keyboard shortcuts (?)">⌨ ?</button>
 <details id="exp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Download the rows and columns currently shown">Export ▾</summary><div style="position:absolute;z-index:6;right:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:150px;box-shadow:0 6px 20px rgba(0,0,0,.15)"><button id="csv">CSV (Excel, Sheets)</button><button id="json">JSON (Claude, code)</button><button id="md">Markdown (notes, chat)</button></div></details>
@@ -243,6 +270,11 @@ function openMS(c,btn){const same=msPop&&msPop._k===c.k;closeMS();if(same)return
 function numMatch(v,e){e=e.replace(/[$,\s]/g,"");if(!e)return true;let m;
  if(m=e.match(/^(>=|<=|>|<|=)?(-?\d*\.?\d+)$/)){const x=+m[2];switch(m[1]){case">":return v>x;case"<":return v<x;case">=":return v>=x;case"<=":return v<=x;default:return v===x}}
  if(m=e.match(/^(\d*\.?\d+)-(\d*\.?\d+)$/))return v>=+m[1]&&v<=+m[2];return true}
+const MOBILE=matchMedia("(max-width:700px)");
+function labelCells(){if(!MOBILE.matches)return;
+ document.querySelectorAll("#t tbody tr,#t thead tr.f").forEach(tr=>{const body=tr.parentNode.tagName==="TBODY";[...tr.children].forEach((td,i)=>{const c=COLS[i];if(!c)return;td.dataset.l=c.l;if(body)td.classList.toggle("cid",ID.includes(c.k))})})}
+MOBILE.addEventListener("change",labelCells);
+document.getElementById("fbtn").onclick=e=>{const on=document.body.classList.toggle("showf");e.currentTarget.setAttribute("aria-expanded",on);e.currentTarget.textContent=on?"Hide filters":"Filters"};
 function drawChips(){const box=document.getElementById("chips");if(!box)return;const out=[];
  const add=(label,note,fn,aria)=>out.push({label,note,fn,aria});
  const q=document.getElementById("q").value.trim();
@@ -276,7 +308,7 @@ function render(){
   return `<td>${esc(v)}</td>`}).join("")+"</tr>").join("");
  document.getElementById("count").textContent=`Showing ${rows.length} of ${DATA.length}`;
  if(typeof applyCols==="function")applyCols();
- drawChips();
+ drawChips();labelCells();
 }
 document.getElementById("q").oninput=render;
 document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};

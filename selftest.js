@@ -64,6 +64,26 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  await p.emulateMedia({media:'screen'});
  ok('print: screen layout back',await p.evaluate(()=>getComputedStyle(document.querySelector('#t thead tr.f')).display!=='none'));
  await p.click('#reset');
+ // mobile cards
+ const m=await ctx.newPage();await m.setViewportSize({width:390,height:800});m.on('pageerror',e=>errs.push(e.message));await m.goto(url);
+ const mo=await m.evaluate(()=>{const tr=document.querySelector('#t tbody tr');const tds=[...tr.children].filter(td=>getComputedStyle(td).display!=='none');const lab=td=>getComputedStyle(td,'::before').content;
+  const first=tds.find(td=>td.classList.contains('cid'));const other=tds.find(td=>!td.classList.contains('cid'));
+  return {block:getComputedStyle(tr).display==='block',noHScroll:document.documentElement.scrollWidth<=innerWidth,title:!!first,label:other?lab(other)==='"'+COLS.find(c=>c.l===other.dataset.l).l+'"':false,
+   stuck:getComputedStyle(document.querySelector('#t thead tr.h th')).position,filterHidden:getComputedStyle(document.querySelector('#t thead tr.f')).display==='none',fbtn:getComputedStyle(document.getElementById('fbtn')).display!=='none',sfoot:getComputedStyle(document.querySelector('#t tfoot')).display==='none',rows:document.querySelectorAll('#t tbody tr').length===DATA.length}});
+ ok('mobile: rows are cards',mo.block&&mo.rows);
+ ok('mobile: no sideways page scroll',mo.noHScroll);
+ ok('mobile: identity columns are the title',mo.title);
+ ok('mobile: other values carry their column label',mo.label);
+ ok('mobile: headers not sticky, summary row hidden',mo.stuck==='static'&&mo.sfoot);
+ ok('mobile: filter sheet hidden until Filters is tapped',mo.filterHidden&&mo.fbtn);
+ await m.click('#fbtn');
+ ok('mobile: Filters shows the filter fields',await m.evaluate(()=>getComputedStyle(document.querySelector('#t thead tr.f')).display==='block'&&document.getElementById('fbtn').getAttribute('aria-expanded')==='true'));
+ await m.click('#fbtn');
+ await m.click('#t tbody tr:first-child td.cid');await m.waitForTimeout(250);
+ ok('mobile: tapping a card opens details',await m.evaluate(()=>document.getElementById('detail').classList.contains('open')));
+ await m.keyboard.press('Escape');
+ await m.waitForTimeout(500);if(shots)await m.screenshot({path:path.join(shots,'mobile.png')});
+ await m.close();
  // details panel
  await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);
  ok('details panel',await p.evaluate(()=>detail.classList.contains('open')&&detail.querySelectorAll('.dtab tr').length===COLS.length));
