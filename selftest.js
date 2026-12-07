@@ -106,6 +106,27 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
  await p.evaluate(()=>{document.getElementById('disp').open=true});await p.selectOption('#densesel','comfortable');
  ok('density: comfortable restores the height',Math.abs(await rowH()-h0)<1);
  await p.evaluate(()=>localStorage.clear());await p.reload();
+ // layout switch: cards on a wide screen, table on a narrow one
+ const openDisp=pg=>pg.evaluate(()=>{document.getElementById('disp').open=true});
+ await openDisp(p);await p.selectOption('#layoutsel','cards');
+ const lc=await p.evaluate(()=>({cards:document.documentElement.classList.contains('cards'),grid:getComputedStyle(document.querySelector('#t tbody')).display==='grid',cols:getComputedStyle(document.querySelector('#t tbody')).gridTemplateColumns.split(' ').length,label:!!document.querySelector('#t tbody td[data-l]'),fbtn:getComputedStyle(document.getElementById('fbtn')).display!=='none',rows:document.querySelectorAll('#t tbody tr').length===DATA.length,hash:decodeURIComponent(location.hash).includes('"ly":"cards"')}));
+ ok('layout: Cards on a wide screen',lc.cards&&lc.grid&&lc.label&&lc.fbtn&&lc.rows,`${lc.cols} columns of cards`);
+ ok('layout: wide cards lay out in a grid',lc.cols>=3);
+ ok('layout: choice is in the view URL',lc.hash);
+ await p.reload();
+ ok('layout: remembered after reload',await p.evaluate(()=>document.documentElement.classList.contains('cards')&&document.getElementById('layoutsel').value==='cards'));
+ await p.click('#t tbody tr:first-child td.cid');await p.waitForTimeout(250);
+ ok('layout: tapping a card opens details',await p.evaluate(()=>document.getElementById('detail').classList.contains('open')));
+ await p.keyboard.press('Escape');
+ await openDisp(p);await p.selectOption('#layoutsel','auto');
+ ok('layout: Auto on a wide screen is the table',await p.evaluate(()=>!document.documentElement.classList.contains('cards')&&getComputedStyle(document.querySelector('#t tbody tr')).display==='table-row'));
+ const m2=await ctx.newPage();await m2.setViewportSize({width:390,height:800});await m2.goto(url);
+ await openDisp(m2);await m2.selectOption('#layoutsel','table');
+ ok('layout: Table on a narrow screen',await m2.evaluate(()=>!document.documentElement.classList.contains('cards')&&getComputedStyle(document.querySelector('#t tbody tr')).display==='table-row'&&getComputedStyle(document.getElementById('fbtn')).display==='none'));
+ await openDisp(m2);await m2.selectOption('#layoutsel','auto');
+ ok('layout: Auto on a narrow screen is cards again',await m2.evaluate(()=>document.documentElement.classList.contains('cards')));
+ await m2.close();
+ await p.evaluate(()=>localStorage.clear());await p.reload();
  // details panel
  await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);
  ok('details panel',await p.evaluate(()=>detail.classList.contains('open')&&detail.querySelectorAll('.dtab tr').length===COLS.length));
