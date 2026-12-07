@@ -4,6 +4,10 @@ When the template or skill changes in a release, raise the version in `.claude-p
 
 ## Unreleased
 
+### Added
+- `CONFIG.keyCol`: a unique data field used to identify rows when the identity columns can repeat.
+- PoC: a generic ServiceNow table page (`hdt_table.do?table=`) that builds its columns from table metadata.
+
 ## 1.2.0 (2026-12-07)
 
 ### Changed

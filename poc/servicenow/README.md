@@ -27,6 +27,20 @@ business rule would not let move to Default; leave them out of any transfer.
 
 `deploy.ts` and `hosted-test.js` still expect the incident example.
 
+## Generic page (`hdt_table.do`)
+`generate.js generic.json` (`"generic": true`) writes a loader that takes the table from the address:
+`?table=<name>`, plus optional `query=` (encoded query) and `fields=` (comma separated).
+
+- Field labels and types come from `/api/now/ui/meta`, default columns from `/api/now/ui/table_layout`
+  (30 at most). `convert.js` turns them into a Table Schema and then into columns. Both endpoints are undocumented.
+- Columns that no returned record contains are dropped, because `ui/meta` also lists fields the user can't read.
+- Rows are keyed by `sys_id`; the title and default sort is the first column filled in most rows.
+- Dot-walked columns, passwords, scripts, journals and HTML fields are left out.
+
+Test: `tsx build.ts && node generic-test.js` (mocked instance).
+Deploy: `tsx build.ts && tsx generate.js generic.json && tsx deploy.ts --generic` (add `--execute` to write).
+The page has no role restriction; add one before using it outside a developer instance.
+
 ## Install and update
 `tsx build.ts && tsx generate.js incidents.json && tsx deploy.ts` lists what would change; add `--execute` to write. `deploy.ts` holds the `dev387380`
 sys_ids. It renames the loader to include a hash of its content and loads the engine with `?v=<hash>`, so an update

@@ -500,7 +500,7 @@ document.addEventListener("click",e=>{const x=document.getElementById("views");i
 drawViews();
 
 // ---- Row details panel + compare mode ----
-const rowKey=d=>ID.map(k=>d[k]).join("|");  // stable, unique row id
+const rowKey=d=>CONFIG.keyCol?String(d[CONFIG.keyCol]):ID.map(k=>d[k]).join("|");  // stable, unique row id
 const BYKEY=new Map(DATA.map(d=>[rowKey(d),d]));
 const cmp=new Set();const CMP_MAX=CONFIG.compareMax||4;let detKey=null;
 function fmtVal(c,d){const v=d[c.k];
