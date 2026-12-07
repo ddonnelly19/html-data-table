@@ -4,6 +4,8 @@ When the template or skill changes in a release, raise the version in `.claude-p
 
 ## Unreleased
 
+## 1.2.0 (2026-12-07)
+
 ### Changed
 - The build script is now `build.js` (`node build.js spec.json data.json out.html`); `build.py` is gone and Python is no longer needed.
 
