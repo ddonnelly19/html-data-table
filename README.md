@@ -14,6 +14,7 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 - Row details side panel, compare up to 4 rows side by side
 - Shareable views: the whole view is in the URL; save named views
 - Export ▾ CSV / JSON / Markdown of exactly what's shown
+- Print / Save as PDF prints the title, freshness line, active-filter chips, notes and exactly the shown rows and columns, in landscape, with the header row repeated on each page
 - Provenance: per-row source links, status, cells where sources disagree, data-as-of and per-row "last checked" dates
 - Keyboard shortcuts (`?` lists them) and full keyboard use of rows, headers and dialogs; WCAG AA contrast in light and dark, checked with axe-core in the self-test
 
