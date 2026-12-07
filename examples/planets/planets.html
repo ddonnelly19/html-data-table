@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planets of the Solar System</title>
 <style>
-:root{--bg:#f7f7f8;--card:#fff;--ink:#1d1d22;--mute:#6b6b76;--line:#e3e3e8;--acc:#d6336c;--head:#fafafb;--dis:#9c36b5;--good:#2b7a3b;--warn:#c2410c;--bad:#c92a2a}
-@media (prefers-color-scheme:dark){:root{--bg:#141418;--card:#1c1c22;--ink:#ececf1;--mute:#9a9aa6;--line:#2e2e37;--acc:#f06595;--head:#22222a;--dis:#da77f2;--good:#69db7c;--warn:#ff922b;--bad:#ff6b6b}}
+:root{color-scheme:light;--bg:#f7f7f8;--card:#fff;--ink:#1d1d22;--mute:#6b6b76;--line:#e3e3e8;--acc:#d6336c;--head:#fafafb;--dis:#9c36b5;--good:#2b7a3b;--warn:#c2410c;--bad:#c92a2a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#141418;--card:#1c1c22;--ink:#ececf1;--mute:#9a9aa6;--line:#2e2e37;--acc:#f06595;--head:#22222a;--dis:#da77f2;--good:#69db7c;--warn:#ff922b;--bad:#ff6b6b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141418;--card:#1c1c22;--ink:#ececf1;--mute:#9a9aa6;--line:#2e2e37;--acc:#f06595;--head:#22222a;--dis:#da77f2;--good:#69db7c;--warn:#ff922b;--bad:#ff6b6b}
 *{box-sizing:border-box}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #t tbody tr:focus-visible,#t thead th:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -26,9 +27,10 @@ h1{margin:0 0 4px;font-size:20px}
 .wrap{margin:0 24px 24px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);max-height:calc(100vh - 150px)}
 table{border-collapse:collapse;width:100%;white-space:nowrap}
 th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
+:root[data-density=compact] th,:root[data-density=compact] td{padding:2px 8px}:root[data-density=compact] table{font-size:13px}:root[data-density=compact] thead tr.f th{padding:2px 4px}
 thead th{position:sticky;background:var(--head);z-index:2}
 thead tr.h th{top:0;cursor:pointer;user-select:none;font-weight:600}
-thead tr.f th{top:35px;padding:4px 6px}
+thead tr.f th{top:var(--hh,35px);padding:4px 6px}
 thead tr.h th:hover{color:var(--acc)}
 th .arr{color:var(--acc);margin-left:4px;font-size:11px}
 thead tr.f input,thead tr.f select{width:100%;min-width:60px;font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink)}
@@ -78,7 +80,7 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 #t tfoot td b{color:var(--ink);font-weight:600}
 #t tfoot.off{display:none}
 /* views menu */
-#views .vpop{position:absolute;z-index:6;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:340px;box-shadow:0 6px 20px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:8px}
+#views .vpop,#disp .vpop{position:absolute;z-index:6;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:340px;box-shadow:0 6px 20px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:8px}
 #views .vrow{display:flex;gap:6px}#views .vrow input{flex:1;min-width:0}
 #views .vlist{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto}
 #views .vlist div{display:flex;align-items:center;gap:6px;padding:2px 0}
@@ -134,7 +136,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 @media screen and (max-width:700px){
 header{padding:14px 14px 6px}
 .bar{padding:6px 14px 10px}.bar input[type=search]{min-width:0;width:100%;flex:1 1 100%}
-.bar label,#keysbtn{display:none}.bar .count{margin-left:0;flex:1 1 100%}
+.bar>label,#keysbtn{display:none}.bar .count{margin-left:0;flex:1 1 100%}
 #fbtn{display:inline-block}
 #chips{padding:0 14px 8px}
 .hint{margin:0 14px 14px}
@@ -157,7 +159,7 @@ body.showf #t thead tr.f{display:block}
 #t tfoot{display:none}
 }
 @media print{
-:root{--bg:#fff;--card:#fff;--ink:#000;--mute:#444;--line:#bbb;--acc:#a61e4d;--head:#eee;--dis:#6a1b9a;--good:#1b5e20;--warn:#a33a00;--bad:#8e1b1b}
+:root:root:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#000;--mute:#444;--line:#bbb;--acc:#a61e4d;--head:#eee;--dis:#6a1b9a;--good:#1b5e20;--warn:#a33a00;--bad:#8e1b1b}
 @page{size:landscape;margin:12mm}
 body{background:#fff;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 header{padding:0 0 6px}
@@ -190,6 +192,9 @@ header{padding:0 0 6px}
 <div class="vrow"><input id="vurl" readonly><button id="vcopy">Copy link</button></div>
 <div class="vrow"><input id="vname" placeholder="Name this view, e.g. My shortlist"><button id="vsave">Save</button></div>
 <div class="vmute">Saved views (this browser):</div><div class="vlist" id="vlist"></div></div></details>
+<details id="disp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Theme and row density">Display ▾</summary><div class="vpop" style="width:240px">
+<label>Theme <select id="themesel"><option value="auto">Auto (system)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<label>Row density <select id="densesel"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label></div></details>
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
 <label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
 <button id="fbtn" type="button" aria-expanded="false" title="Show the filter fields">Filters</button>
@@ -368,7 +373,13 @@ document.addEventListener("click",e=>{const x=document.getElementById("exp");if(
 const tfootTr=document.querySelector("#t tfoot tr");
 let frz=+(localStorage.getItem(K("freeze"))??(CONFIG.freeze??3)), smOn=(localStorage.getItem(K("summary"))??"1")==="1";
 const frzSel=document.getElementById("frz"),smBox=document.getElementById("smry");
-frzSel.value=String(frz);smBox.checked=smOn;document.querySelector("#t tfoot").classList.toggle("off",!smOn);
+frzSel.value=String(frz);smBox.checked=smOn;
+const rootEl=document.documentElement,themeSel=document.getElementById("themesel"),denseSel=document.getElementById("densesel");
+let theme="auto",density="comfortable";
+function setTheme(v){theme=v==="light"||v==="dark"?v:"auto";if(theme==="auto")rootEl.removeAttribute("data-theme");else rootEl.dataset.theme=theme;themeSel.value=theme;localStorage.setItem(K("theme"),theme)}
+function setDensity(v){density=v==="compact"?"compact":"comfortable";if(density==="compact")rootEl.dataset.density="compact";else rootEl.removeAttribute("data-density");denseSel.value=density;localStorage.setItem(K("density"),density)}
+setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
+document.querySelector("#t tfoot").classList.toggle("off",!smOn);
 function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return Math.round(v).toLocaleString("en-US");return v.toFixed(1)}
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
  tfootTr.innerHTML=COLS.map((c,i)=>{
@@ -389,7 +400,7 @@ const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
- if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(Object.keys(utags).length)st.t=utags;return st}
+ if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;return st}
 function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
  const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
@@ -400,12 +411,16 @@ function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  if(st.t){Object.assign(utags,cleanTags(st.t));saveTags()}editTag=null;drawCols();
  frz=st.z??DEF_FRZ;frzSel.value=String(frz);localStorage.setItem(K("freeze"),frz);
  smOn=st.sm!==0;smBox.checked=smOn;localStorage.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
+ if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);
  closeMS();buildHeader();render()}
 const viewUrl=st=>{const base=location.href.split("#")[0];return Object.keys(st).length?base+"#view="+encodeURIComponent(JSON.stringify(st)):base};
 function syncHash(){const st=getState(),u=viewUrl(st);if(u!==location.href)history.replaceState(null,"",u);const vu=document.getElementById("vurl");if(vu)vu.value=u}
 function readHash(){const m=location.hash.match(/^#view=(.*)$/);if(!m)return null;try{return JSON.parse(decodeURIComponent(m[1]))}catch(e){return null}}
 let _fzT=0;
-function afterRender(){freeze();syncHash()}
+function afterRender(){rootEl.style.setProperty("--hh",h.offsetHeight+"px");freeze();syncHash()}
+themeSel.onchange=()=>{setTheme(themeSel.value);afterRender()};
+denseSel.onchange=()=>{setDensity(denseSel.value);afterRender()};
+document.addEventListener("click",e=>{const x=document.getElementById("disp");if(x.open&&!x.contains(e.target))x.open=false});
 frzSel.onchange=()=>{frz=+frzSel.value;localStorage.setItem(K("freeze"),frz);afterRender()};
 smBox.onchange=()=>{smOn=smBox.checked;localStorage.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);afterRender()};
 window.addEventListener("resize",()=>{clearTimeout(_fzT);_fzT=setTimeout(freeze,100)});
