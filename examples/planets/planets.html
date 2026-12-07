@@ -306,7 +306,12 @@ const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
   return `<td>${esc(v)}</td>`}).join("")+"</tr>";
 const useVirt=()=>!printing&&!MOBILE.matches&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
-function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!hidden.has(c.k));return COLS.map((c,ci)=>{if(c.src)return 170;let m=c.l.length+4;sm.forEach(d=>{const v=d[c.k];const L=v==null?1:c.money?10:String(v).length+(c.n&&c.int?2:0);if(L>m)m=L});if(c.k===STATUS&&m<16)m=16;return Math.round(Math.min(c.wide?260:240,Math.max(70,m*7.4+22))+(ci===first?24:0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
+function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!hidden.has(c.k)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
+ const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
+ const show=(c,d)=>{const v=d[c.k];return v==null?"—":c.money?money(c,v):c.n?(c.int?Math.round(v).toLocaleString("en-US"):v.toFixed(c.dec??1)):String(v)};
+ return COLS.map((c,ci)=>{if(c.src)return 170;let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
+  sm.forEach(d=>{let w=tw(show(c,d),sz+" "+fam);if(c.k===STATUS)w=tw(show(c,d)+" ⓘ","11px "+fam)+16;if(w>m)m=w});
+  return Math.round(Math.min(c.wide?260:240,Math.max(70,m+pad))+(ci===first?24:0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
 function paintRows(full){const rows=window._shown,t=document.getElementById("t"),w=document.querySelector(".wrap");virtNow=useVirt();
  if(!virtNow){if(t.classList.contains("virt")){t.classList.remove("virt");t.style.width="";t.style.removeProperty("--rh");[...h.children].forEach(th=>th.style.width="")}
   tb.innerHTML=rows.map(rowHtml).join("");paintedFrom=0;paintedTo=rows.length;return}
