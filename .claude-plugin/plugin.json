@@ -1,7 +1,7 @@
 {
   "name": "html-data-table",
   "displayName": "HTML data table",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Standard for single-file, self-contained HTML data tables: skill, template, build script and self-test",
   "author": { "name": "ddonnelly19" },
   "license": "MIT",

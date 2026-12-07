@@ -1,0 +1,27 @@
+# Changelog
+
+When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here.
+
+## 1.1.0 (2026-12-07)
+
+### Added
+- Value breakdown popup on choice column headers: count and share of each value in the rows shown; click a bar to filter.
+- Display > Layout switch: table or cards at any width.
+- Virtualized rows for big tables, in both table and card layouts.
+- Print shrinks the table to fit the page.
+- Second example: a synthetic 5,000-row order book.
+
+### Changed
+- Quick filters and active-filter chips share one bar.
+
+### Fixed
+- Tab no longer leaves the compare or shortcuts dialog in Safari.
+- Filtering a choice column on "—" now matches rows whose value is `null`.
+
+### Development
+- Self-tests also run in Firefox and WebKit, in Playwright's Docker image.
+- Dependabot for GitHub Actions and npm.
+
+## 1.0.0 (2026-12-07)
+
+First version packaged as a Claude Code plugin: single-file table template, build script and self-test, with sort (including multi-column), filters and filter chips, column picker and tags, row details, compare, export, summary row, histogram, saved views and view links, data provenance and freshness, keyboard and screen-reader support, print layout, phone card layout, and theme and density switches.
