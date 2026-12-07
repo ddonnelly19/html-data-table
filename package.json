@@ -4,11 +4,11 @@
   "private": true,
   "description": "Single-file HTML data table template, build script and self-test",
   "scripts": {
-    "example": "python build.py examples/planets/spec.json examples/planets/data.json examples/planets/planets.html",
-    "example:orders": "node examples/orders/gen.js && python build.py examples/orders/spec.json examples/orders/data.json examples/orders/orders.html",
-    "test": "npm run example && node selftest.js examples/planets/planets.html && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
-    "test:ci": "npm run example && node selftest.js examples/planets/planets.html --shots shots && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
-    "test:browsers": "npm run example && node selftest.js examples/planets/planets.html && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
+    "example": "node build.js examples/planets/spec.json examples/planets/data.json examples/planets/planets.html",
+    "example:orders": "node examples/orders/gen.js && node build.js examples/orders/spec.json examples/orders/data.json examples/orders/orders.html",
+    "test": "npm run example && node selftest.js examples/planets/planets.html && node selftest-build.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
+    "test:ci": "npm run example && node selftest.js examples/planets/planets.html --shots shots && node selftest-build.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
+    "test:browsers": "npm run example && node selftest.js examples/planets/planets.html && node selftest-build.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
     "screenshots": "npm run example && node selftest.js examples/planets/planets.html --shots docs/screenshots"
   },
   "devDependencies": {

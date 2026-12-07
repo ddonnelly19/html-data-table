@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Self-test for print fitting on wide tables: 20 columns shrink to fit and keep values on one line; 40 columns hit the 60% fallback with every cell wrapping.
-// Usage: node selftest-print.js   (needs python and Playwright, like selftest.js)
+// Usage: node selftest-print.js   (needs Playwright, like selftest.js)
 const path=require('path'),fs=require('fs'),os=require('os'),cp=require('child_process');
 const pw=require('playwright');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hdt-print-'));
 const build=nc=>{const cols=[{k:'id',l:'Identifier'}];for(let c=1;c<nc;c++)cols.push(c%3===0?{k:'c'+c,l:'Column '+c,sel:1}:{k:'c'+c,l:'Measure '+c,n:1,int:1});
  const rows=[];for(let r=1;r<=60;r++){const o={id:'ROW-'+String(r).padStart(5,'0')};for(let c=1;c<nc;c++)o['c'+c]=c%3===0?['Alpha','Bravo','Charlie'][(r+c)%3]+' team':(r*7919*c)%1000000;rows.push(o)}
  const f=n=>path.join(dir,n+nc);fs.writeFileSync(f('spec')+'.json',JSON.stringify({title:'Wide table',subtitle:'{count} rows',notes:'',config:{key:'wide'+nc,idCols:['id'],fileName:'wide',rowNoun:'rows'},cols,meta:{asOf:'2026-01-01',sources:{}}}));
- fs.writeFileSync(f('data')+'.json',JSON.stringify(rows));cp.execFileSync('python',[path.join(__dirname,'build.py'),f('spec')+'.json',f('data')+'.json',f('page')+'.html'],{stdio:'ignore'});return f('page')+'.html'};
+ fs.writeFileSync(f('data')+'.json',JSON.stringify(rows));cp.execFileSync(process.execPath,[path.join(__dirname,'build.js'),f('spec')+'.json',f('data')+'.json',f('page')+'.html'],{stdio:'ignore'});return f('page')+'.html'};
 let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 // HDT_BROWSER picks the engine (chromium, firefox, webkit). Only Chromium can make a PDF; the others just fire the print events.
 const ENGINE=process.env.HDT_BROWSER||'chromium';

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Self-test for virtualized rows: builds a 20,000-row table from template.html and checks that only the rows in view are in the DOM.
-// Usage: node selftest-virtual.js [screenshot.png]   (needs python and Playwright, like selftest.js)
+// Usage: node selftest-virtual.js [screenshot.png]   (needs Playwright, like selftest.js)
 const path=require('path'),fs=require('fs'),os=require('os'),cp=require('child_process');
 const pw=require('playwright');
 const N=20000,dir=fs.mkdtempSync(path.join(os.tmpdir(),'hdt-virtual-'));
@@ -10,7 +10,7 @@ const spec={title:'Large table',subtitle:'{count} generated rows',notes:'',confi
  cols:[{k:'name',l:'Name'},{k:'cat',l:'Category',sel:1},{k:'status',l:'Data Status',sel:1},{k:'n1',l:'Count',n:1,int:1},{k:'n2',l:'Score',n:1,heat:100},{k:'txt',l:'Text',wide:1}],meta:{asOf:'2026-01-01',sources:{}}};
 fs.writeFileSync(path.join(dir,'spec.json'),JSON.stringify(spec));fs.writeFileSync(path.join(dir,'data.json'),JSON.stringify(rows));
 const out=path.join(dir,'large.html');
-cp.execFileSync('python',[path.join(__dirname,'build.py'),path.join(dir,'spec.json'),path.join(dir,'data.json'),out],{stdio:'inherit'});
+cp.execFileSync(process.execPath,[path.join(__dirname,'build.js'),path.join(dir,'spec.json'),path.join(dir,'data.json'),out],{stdio:'inherit'});
 let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 // HDT_BROWSER picks the engine (chromium, firefox, webkit). Only Chromium can make a PDF; the others just fire the print events.
 const ENGINE=process.env.HDT_BROWSER||'chromium';
