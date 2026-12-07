@@ -248,7 +248,17 @@ const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=
   for(const scheme of ['light','dark']){await p.emulateMedia({colorScheme:scheme});
    await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);await audit(scheme+': table + details');await p.keyboard.press('Escape');
    for(const i of [1,2])await p.click(`#t tbody tr:nth-child(${i}) .cmpb`);await p.click('#cmpgo');await audit(scheme+': compare');await p.keyboard.press('Escape');await p.click('#cmpclr');
-   await p.click('#colpick summary');await audit(scheme+': columns');await p.keyboard.press('Escape')}}
+   await p.click('#colpick summary');await audit(scheme+': columns');await p.keyboard.press('Escape')}
+  // a theme forced against the system setting uses the data-theme rules, not the media query: audit those too
+  for(const [sys,th] of [['light','dark'],['dark','light']]){await p.emulateMedia({colorScheme:sys});await p.evaluate(t=>setTheme(t),th);
+   const bg=await p.evaluate(()=>getComputedStyle(document.body).backgroundColor);
+   ok(`forced ${th} on a ${sys} system: the page really is ${th}`,bg===(th==='dark'?'rgb(20, 20, 24)':'rgb(247, 247, 248)'),bg);
+   const name=`forced ${th} on ${sys}`;
+   await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);await audit(name+': table + details');await p.keyboard.press('Escape');
+   for(const i of [1,2])await p.click(`#t tbody tr:nth-child(${i}) .cmpb`);await p.click('#cmpgo');await audit(name+': compare');await p.keyboard.press('Escape');await p.click('#cmpclr');
+   await p.click('#colpick summary');await audit(name+': columns');await p.keyboard.press('Escape');
+   await p.evaluate(()=>{document.getElementById('disp').open=true});await audit(name+': display menu');await p.evaluate(()=>{document.getElementById('disp').open=false})}
+  await p.evaluate(()=>setTheme('auto'))}
  await p.emulateMedia({colorScheme:null});
  ok('no console errors',errs.length===0,errs.slice(0,3).join(' | '));
  await b.close();console.log(fails?`${fails} FAILED`:'ALL PASSED');process.exit(fails?1:0)})();

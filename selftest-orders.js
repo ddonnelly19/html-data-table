@@ -41,8 +41,8 @@ let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+na
  // accessibility: status colours, heat tints and the money columns, light and dark
  let axeSrc=null;try{axeSrc=fs.readFileSync(require.resolve('axe-core/axe.min.js',{paths:[process.cwd(),__dirname]}),'utf8')}catch(e){}
  if(!axeSrc)console.log('SKIP accessibility audit (npm i -D axe-core)');
- else for(const scheme of['light','dark']){await p.emulateMedia({colorScheme:scheme});await p.addScriptTag({content:axeSrc});
+ else for(const [scheme,forced] of[['light',null],['dark',null],['light','dark'],['dark','light']]){await p.emulateMedia({colorScheme:scheme});await p.evaluate(t=>setTheme(t||'auto'),forced);await p.addScriptTag({content:axeSrc});
   const v=await p.evaluate(async()=>(await axe.run(document,{runOnly:['wcag2a','wcag2aa']})).violations.map(x=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target.join(' ')}`));
-  ok('accessibility '+scheme+': table',v.length===0,v.join('; '))}
+  ok('accessibility '+(forced?`forced ${forced} on ${scheme}`:scheme)+': table',v.length===0,v.join('; '))}
  ok('no console errors',errs.length===0,errs.slice(0,2).join(' | '));
  await b.close();console.log(fails?`${fails} FAILED`:'ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.error(e);process.exit(1)});
