@@ -33,19 +33,26 @@ jobs:
 
   browsers:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    # Playwright's image already has the browsers and their libraries. Its tag must match the playwright version in package-lock.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --user root
+    env:
+      HOME: /root # Firefox will not start if HOME belongs to another user
     strategy:
       fail-fast: false
       matrix:
         browser: [firefox, webkit]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Image tag matches the installed Playwright
+        run: |
+          v=$(node -p "require('playwright/package.json').version")
+          grep -qF "mcr.microsoft.com/playwright:v$v-" .github/workflows/selftest.yml || { echo "::error::Playwright is $v. Change the container image tag in .github/workflows/selftest.yml to v$v-noble."; exit 1; }
+      - name: Provide a `python` command for build.py
+        run: command -v python || ln -s "$(command -v python3)" /usr/local/bin/python
       - run: npm run test:browsers
         env:
           HDT_BROWSER: ${{ matrix.browser }}
