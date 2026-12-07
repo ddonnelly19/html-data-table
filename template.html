@@ -22,6 +22,8 @@ h1{margin:0 0 4px;font-size:20px}
 .bar input[type=search]{min-width:240px}
 .bar button{cursor:pointer}
 .count{color:var(--mute);margin-left:auto}
+#t.virt{table-layout:fixed;min-width:100%}#t.virt td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#t.virt tbody tr{height:var(--rh)}#t.virt .tag{line-height:1.2;vertical-align:middle}
+#t tbody tr.vsp{height:auto;cursor:default}#t tbody tr.vsp:hover{background:none}#t tbody tr.vsp td{padding:0;border:0}
 #chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 24px 8px}#chips:empty{display:none}
 #chips button{font:inherit;font-size:13px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer}#chips button:hover{border-color:var(--acc)}#chips button.hid{border-style:dashed}#chips .hn{color:var(--mute);font-size:12px}
 .wrap{margin:0 24px 24px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);max-height:calc(100vh - 150px)}
@@ -169,7 +171,7 @@ header{padding:0 0 6px}
 .hint{margin:6px 0 0;font-size:11px}
 .wrap{margin:0;overflow:visible;max-height:none;border:0;border-radius:0}
 #t{width:100%}
-#t thead{display:table-header-group}#t tfoot{display:table-row-group}
+#t.virt{table-layout:auto}#t thead{display:table-header-group}#t tfoot{display:table-row-group}
 #t thead th,#t tfoot td,#t .fz{position:static!important;left:auto!important}
 #t tr{break-inside:avoid}
 #t td,#t th{white-space:normal;overflow-wrap:break-word;padding:3px 5px}
@@ -291,6 +293,43 @@ function drawChips(){const box=document.getElementById("chips");if(!box)return;c
  box.textContent="";out.forEach(o=>{const b=document.createElement("button");b.type="button";b.className=o.note?"hid":"";b.title="Remove this filter"+(o.note?" ("+o.note+")":"");b.setAttribute("aria-label","Remove "+o.aria+(o.note?" ("+o.note+")":""));
   b.append(o.label+" ×");if(o.note){const n=document.createElement("span");n.className="hn";n.textContent=" · "+o.note;b.append(n)}
   b.onclick=()=>{const ids=[...box.children].indexOf(b);o.fn();render();const nb=document.getElementById("chips").children;const t=nb[Math.min(ids,nb.length-1)];if(t)t.focus();else document.getElementById("q").focus()};box.appendChild(b)})}
+// ---- Row painting; above CONFIG.virtualAbove rows (default 3000) only the rows in view are in the DOM (CONFIG.virtual true/false forces it) ----
+let virtNow=false,printing=false,rowH=0,paintedFrom=0,paintedTo=0,vRaf=0;const VBUF=20;
+const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
+  if(c.src)return "<td>"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
+  if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
+  if(c.money)return `<td class="n">${money(c,v)}</td>`;
+  const txt=c.n?(c.int?v.toLocaleString("en-US"):v.toFixed(c.dec??1)):"";
+  if(c.heat)return `<td class="n" style="background:${heat(v/c.heat)}33">${txt}</td>`;
+  if(c.n)return `<td class="n">${txt}</td>`;
+  if(c.wide)return virtNow?`<td title="${esc(v)}">${esc(v)}</td>`:`<td style="white-space:normal;min-width:260px">${esc(v)}</td>`;
+  if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
+  return `<td>${esc(v)}</td>`}).join("")+"</tr>";
+const useVirt=()=>!printing&&!MOBILE.matches&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
+function colWidths(rows){const sm=rows.slice(0,300);return COLS.map(c=>{if(c.src)return 170;let m=c.l.length+4;sm.forEach(d=>{const v=d[c.k];const L=v==null?1:c.money?10:String(v).length+(c.n&&c.int?2:0);if(L>m)m=L});if(c.k===STATUS&&m<16)m=16;return Math.round(Math.min(c.wide?260:240,Math.max(70,m*7.4+22)))})}
+function paintRows(full){const rows=window._shown,t=document.getElementById("t"),w=document.querySelector(".wrap");virtNow=useVirt();
+ if(!virtNow){if(t.classList.contains("virt")){t.classList.remove("virt");t.style.width="";t.style.removeProperty("--rh");[...h.children].forEach(th=>th.style.width="")}
+  tb.innerHTML=rows.map(rowHtml).join("");paintedFrom=0;paintedTo=rows.length;return}
+ if(full||!t.classList.contains("virt")){t.classList.add("virt");const wd=colWidths(rows);[...h.children].forEach((th,i)=>th.style.width=wd[i]+"px");t.style.width=wd.reduce((a,x,i)=>a+(hidden.has(COLS[i].k)?0:x),0)+"px";
+  t.style.removeProperty("--rh");tb.innerHTML=rows.slice(0,50).map(rowHtml).join("");applyCols0();rowH=Math.ceil(Math.max(1,...[...tb.children].map(r=>r.getBoundingClientRect().height)));t.style.setProperty("--rh",rowH+"px");paintedFrom=paintedTo=-1}
+ const top=w.scrollTop,view=w.clientHeight;const a=Math.max(0,Math.floor(top/rowH)),b=Math.min(rows.length,Math.ceil((top+view)/rowH));
+ if(!full&&paintedFrom>=0&&a>=paintedFrom+(a>0?VBUF/2:0)&&b<=paintedTo-(b<rows.length?VBUF/2:0))return;
+ const from=Math.max(0,a-VBUF),to=Math.min(rows.length,b+VBUF);
+ const sp=n=>n>0?`<tr class="vsp" aria-hidden="true" style="height:${n*rowH}px"><td colspan="${COLS.length}"></td></tr>`:"";
+ const ae=document.activeElement,fr=ae&&tb.contains(ae)?ae.closest("tr[data-k]"):null,fk=fr&&fr.dataset.k,fbox=fr&&ae.classList.contains("cmpb");
+ tb.innerHTML=sp(from)+rows.slice(from,to).map(rowHtml).join("")+sp(rows.length-to);paintedFrom=from;paintedTo=to;if(!full)postPaint();
+ if(fk!=null){const nr=tb.querySelector(`tr[data-k="${CSS.escape(fk)}"]`);if(nr){const el=fbox?nr.querySelector(".cmpb")||nr:nr;el.focus({preventScroll:true})}}}
+function applyCols0(){const idx=COLS.map((c,i)=>hidden.has(c.k)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))))}
+function postPaint(){window._vp=true;try{applyCols()}finally{window._vp=false}}
+document.querySelector(".wrap").addEventListener("scroll",()=>{if(!virtNow||vRaf)return;vRaf=requestAnimationFrame(()=>{vRaf=0;paintRows(false)})});
+window.addEventListener("resize",()=>{if(virtNow)paintRows(false)});
+window.addEventListener("beforeprint",()=>{if(!virtNow)return;printing=true;paintRows(true);postPaint()});
+window.addEventListener("afterprint",()=>{if(!printing)return;printing=false;paintRows(true);postPaint()});
+// Make row i (index in the shown rows) exist in the DOM and visible; returns its <tr>
+function ensureRow(i){const rows=window._shown;if(i<0||i>=rows.length)return null;if(!virtNow)return tb.children[i]||null;
+ const w=document.querySelector(".wrap"),hh=document.querySelector("#t thead").offsetHeight,fh=document.querySelector("#t tfoot").offsetHeight,vis=w.clientHeight-hh-fh,top=i*rowH;
+ if(top<w.scrollTop)w.scrollTop=top;else if(top+rowH>w.scrollTop+vis)w.scrollTop=top+rowH-vis;
+ paintRows(false);return tb.querySelector(`tr[data-k="${CSS.escape(rowKey(rows[i]))}"]`)}
 function render(){
  const q=document.getElementById("q").value.toLowerCase();
  let rows=DATA.filter(d=>{
@@ -301,16 +340,8 @@ function render(){
  [...h.children].forEach((th,i)=>{const c=COLS[i];th.title=thTitle(c);const si=sortL.findIndex(x=>x[0]===c.k);th.innerHTML=esc(c.l)+badge(c)+(si>=0?`<span class="arr">${sortL[si][1]>0?"▲":"▼"}${sortL.length>1?`<sup>${si+1}</sup>`:""}</span>`:!sortL.length&&ID.includes(c.k)?`<span class="arr">▲</span>`:"")});
  window._shown=rows;
  if(typeof buildSummary==="function")buildSummary(rows);
- tb.innerHTML=rows.map(d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
-  if(c.src)return "<td>"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
-  if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
-  if(c.money)return `<td class="n">${money(c,v)}</td>`;
-  const txt=c.n?(c.int?v.toLocaleString("en-US"):v.toFixed(c.dec??1)):"";
-  if(c.heat)return `<td class="n" style="background:${heat(v/c.heat)}33">${txt}</td>`;
-  if(c.n)return `<td class="n">${txt}</td>`;
-  if(c.wide)return `<td style="white-space:normal;min-width:260px">${esc(v)}</td>`;
-  if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
-  return `<td>${esc(v)}</td>`}).join("")+"</tr>").join("");
+ paintRows(true);
+
  document.getElementById("count").textContent=`Showing ${rows.length} of ${DATA.length}`;
  if(typeof applyCols==="function")applyCols();
  drawChips();labelCells();
@@ -318,7 +349,7 @@ function render(){
 document.getElementById("q").oninput=render;
 document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
 var hidden=new Set(JSON.parse(localStorage.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
-function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>hidden.has(c.k)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
+function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>hidden.has(c.k)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
 // ---- Columns picker: All, presets, tags (click: show only; Shift+click: add or remove), user tags ----
 const colsDiv=document.getElementById("cols");let editTag=null;
 const saveHidden=()=>localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));
@@ -393,8 +424,8 @@ function freeze(){const t=document.getElementById("t");
  t.querySelectorAll(".fz").forEach(e=>{e.classList.remove("fz","fzl");e.style.left="";if(e._bg!==undefined){e.style.background=e._bg;e.style.backgroundImage="";delete e._bg}});
  if(!frz)return;const ths=[...h.children];const idx=[];for(let i=0;i<COLS.length&&idx.length<frz;i++)if(!hidden.has(COLS[i].k))idx.push(i);
  const lefts=[];let x=0;idx.forEach(i=>{lefts.push(x);x+=ths[i].getBoundingClientRect().width});
- for(const r of t.rows)idx.forEach((i,j)=>{const c=r.children[i];if(!c)return;c.classList.add("fz");if(j===idx.length-1)c.classList.add("fzl");c.style.left=lefts[j]+"px";
-  const bg=c.style.backgroundColor;if(bg){c._bg=c.style.background;c.style.backgroundImage=`linear-gradient(${bg},${bg})`}})}
+ for(const r of t.rows){if(r.classList.contains("vsp"))continue;idx.forEach((i,j)=>{const c=r.children[i];if(!c)return;c.classList.add("fz");if(j===idx.length-1)c.classList.add("fzl");c.style.left=lefts[j]+"px";
+  const bg=c.style.backgroundColor;if(bg){c._bg=c.style.background;c.style.backgroundImage=`linear-gradient(${bg},${bg})`}})}}
 // view state
 const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
@@ -417,7 +448,7 @@ const viewUrl=st=>{const base=location.href.split("#")[0];return Object.keys(st)
 function syncHash(){const st=getState(),u=viewUrl(st);if(u!==location.href)history.replaceState(null,"",u);const vu=document.getElementById("vurl");if(vu)vu.value=u}
 function readHash(){const m=location.hash.match(/^#view=(.*)$/);if(!m)return null;try{return JSON.parse(decodeURIComponent(m[1]))}catch(e){return null}}
 let _fzT=0;
-function afterRender(){rootEl.style.setProperty("--hh",h.offsetHeight+"px");freeze();syncHash()}
+function afterRender(){rootEl.style.setProperty("--hh",h.offsetHeight+"px");freeze();if(!window._vp)syncHash()}
 themeSel.onchange=()=>{setTheme(themeSel.value);afterRender()};
 denseSel.onchange=()=>{setDensity(denseSel.value);afterRender()};
 document.addEventListener("click",e=>{const x=document.getElementById("disp");if(x.open&&!x.contains(e.target))x.open=false});
@@ -462,7 +493,7 @@ function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  <table class="dtab">${COLS.map(c=>`<tr class="${hidden.has(c.k)?"dhid":""}"><th>${esc(c.l)}${hidden.has(c.k)?' <span title="Hidden in the table">◌</span>':""}</th><td>${fmtVal(c,d)}</td></tr>`).join("")}</table>`;
  dp.classList.add("open");markRows()}
 function closeDetail(){detKey=null;dp.classList.remove("open");markRows()}
-function step(n){const pos=window._shown.findIndex(x=>rowKey(x)===detKey);const nx=window._shown[pos+n];if(nx){openDetail(rowKey(nx));const tr=tb.querySelector(`tr[data-k="${CSS.escape(rowKey(nx))}"]`);if(tr)tr.scrollIntoView({block:"nearest"})}}
+function step(n){const pos=window._shown.findIndex(x=>rowKey(x)===detKey);const nx=window._shown[pos+n];if(nx){openDetail(rowKey(nx));const tr=ensureRow(pos+n);if(tr)tr.scrollIntoView({block:"nearest"})}}
 dp.addEventListener("click",e=>{const a=e.target.dataset.a;if(a==="x")closeDetail();else if(a==="prev")step(-1);else if(a==="next")step(1)});
 dp.addEventListener("change",e=>{if(e.target.dataset.a==="cmp")toggleCmp(detKey,e.target.checked)});
 tb.addEventListener("click",e=>{if(e.target.closest("a,input,button"))return;if(String(getSelection()))return;const tr=e.target.closest("tr[data-k]");if(!tr)return;
@@ -494,7 +525,7 @@ function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);con
  <div class="cscroll"><table class="ctab"><thead><tr><th></th>${items.map(d=>`<th>${titleOf(d)[0]}<div class="dsub">${titleOf(d)[1]}</div><button data-rm="${esc(rowKey(d))}" title="Remove from compare">Remove</button></th>`).join("")}</tr></thead><tbody>${rows}${srcRow}</tbody></table></div>
  <div class="dnote" style="padding:8px 14px">Bold green = highest value in a number row (no judgement on whether higher is better; costs are not highlighted). Grey rows are the same for all of them.</div>`}
 // hook into render / view state
-const _afterRender0=afterRender;afterRender=function(){addCmpBoxes();_afterRender0();if(detKey&&dp.classList.contains("open"))openDetail(detKey)};
+const _afterRender0=afterRender;afterRender=function(){addCmpBoxes();_afterRender0();if(!window._vp&&detKey&&dp.classList.contains("open"))openDetail(detKey)};
 const _getState0=getState;getState=function(){const st=_getState0();if(cmp.size)st.c=[...cmp];return st};
 const _applyState0=applyState;applyState=function(st){cmp.clear();((st&&st.c)||[]).forEach(k=>{if(BYKEY.has(k)&&cmp.size<CMP_MAX)cmp.add(k)});_applyState0(st)};
 
@@ -533,7 +564,8 @@ function rovRows(){const trs=[...tb.querySelectorAll("tr[data-k]")];if(!trs.leng
 function focusRow(tr){if(!tr)return;focusKey=tr.dataset.k;rovRows();tr.focus();tr.scrollIntoView({block:"nearest"})}
 tb.addEventListener("focusin",e=>{const tr=e.target.closest("tr[data-k]");if(tr&&focusKey!==tr.dataset.k){focusKey=tr.dataset.k;rovRows()}});
 tb.addEventListener("keydown",e=>{const tr=e.target;if(!tr.matches||!tr.matches("tr[data-k]")||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;let go=null;
- if(k==="ArrowDown")go=tr.nextElementSibling;else if(k==="ArrowUp")go=tr.previousElementSibling;else if(k==="Home")go=tb.firstElementChild;else if(k==="End")go=tb.lastElementChild;
+ const rs=window._shown,ci=rs.findIndex(x=>rowKey(x)===tr.dataset.k);
+ if(k==="ArrowDown")go=ensureRow(ci+1);else if(k==="ArrowUp")go=ensureRow(ci-1);else if(k==="Home")go=ensureRow(0);else if(k==="End")go=ensureRow(rs.length-1);
  else if(k==="Enter"){e.preventDefault();e.stopPropagation();tr.dataset.k===detKey?closeDetail():openDetail(tr.dataset.k,true);return}
  else if(k===" "){e.preventDefault();e.stopPropagation();toggleCmp(tr.dataset.k,!cmp.has(tr.dataset.k));return}
  else return;
@@ -556,7 +588,7 @@ dialog(dp,"Row details",false,()=>closeDetail());dialog(cmpModal,"Compare rows",
 const _openDetail0=openDetail;openDetail=function(k,fromKey){const a=document.activeElement,inP=dp.contains(a),sel=inP&&a.dataset.a?`[data-a="${a.dataset.a}"]`:null;
  _openDetail0(k);const d=BYKEY.get(k);if(d)dp.setAttribute("aria-label","Details: "+ID.map(x=>d[x]).join(" "));
  if(inP){const n=(sel&&dp.querySelector(sel))||dp.querySelector('[data-a="x"]');if(n&&!n.disabled)n.focus();else dp.querySelector('[data-a="x"]').focus()}};
-const _closeDetail0=closeDetail;closeDetail=function(){const k=detKey,a=document.activeElement,inP=dp.contains(a)||a===document.body;_closeDetail0();if(inP){const tr=rowEl(k);if(tr)focusRow(tr)}};
+const _closeDetail0=closeDetail;closeDetail=function(){const k=detKey,a=document.activeElement,inP=dp.contains(a)||a===document.body;_closeDetail0();if(inP){let tr=rowEl(k);if(!tr&&k!=null){const i=window._shown.findIndex(x=>rowKey(x)===k);if(i>=0)tr=ensureRow(i)}if(tr)focusRow(tr)}};
 const _afterRender2=afterRender;afterRender=function(){_afterRender2();rovRows();ariaHead()};
 // ---- Column histogram on header hover (number columns, filtered rows; click a bar to filter to it) ----
 let histPop=null,histT=0,histHideT=0;
