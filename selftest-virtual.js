@@ -66,6 +66,29 @@ let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+na
  await scrollTo(()=>{document.querySelector('.wrap').scrollTop=0});
  await p.click('#t thead tr.h th:nth-child(4)');await p.waitForTimeout(250);
  ok('sort works in virtual mode',await p.evaluate(()=>{const f=document.querySelector('#t tbody tr[data-k]');const d=BYKEY.get(f.dataset.k);return d.n1===(sortL[0][1]>0?Math.min:Math.max)(...DATA.map(x=>x.n1))}));
+ // cards mode is virtualized too (the window scrolls, not the table box)
+ await p.click('#reset');await scrollTo(()=>{window.scrollTo(0,0)});
+ await p.evaluate(()=>{document.getElementById('disp').open=true});await p.selectOption('#layoutsel','cards');await p.waitForTimeout(500);
+ const cd=await p.evaluate(()=>({virt:virtNow&&vCards,rows:document.querySelectorAll('#t tbody tr[data-k]').length,C:vC,rowH:rowH,tbH:tb.getBoundingClientRect().height,same:[...document.querySelectorAll('#t tbody tr[data-k]')].every(r=>Math.abs(r.getBoundingClientRect().height-(rowH-VGAP))<=0.6)}));
+ ok('cards: only the visible cards are in the DOM',cd.virt&&cd.rows>10&&cd.rows<500&&cd.C>=3,`${cd.rows} cards, ${cd.C} per row`);
+ ok('cards: all cards have one height',cd.same,`${cd.rowH-8} px`);
+ ok('cards: scroll length covers every card',Math.abs(cd.tbH-(Math.ceil(N/cd.C)*cd.rowH-8))<3,`${Math.round(cd.tbH)} px`);
+ await scrollTo(()=>{window.scrollTo(0,tb.getBoundingClientRect().top+scrollY+1500*rowH)});
+ const cm=await p.evaluate(()=>{const i=1500*vC,k=rowKey(window._shown[i]),el=tb.querySelector(`tr[data-k="${CSS.escape(k)}"]`);const r=el&&el.getBoundingClientRect();return {has:!!el,top:r&&r.top,n:document.querySelectorAll('#t tbody tr[data-k]').length}});
+ ok('cards: scrolling swaps in the cards for that position',cm.has&&cm.top>=-5&&cm.top<850&&cm.n<500,`card at ${Math.round(cm.top)} px, ${cm.n} in the DOM`);
+ ok('cards: cards painted by scrolling have labels and a title',await p.evaluate(()=>[...document.querySelectorAll('#t tbody tr[data-k]')].every(r=>r.querySelector('td.cid')&&[...r.children].every(td=>td.dataset.l))));
+ if(process.argv[3])await p.screenshot({path:process.argv[3]});
+ await p.focus('#t tbody tr[data-k]');await p.keyboard.press('End');await p.waitForTimeout(300);
+ ok('cards: End focuses the last card',await p.evaluate(()=>document.activeElement.dataset&&document.activeElement.dataset.k==='Item 20000'));
+ await p.keyboard.press('Home');await p.waitForTimeout(300);
+ ok('cards: Home focuses the first card',await p.evaluate(()=>document.activeElement.dataset&&document.activeElement.dataset.k==='Item 00001'));
+ for(let i=0;i<40;i++)await p.keyboard.press('ArrowDown');
+ ok('cards: ArrowDown walks across the window edge',await p.evaluate(()=>document.activeElement.dataset&&document.activeElement.dataset.k==='Item 00041'));
+ await p.click('#t tbody tr[data-k="Item 00041"] td.cid');await p.waitForTimeout(250);
+ ok('cards: tapping a card opens details',await p.evaluate(()=>detKey==='Item 00041'&&document.getElementById('detail').classList.contains('open')));
+ await p.keyboard.press('Escape');
+ await p.evaluate(()=>{document.getElementById('disp').open=true});await p.selectOption('#layoutsel','auto');await p.waitForTimeout(400);
+ ok('cards: Auto goes back to a virtual table',await p.evaluate(()=>virtNow&&!vCards&&document.getElementById('t').classList.contains('virt')&&!document.documentElement.classList.contains('cards')));
  // filtering below the threshold drops back to a plain table
  await p.click('#reset');await p.waitForTimeout(100);
  await p.evaluate(()=>{const i=COLS.findIndex(c=>c.k==='n1');const inp=document.querySelector(`#t thead tr.f th:nth-child(${i+1}) input`);inp.value='<2000';inp.dispatchEvent(new Event('input',{bubbles:true}))});await p.waitForTimeout(250);

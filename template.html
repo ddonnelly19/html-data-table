@@ -161,6 +161,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #t tbody td.cid::before{content:none}
 :root.cards #t tfoot{display:none}
 :root.cards #t .fzl{box-shadow:none}
+:root.cards #t tbody tr.vsp{grid-column:1/-1;border:0;background:none;padding:0}:root.cards #t tbody tr.vsp td{display:block;padding:0}:root.cards #t.virt td.wd{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root.cards #t.virt td.wd::before{display:inline;margin-right:12px}
 :root.cards #t tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;align-items:start}:root.cards #t tbody tr{margin-bottom:0}
 }
 @media print{
@@ -284,7 +285,7 @@ function numMatch(v,e){e=e.replace(/[$,\s]/g,"");if(!e)return true;let m;
 const MOBILE=matchMedia("(max-width:700px)");let layout="auto",cardsNow=false;
 function applyLayout(){const on=layout==="cards"||(layout==="auto"&&MOBILE.matches);const ch=on!==cardsNow;cardsNow=on;document.documentElement.classList.toggle("cards",on);if(!on)document.body.classList.remove("showf");return ch}
 function labelCells(){if(!cardsNow)return;
- document.querySelectorAll("#t tbody tr,#t thead tr.f").forEach(tr=>{const body=tr.parentNode.tagName==="TBODY";[...tr.children].forEach((td,i)=>{const c=COLS[i];if(!c)return;td.dataset.l=c.l;if(body)td.classList.toggle("cid",ID.includes(c.k))})})}
+ document.querySelectorAll("#t tbody tr:not(.vsp),#t thead tr.f").forEach(tr=>{const body=tr.parentNode.tagName==="TBODY";[...tr.children].forEach((td,i)=>{const c=COLS[i];if(!c)return;td.dataset.l=c.l;if(body)td.classList.toggle("cid",ID.includes(c.k))})})}
 MOBILE.addEventListener("change",()=>{if(applyLayout()&&typeof render==="function")render()});
 document.getElementById("fbtn").onclick=e=>{const on=document.body.classList.toggle("showf");e.currentTarget.setAttribute("aria-expanded",on);e.currentTarget.textContent=on?"Hide filters":"Filters"};
 function drawChips(){const box=document.getElementById("chips");if(!box)return;const out=[];
@@ -301,7 +302,7 @@ function drawChips(){const box=document.getElementById("chips");if(!box)return;c
   b.append(o.label+" ×");if(o.note){const n=document.createElement("span");n.className="hn";n.textContent=" · "+o.note;b.append(n)}
   b.onclick=()=>{const ids=[...box.children].indexOf(b);o.fn();render();const nb=document.getElementById("chips").children;const t=nb[Math.min(ids,nb.length-1)];if(t)t.focus();else document.getElementById("q").focus()};box.appendChild(b)})}
 // ---- Row painting; above CONFIG.virtualAbove rows (default 3000) only the rows in view are in the DOM (CONFIG.virtual true/false forces it) ----
-let virtNow=false,printing=false,rowH=0,paintedFrom=0,paintedTo=0,vRaf=0;const VBUF=20;
+let virtNow=false,printing=false,rowH=0,vC=1,vCards=false,paintedFrom=0,paintedTo=0,vRaf=0;const VBUF=20,VGAP=8;  // rowH: pixels per row of the table, or per row of cards (card + gap); vC: cards per row
 const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
   if(c.src)return "<td>"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
@@ -309,32 +310,38 @@ const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
   const txt=c.n?(c.int?v.toLocaleString("en-US"):v.toFixed(c.dec??1)):"";
   if(c.heat)return `<td class="n" style="background:${heat(v/c.heat)}33">${txt}</td>`;
   if(c.n)return `<td class="n">${txt}</td>`;
-  if(c.wide)return virtNow?`<td title="${esc(v)}">${esc(v)}</td>`:`<td style="white-space:normal;min-width:260px">${esc(v)}</td>`;
+  if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${esc(v)}</td>`:`<td style="white-space:normal;min-width:260px">${esc(v)}</td>`;
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
   return `<td>${esc(v)}</td>`}).join("")+"</tr>";
-const useVirt=()=>!printing&&!cardsNow&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
+const useVirt=()=>!printing&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!hidden.has(c.k)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
  const show=(c,d)=>{const v=d[c.k];return v==null?"—":c.money?money(c,v):c.n?(c.int?Math.round(v).toLocaleString("en-US"):v.toFixed(c.dec??1)):String(v)};
  return COLS.map((c,ci)=>{if(c.src)return 170;let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
   sm.forEach(d=>{let w=tw(show(c,d),sz+" "+fam);if(c.k===STATUS)w=tw(show(c,d)+" ⓘ","11px "+fam)+16;if(w>m)m=w});
   return Math.round(Math.min(c.wide?260:240,Math.max(70,m+pad))+(ci===first?24:0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
-function paintRows(full){const rows=window._shown,t=document.getElementById("t"),w=document.querySelector(".wrap");virtNow=useVirt();
+// The scroll box is .wrap for the table, the window for cards. Offset of the first row/card row from the top of the view, and the height of the view.
+const vTop=()=>vCards?Math.max(0,-tb.getBoundingClientRect().top):document.querySelector(".wrap").scrollTop,vView=()=>vCards?innerHeight:document.querySelector(".wrap").clientHeight;
+function paintRows(full){const rows=window._shown,t=document.getElementById("t");virtNow=useVirt();
  if(!virtNow){if(t.classList.contains("virt")){t.classList.remove("virt");t.style.width="";t.style.removeProperty("--rh");[...h.children].forEach(th=>th.style.width="")}
-  tb.innerHTML=rows.map(rowHtml).join("");paintedFrom=0;paintedTo=rows.length;return}
- if(full||!t.classList.contains("virt")){t.classList.add("virt");const wd=colWidths(rows);[...h.children].forEach((th,i)=>th.style.width=wd[i]+"px");t.style.width=wd.reduce((a,x,i)=>a+(hidden.has(COLS[i].k)?0:x),0)+"px";
-  t.style.removeProperty("--rh");tb.innerHTML=rows.slice(0,50).map(rowHtml).join("");applyCols0();rowH=Math.ceil(Math.max(1,...[...tb.children].map(r=>r.getBoundingClientRect().height)));t.style.setProperty("--rh",rowH+"px");paintedFrom=paintedTo=-1}
- const top=w.scrollTop,view=w.clientHeight;const a=Math.max(0,Math.floor(top/rowH)),b=Math.min(rows.length,Math.ceil((top+view)/rowH));
- if(!full&&paintedFrom>=0&&a>=paintedFrom+(a>0?VBUF/2:0)&&b<=paintedTo-(b<rows.length?VBUF/2:0))return;
- const from=Math.max(0,a-VBUF),to=Math.min(rows.length,b+VBUF);
- const sp=n=>n>0?`<tr class="vsp" aria-hidden="true" style="height:${n*rowH}px"><td colspan="${COLS.length}"></td></tr>`:"";
+  tb.innerHTML=rows.map(rowHtml).join("");paintedFrom=0;paintedTo=rows.length;vC=1;return}
+ if(full||!t.classList.contains("virt")||vCards!==cardsNow){vCards=cardsNow;t.classList.add("virt");
+  if(vCards){t.style.width="";[...h.children].forEach(th=>th.style.width="")}else{const wd=colWidths(rows);[...h.children].forEach((th,i)=>th.style.width=wd[i]+"px");t.style.width=wd.reduce((a,x,i)=>a+(hidden.has(COLS[i].k)?0:x),0)+"px"}
+  t.style.removeProperty("--rh");tb.innerHTML=rows.slice(0,60).map(rowHtml).join("");applyCols0();labelCells();const trs=[...tb.children];
+  rowH=Math.ceil(Math.max(1,...trs.map(r=>r.getBoundingClientRect().height)));t.style.setProperty("--rh",rowH+"px");
+  vC=vCards?Math.max(1,trs.filter(r=>r.offsetTop===trs[0].offsetTop).length):1;if(vCards)rowH+=VGAP;paintedFrom=paintedTo=-1}
+ const top=vTop(),view=vView(),nR=Math.ceil(rows.length/vC);const a=Math.max(0,Math.floor(top/rowH)),b=Math.min(nR,Math.ceil((top+view)/rowH));
+ if(!full&&paintedFrom>=0&&a>=paintedFrom/vC+(a>0?VBUF/2:0)&&b<=paintedTo/vC-(b<nR?VBUF/2:0))return;
+ const from=Math.max(0,a-VBUF)*vC,to=Math.min(rows.length,(b+VBUF)*vC);
+ const sp=n=>n>0?`<tr class="vsp" aria-hidden="true" style="height:${n*rowH-(vCards?VGAP:0)}px"><td colspan="${COLS.length}"></td></tr>`:"";
  const ae=document.activeElement,fr=ae&&tb.contains(ae)?ae.closest("tr[data-k]"):null,fk=fr&&fr.dataset.k,fbox=fr&&ae.classList.contains("cmpb");
- tb.innerHTML=sp(from)+rows.slice(from,to).map(rowHtml).join("")+sp(rows.length-to);paintedFrom=from;paintedTo=to;if(!full)postPaint();
+ tb.innerHTML=sp(from/vC)+rows.slice(from,to).map(rowHtml).join("")+sp(Math.ceil((rows.length-to)/vC));paintedFrom=from;paintedTo=to;if(!full)postPaint();
  if(fk!=null){const nr=tb.querySelector(`tr[data-k="${CSS.escape(fk)}"]`);if(nr){const el=fbox?nr.querySelector(".cmpb")||nr:nr;el.focus({preventScroll:true})}}}
 function applyCols0(){const idx=COLS.map((c,i)=>hidden.has(c.k)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))))}
-function postPaint(){window._vp=true;try{applyCols()}finally{window._vp=false}}
-document.querySelector(".wrap").addEventListener("scroll",()=>{if(!virtNow||vRaf)return;vRaf=requestAnimationFrame(()=>{vRaf=0;paintRows(false)})});
-window.addEventListener("resize",()=>{if(virtNow)paintRows(false)});
+function postPaint(){window._vp=true;try{applyCols();labelCells()}finally{window._vp=false}}
+const vScroll=()=>{if(!virtNow||vRaf)return;vRaf=requestAnimationFrame(()=>{vRaf=0;paintRows(false)})};
+document.querySelector(".wrap").addEventListener("scroll",()=>{if(!vCards)vScroll()});window.addEventListener("scroll",()=>{if(vCards)vScroll()});
+let vRz=0;window.addEventListener("resize",()=>{if(!virtNow)return;if(!vCards){paintRows(false);return}clearTimeout(vRz);vRz=setTimeout(()=>paintRows(true),120)});  // cards: the number per row changes with the width
 // Print: zoom the table out (never below 50%) until the shown columns fit a landscape page on one line each; source-link and wide-text columns may wrap. If that would need less than 50%, print at 60% and let every cell wrap.
 const PRINT_W=960;
 function printFit(){const wd=colWidths(window._shown||[]);let n=0,wraps=0;COLS.forEach((c,i)=>{if(hidden.has(c.k))return;if(c.src||c.wide)wraps++;else n+=Math.max(0,wd[i]-20)*11/14+10});
@@ -343,8 +350,10 @@ window.addEventListener("beforeprint",()=>{printFit();if(!virtNow)return;printin
 window.addEventListener("afterprint",()=>{document.documentElement.style.removeProperty("--pz");document.documentElement.classList.remove("pfit");if(!printing)return;printing=false;paintRows(true);postPaint()});
 // Make row i (index in the shown rows) exist in the DOM and visible; returns its <tr>
 function ensureRow(i){const rows=window._shown;if(i<0||i>=rows.length)return null;if(!virtNow)return tb.children[i]||null;
- const w=document.querySelector(".wrap"),hh=document.querySelector("#t thead").offsetHeight,fh=document.querySelector("#t tfoot").offsetHeight,vis=w.clientHeight-hh-fh,top=i*rowH;
- if(top<w.scrollTop)w.scrollTop=top;else if(top+rowH>w.scrollTop+vis)w.scrollTop=top+rowH-vis;
+ if(vCards){const abs=tb.getBoundingClientRect().top+scrollY+Math.floor(i/vC)*rowH,card=rowH-VGAP;
+  if(abs<scrollY+8)scrollTo(0,Math.max(0,abs-8));else if(abs+card>scrollY+innerHeight)scrollTo(0,abs+card-innerHeight+8)}
+ else{const w=document.querySelector(".wrap"),hh=document.querySelector("#t thead").offsetHeight,fh=document.querySelector("#t tfoot").offsetHeight,vis=w.clientHeight-hh-fh,top=i*rowH;
+  if(top<w.scrollTop)w.scrollTop=top;else if(top+rowH>w.scrollTop+vis)w.scrollTop=top+rowH-vis}
  paintRows(false);return tb.querySelector(`tr[data-k="${CSS.escape(rowKey(rows[i]))}"]`)}
 function render(){
  const q=document.getElementById("q").value.toLowerCase();
