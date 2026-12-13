@@ -34,6 +34,17 @@ ok('only the template closes the script',html.split('</script>').length===2);
  ok('a toggle naming a preset shows that tag plus the identity columns',await page.evaluate(()=>COLS.filter(c=>!hidden.has(c.k)).map(c=>c.k).join()==='id,a'));
  await page.check('#toggles input[data-t="1"]');
  ok('a toggle naming a tag shows only that tag',await page.evaluate(()=>COLS.filter(c=>!hidden.has(c.k)).map(c=>c.k).join()==='id,b,c'&&!document.querySelector('#toggles input[data-t="0"]').checked));
+ // bool columns: yes/no spellings and true/false show as Yes / No, filter as a choice, JSON export keeps true / false
+ const f4=path.join(path.dirname(file),'bool.html');
+ fs.writeFileSync(f4,build({title:'Bool',notes:'',config:{key:'bool',idCols:['id'],toggles:[{label:'Yes only',filter:{col:'ok',match:'^Yes$'}}]},cols:[{k:'id',l:'Id'},{k:'ok',l:'OK',bool:1}]},[{id:'a',ok:true},{id:'b',ok:'no'},{id:'c',ok:'Y'},{id:'d',ok:null}]));
+ await page.goto(url.pathToFileURL(f4).href);
+ const bc=await page.locator('#t tbody td:nth-child(2)').allInnerTexts();
+ ok('bool column shows Yes / No',JSON.stringify(bc.map(x=>x.replace(/[✓✗]\s*/,'').trim()))==='["Yes","No","Yes","—"]',bc.join(' | '));
+ await page.check('#toggles input[data-t="0"]');
+ ok('bool column filters as Yes / No',await page.evaluate(()=>window._shown.map(d=>d.id).join()==='a,c'&&!!document.querySelector('#toggles .tcnt')));
+ const [dl]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>{document.getElementById('exp').open=true;document.getElementById('json').click()})]);
+ const js=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
+ ok('bool column exports true / false in JSON',js.length===2&&js[0].OK===true,JSON.stringify(js));
  await browser.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

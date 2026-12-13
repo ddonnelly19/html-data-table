@@ -28,6 +28,7 @@ h1{margin:0 0 4px;font-size:20px}
 #t tbody tr.vsp{height:auto;cursor:default}#t tbody tr.vsp:hover{background:none}#t tbody tr.vsp td{padding:0;border:0}
 #chipbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 24px 8px}#chipbar[hidden]{display:none}#chips,#toggles{display:contents}
 #toggles label{display:inline-flex;gap:6px;align-items:center;padding:2px 10px 2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;cursor:pointer}#toggles label:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}#toggles label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:1px}#toggles input{margin:0}
+.byes{color:var(--good,#2f9e44)}.bno{color:var(--mute)}
 #toggles .tcnt{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}#toggles label.none{opacity:.6}#toggles label[data-g]{border-style:dashed}
 #chips button{font:inherit;font-size:13px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer}#chips button:hover{border-color:var(--acc)}#chips button.hid{border-style:dashed}#chips .hn{color:var(--mute);font-size:12px}
 .wrap{margin:0 24px 24px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);max-height:calc(100vh - 150px)}
@@ -251,6 +252,10 @@ const money=(c,v)=>{const t=Math.round(v).toLocaleString("en-US");return typeof 
 // whole numbers: "1,234", or "1234" for a column with group:false (years, ids)
 const intf=(c,v)=>c.group===false?String(Math.round(v)):Math.round(v).toLocaleString("en-US");
 const heat=f=>f<0.3?"#e03131":f<0.5?"#f08c00":f<0.65?"#fab005":f<0.8?"#74b816":"#2f9e44";
+// yes/no columns (c.bool): values read as booleans from true/false or yes/no, y/n, 1/0, on/off text; shown, filtered and exported as Yes / No (JSON: true / false)
+const BOOL_T=/^(true|yes|y|1|on)$/i,BOOL_F=/^(false|no|n|0|off)$/i;
+const yesNo=v=>v===true?"Yes":v===false?"No":v==null||typeof v==="object"?null:BOOL_T.test(String(v).trim())?"Yes":BOOL_F.test(String(v).trim())?"No":null;
+COLS.forEach(c=>{if(!c.bool)return;c.sel=1;delete c.n;DATA.forEach(d=>{const t=yesNo(d[c.k]);if(t)d[c.k]=t;else if(d[c.k]==null||d[c.k]==="")d[c.k]="—"})});
 const DEFAULT_ORDER=COLS.map(c=>c.k);
 // Column tags. Spec tags: COLS[i].tags (+ optional CONFIG.tags {name: {tip, color}}). User tags: {name: [keys]}, saved per table and carried in views and the URL.
 const CK=new Set(DEFAULT_ORDER);
@@ -458,7 +463,7 @@ document.getElementById("csv").onclick=()=>{const cols=COLS.filter(c=>!hidden.ha
  const lines=[cols.map(c=>q(c.l)).join(","),...window._shown.map(d=>cols.map(c=>q(val(d,c))).join(","))];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
 document.getElementById("json").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));
- const out=window._shown.map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
+ const out=window._shown.map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):c.bool&&(v==="Yes"||v==="No")?v==="Yes":(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
   // statements: every source value per column, with references (source id and title, record, field, original, retrieved)
   if(d.claims){const N=(META&&META.sourceIds)||{},st={};cols.forEach(c=>{const C=d.claims[c.k];if(Array.isArray(C)&&C.length)st[c.l]=C.map(x=>({...x,refs:(x.refs||[]).map(r=>({...r,sourceTitle:N[r.source]||r.source}))}))});if(Object.keys(st).length)o.Statements=st}
   return o});
@@ -551,7 +556,7 @@ function fmtVal0(c,d){const v=d[c.k];
  if(c.src)return v&&v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):"—";
  if(v==null||v==="—"||v==="")return '<span style="color:var(--mute)">—</span>';
  if(c.money)return money(c,v);
-
+ if(c.bool&&(v==="Yes"||v==="No"))return v==="Yes"?'<span class="byes"><span aria-hidden="true">✓ </span>Yes</span>':'<span class="bno"><span aria-hidden="true">✗ </span>No</span>';
  if(c.int)return intf(c,v);
  if(c.heat)return `<span class="chip" style="background:${heat(v/c.heat)}33">${c.int?intf(c,v):v.toFixed(c.dec??1)}</span>`;
  if(c.n)return v.toFixed(c.dec??1);
@@ -567,7 +572,7 @@ function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  dp.classList.add("open");markRows()}
 // Per-value statements (d.claims = {colKey: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}], reason}]}, from merge.js)
 function provNote(c,d){const C=d.claims&&d.claims[c.k];if(!Array.isArray(C)||!C.length)return "";const N=(META&&META.sourceIds)||{};
- const fv=v=>v==null?"—":typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
+ const fv=v=>v==null?"—":typeof v==="boolean"?(v?"Yes":"No"):typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
  const ptr=f=>f?" "+String(f).replace(/^\//,"").replace(/~1/g,"/").replace(/~0/g,"~"):"";
  return `<div class="dnote prov">${C.map(x=>`<div class="cl ${esc(x.rank||"")}" title="${esc(x.rank||"")}">${x.rank==="preferred"?"✓":x.rank==="deprecated"?"✗":"·"} ${x.rank==="deprecated"?`<s>${esc(fv(x.value))}</s>`:esc(fv(x.value))}${x.reason?` <i>(deprecated: ${esc(x.reason)})</i>`:""}${x.formula?` <i>(computed: ${esc(String(x.formula).replace(/\{([^}]+)\}/g,(_,n)=>(COLS.find(c=>c.k===n.trim())||{}).l||n))})</i>`:""}`+
   (x.refs||[]).map(r=>`<br>&nbsp;&nbsp;${esc(`${N[r.source]||r.source}${r.record!=null&&r.record!==""?" #"+r.record:""}${ptr(r.field)}${r.original!=null&&r.original!==""?" = "+(typeof r.original==="object"?JSON.stringify(r.original):r.original):""}${r.retrieved?" ("+r.retrieved+")":""}`)}`).join("")+`</div>`).join("")}</div>`}
@@ -582,7 +587,7 @@ function openSrcView(k){const d=BYKEY.get(k);if(!d||!d.claims)return;srcvKey=k;c
  const only=document.getElementById("srcvdiff")?.checked;
  const used=new Set();Object.values(d.claims).forEach(C=>C.forEach(x=>(x.refs||[]).forEach(r=>used.add(r.source))));
  const S=[...Object.keys(N).filter(s=>used.has(s)),...[...used].filter(s=>!(s in N))];
- const fv=(c,v)=>v==null?"—":typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
+ const fv=(c,v)=>v==null?"—":typeof v==="boolean"?(v?"Yes":"No"):typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
  const rows=COLS.filter(c=>Array.isArray(d.claims[c.k])&&d.claims[c.k].length).map(c=>{const C=d.claims[c.k],live=C.filter(x=>x.rank!=="deprecated");
   if(only&&live.length<2&&live.length===C.length)return "";
   const win=C.find(x=>x.rank==="preferred"),w=win&&win.why,first=win&&win.refs&&win.refs[0];
@@ -634,7 +639,7 @@ const _applyState0=applyState;applyState=function(st){cmp.clear();((st&&st.c)||[
 
 // ---- Source disagreements on the cell (d.dis = {colKey:[{s:source,v:value}], shown source in d.disShown}) ----
 // disShown is one source for the row, or {colKey: source} when the shown source differs per column
-function disTitle(c,d){const L=d.dis&&d.dis[c.k];if(!L)return "";const f=v=>v==null?"—":c.money?money(c,Number(v)):String(v);
+function disTitle(c,d){const L=d.dis&&d.dis[c.k];if(!L)return "";const f=v=>v==null?"—":typeof v==="boolean"?(v?"Yes":"No"):c.money?money(c,Number(v)):String(v);
  const sh=d.disShown&&typeof d.disShown==="object"?d.disShown[c.k]:d.disShown;
  return `Sources disagree. Shown: ${sh||"primary source"} ${f(d[c.k])}. `+L.map(x=>`${x.s}: ${f(x.v)}`).join(" · ")}
 function markDis(){const ix=COLS.map((c,i)=>[c,i]);tb.querySelectorAll("tr[data-k]").forEach(tr=>{const d=BYKEY.get(tr.dataset.k);if(!d||!d.dis)return;
