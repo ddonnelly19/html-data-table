@@ -55,6 +55,8 @@
    "maxAgeDays": {"type": "number"},
    "tolerance": {"oneOf": [{"type": "number"}, {"type": "string", "pattern": "^[0-9.]+%$"}]},
    "compare": {"enum": ["ci"]}, "flag": {"type": "boolean"},
-   "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/survivorship"}}}}
+   "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/survivorship"}},
+   "classes": {"type": "object", "required": ["field", "values"], "description": "Rules per class: the row's value of field picks a rule set",
+    "properties": {"field": {"type": "string"}, "values": {"type": "object", "additionalProperties": {"$ref": "#/$defs/survivorship"}}}}}}
  }
 }

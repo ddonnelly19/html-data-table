@@ -166,8 +166,13 @@ function checkPackage(pkg){
     }
   }
   const S=X.survivorship||{};
-  for(const[k,r]of[['survivorship',S],...Object.entries(S.fields||{}).map(([k,r])=>['survivorship.fields.'+k,r])]){
-    if(k!=='survivorship'&&!F.has(k.slice(20)))e.push(`x-merge.${k}: not a field`);
+  const CL=S.classes;
+  if(CL!=null&&!(CL&&typeof CL==='object'&&F.has(CL.field)&&CL.values&&typeof CL.values==='object'))e.push('x-merge.survivorship.classes: needs field (a field of the table) and values ({class: rules})');
+  const ruleSets=[['survivorship',S,null],...Object.entries(S.fields||{}).map(([k,r])=>['survivorship.fields.'+k,r,k])];
+  if(CL&&CL.values)for(const[v,c]of Object.entries(CL.values)){ruleSets.push([`survivorship.classes.values.${v}`,c||{},null]);
+    for(const[k,r]of Object.entries((c||{}).fields||{}))ruleSets.push([`survivorship.classes.values.${v}.fields.${k}`,r,k])}
+  for(const[k,r,fld]of ruleSets){
+    if(fld!=null&&!F.has(fld))e.push(`x-merge.${k}: not a field`);
     for(const x of r.rules||[])if(!RULES.includes(x))e.push(`x-merge.${k}: unknown rule "${x}" (use ${RULES.join(', ')})`);
     if(r.priority!=null)for(const[n,v]of Object.entries(r.priority)){if(!src.has(n))e.push(`x-merge.${k}.priority: "${n}" is not a source`);if(typeof v!=='number')e.push(`x-merge.${k}.priority.${n}: must be a number`)}
     if(r.maxAgeDays!=null&&typeof r.maxAgeDays!=='number')e.push(`x-merge.${k}: maxAgeDays must be a number`);
@@ -238,16 +243,20 @@ function merge(pkg,opts={}){
   const asOf=X.asOf||order.map(at).sort().pop();
   const S=X.survivorship||{},dep=X.deprecated||[],st=X.status,rows=[];
   const srcRank=n=>SRC[n]['x-priority']??1e6+order.indexOf(n);
+  const CL=S.classes,CLF=CL&&CL.field;
   for(const e of ents.values()){
     const row={},claims={},dis={},shown={};
-    for(const f of T.schema.fields){
+    // the class field (survivorship.classes.field) is resolved first, with the table-wide rules, so its value can pick the rules
+    for(const f of CLF?[F.get(CLF),...T.schema.fields.filter(x=>x.name!==CLF)]:T.schema.fields){
       const refs=e.refs[f.name]||[];
       if(!refs.length){row[f.name]=blankOf(f);continue}
-      const fr=(S.fields||{})[f.name]||{},rule={...S,...fr},same=sameFn(f,rule);
-      // Survivorship (MDM) / IRE reconciliation. Priority: the field's map, else the package-wide map, else each source's
-      // x-priority (lower wins); sources left out of a map rank after those in it. Stale: older than maxAgeDays or x-staleDays.
-      const pr=n=>fr.priority?(n in fr.priority?fr.priority[n]:1e9+srcRank(n)):S.priority&&n in S.priority?S.priority[n]:srcRank(n);
-      const stale=n=>{const a=fr.maxAgeDays??SRC[n]['x-staleDays']??S.maxAgeDays;return a!=null&&days(asOf,at(n))>a};
+      // Rules, most specific last: table-wide, then the row's class, then the field, then the field within the class
+      const cls=CLF&&f.name!==CLF&&CL.values&&CL.values[String(row[CLF])]||{};
+      const base={...S,...cls},fr={...((S.fields||{})[f.name]||{}),...((cls.fields||{})[f.name]||{})},rule={...base,...fr},same=sameFn(f,rule);
+      // Survivorship (MDM) / IRE reconciliation. Priority: the field's map, else the class's or package-wide map, else each
+      // source's x-priority (lower wins); sources left out of a map rank after those in it. Stale: older than maxAgeDays or x-staleDays.
+      const pr=n=>fr.priority?(n in fr.priority?fr.priority[n]:1e9+srcRank(n)):base.priority?(n in base.priority?base.priority[n]:1e9+srcRank(n)):srcRank(n);
+      const stale=n=>{const a=fr.maxAgeDays??SRC[n]['x-staleDays']??base.maxAgeDays;return a!=null&&days(asOf,at(n))>a};
       const refCmp=(a,b)=>stale(a.source)-stale(b.source)||pr(a.source)-pr(b.source)||at(b.source).localeCompare(at(a.source))||order.indexOf(a.source)-order.indexOf(b.source);
       // Statements: references giving the same value share one statement; deprecated values stand alone
       const C=[];

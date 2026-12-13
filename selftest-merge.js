@@ -76,6 +76,13 @@ m=base();out(m).from=['new','old','third'];out(m).survivorship={rules:['majority
 ok('majority rule: the value two sources agree on wins',r.rows[0].w===1000&&r.rows[0].claims.w[0].refs.length===2);
 m=base();out(m).from=['third','old'];out(m).survivorship={rules:['completeness']};m.resources[2].data[0].w=999;r=merge(m);
 ok('completeness rule: the source with more values for the row wins',r.rows[0].disShown.w==='Old');
+m=base();m.resources[1]['x-priority']=10;m.resources[1].data.A.c='R';out(m).survivorship={classes:{field:'c',values:{Red:{priority:{old:1}}}}};r=merge(m);
+ok('per-class rules: the row\'s class (resolved first) picks its own priorities',r.rows[0].c==='Red'&&r.rows[0].disShown.w==='Old');
+m=base();m.resources[1]['x-priority']=10;m.resources[1].data.A.c='R';out(m).survivorship={fields:{w:{priority:{new:1}}},classes:{field:'c',values:{Red:{priority:{old:1}}}}};r=merge(m);
+ok('per-class rules: a field rule is more specific than a class rule',r.rows[0].disShown.w==='New');
+m=base();m.resources[1]['x-priority']=10;m.resources[1].data.A.c='R';out(m).survivorship={fields:{w:{priority:{new:1}}},classes:{field:'c',values:{Red:{fields:{w:{priority:{old:1}}}},Blue:{priority:{new:1}}}}};r=merge(m);
+ok('per-class rules: a field rule within the class wins over everything; other classes don\'t apply',r.rows[0].disShown.w==='Old');
+ok('per-class rules are checked',throws(()=>{const m=base();out(m).survivorship={classes:{field:'nope',values:{Red:{rules:['vote'],fields:{zz:{}}}}}};merge(m)},/classes: needs field.*\n.*classes\.values\.Red: unknown rule "vote".*\n.*classes\.values\.Red\.fields\.zz: not a field/s));
 ok('package errors are listed',throws(()=>{const m=base();m.resources[0]['x-retrieved']='today';out(m).survivorship={rules:['vote']};merge(m)},/x-retrieved must be.*\n.*unknown rule "vote"/s));
 ok('every source needs a unique name (its id)',throws(()=>{const m=base();m.resources[1].name='old';merge(m)},/duplicate name/)&&throws(()=>{const m=base();m.resources[1].name='New Source';merge(m)},/name is required/));
 ok('mapping errors are listed',throws(()=>{const m=base();m.resources[0]['x-map'].fields.w={from:'w',unit:'kg'};m.resources[0]['x-map'].fields.z='/z';out(m).deprecated=[{source:'old',field:'w'}];merge(m)},/not a JSON Pointer.*\n.*"z", which is not a field.*\n.*give a reason/s));

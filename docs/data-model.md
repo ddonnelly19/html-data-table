@@ -111,6 +111,7 @@ Values that are the same (see `tolerance`) share one statement with several refe
 - `rules`: tie-breakers in order, from `fresh` (not stale), `priority`, `recency` (latest retrieved), `majority` (most references), `completeness` (the source that gave the most values for the row). Default `["fresh", "priority", "recency"]`, which is IRE reconciliation: source priority, with stale data losing.
 - In data fusion terms (Bleiholder & Naumann): `priority` is "trust your friends", `recency` is "keep up to date", `majority` is "cry with the wolves" (vote), `completeness` prefers the most complete source, and `fresh` drops stale values first. Averaging ("meet in the middle") is not offered: a shown value always comes from a source.
 - `priority`: `{sourceId: number}`, lower wins; per field it overrides the sources' `x-priority` (for example: prefer the inventory system for serial numbers but the monitoring tool for IP address). Sources not in the map rank after those in it.
+- `classes`: rules per class when one table mixes classes, as IRE reconciliation rules are set per CI class: `{"field": "kind", "values": {"Manual": {"priority": {"network-b": 1}, "fields": {"temp": {...}}}}}`. The class field is resolved first with the table-wide rules; its shown value picks the rule set for the rest of the row. Most specific wins: table-wide, then the class, then `fields[name]`, then the class's `fields[name]`. A class without an entry uses the table-wide rules.
 - `maxAgeDays` (overrides `x-staleDays`), `tolerance` (a number, or `"2%"`; default: the same at display precision), `compare: "ci"`, `flag: false` (never mark a disagreement).
 
 ### PROV-O export
@@ -159,6 +160,5 @@ A table of one CI's per-source values and the reconciled value can be built from
 - Read OData `$metadata` or CDS into Table Schema fields.
 - Build a table from `cmdb_multisource_data` in the ServiceNow PoC.
 - Show statements in the Compare view and the JSON export.
-- Survivorship per class when one table mixes classes.
 - Formula fields computed after the merge.
 - Show the unit from `unit` instead of writing it in the title.
