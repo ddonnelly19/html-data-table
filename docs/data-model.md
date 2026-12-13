@@ -133,9 +133,24 @@ A table of one CI's per-source values and the reconciled value can be built from
 | `wide`, `heat`, `tags`, `presets`, `badge` | no standard equivalent; kept under `x-table` |
 | `unit` | `Measures.Unit` |
 
+## Other standards to align with
+
+Borrow names and ideas from these rather than adopt them whole:
+
+| Standard | What it covers | How it applies |
+|---|---|---|
+| W3C PROV (PROV-O, PROV-JSON) | Provenance: entities, activities, `wasDerivedFrom`, `generatedAtTime`, `hadPrimarySource` | `prov` entries map onto it (value derived from source record `r`, field `f`, at `at`); add a PROV JSON-LD export |
+| Wikidata statement model | Several values per property, each with references ("stated in", "retrieved") and a rank (preferred, normal, deprecated) | Shown value = preferred, `dis` = normal; add a *deprecated* rank to mark a source's value as known wrong |
+| MDM survivorship rules (golden record) | General form of IRE reconciliation: source trust, recency, completeness, frequency | Add `mostComplete` and `majority` rules beside `priority` and `newest` |
+| Frictionless Data Package | Datasets of several resources (path, format, schema, sources, licenses) | Describe `sources[]` as Data Package resources, with a license per source |
+| UCUM (or QUDT) | Standard unit codes; used by OData's Measures vocabulary | Accept UCUM codes (`[lb_av]`, `km/h`, `Cel`) in `unit` |
+| RML / R2RML | W3C declarative mappings from JSON, CSV or SQL sources | Same idea as the per-source mappings; too heavy here, but a model could be generated from one |
+| OpenLineage | Lineage events for data pipelines | Could record each `merge.js` run (inputs, fetch dates, output) |
+
 ## Not done yet (follow-ups)
 - Read OData `$metadata` or CDS into model fields.
 - Build a table from `cmdb_multisource_data` in the ServiceNow PoC.
 - Show `prov` in the Compare view and in JSON export.
 - Majority-vote ("most reported") rule; priorities per class when a table mixes classes.
 - Formula fields (computed from other model fields after the merge).
+- Align with the standards above: PROV export, a deprecated rank, `mostComplete`/`majority` rules, Data Package sources with licenses, UCUM unit codes.
