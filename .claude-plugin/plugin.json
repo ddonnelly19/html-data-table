@@ -4,6 +4,8 @@
   "version": "1.3.0",
   "description": "Standard for single-file, self-contained HTML data tables: skill, template, build script and self-test",
   "author": { "name": "ddonnelly19" },
+  "homepage": "https://github.com/ddonnelly19/html-data-table",
+  "repository": "https://github.com/ddonnelly19/html-data-table",
   "license": "MIT",
   "keywords": ["html", "table", "data", "skill"],
   "skills": ["./"]
