@@ -2,7 +2,7 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
-## Unreleased
+## 1.7.0 (2026-12-13)
 
 ### Changed
 - Column presets are now column tags (#56): each `CONFIG.presets` entry is read as a spec tag of that name (merged with column `tags` of the same name) and shows with the tags in the column picker; the separate preset links are gone. `presets` is deprecated but still read. Toolbar toggles take `{tag}`; `{preset}` still works. The planets example uses tags.
