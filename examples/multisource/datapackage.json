@@ -55,9 +55,9 @@
      {"name": "id", "title": "Station", "type": "string"},
      {"name": "name", "title": "Name", "type": "string"},
      {"name": "kind", "title": "Kind", "type": "string", "x-table": {"sel": 1}},
-     {"name": "elev", "title": "Elevation (m)", "type": "integer", "unit": "m"},
-     {"name": "temp", "title": "Mean Temperature (°C)", "type": "number", "unit": "Cel", "x-table": {"dec": 1}},
-     {"name": "wind", "title": "Mean Wind (km/h)", "type": "number", "unit": "km/h", "x-table": {"dec": 1}}
+     {"name": "elev", "title": "Elevation", "type": "integer", "unit": "m"},
+     {"name": "temp", "title": "Mean Temperature", "type": "number", "unit": "Cel", "x-table": {"dec": 1}},
+     {"name": "wind", "title": "Mean Wind", "type": "number", "unit": "km/h", "x-table": {"dec": 1}}
     ],
     "primaryKey": ["id"],
     "missingValues": ["", "—"]

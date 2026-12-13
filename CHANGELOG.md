@@ -9,6 +9,7 @@ When the template or skill changes in a release, raise the version in `.claude-p
 - `build.js` validates the spec and rows (`validate.js`) and lists every problem before building.
 - Details panel: each value lists its statements and references when the row has `claims`.
 - `disShown` can name the shown source per column (`{col: source}`).
+- Column `unit`: shown after the header label and after values in the details panel and compare view; `merge.js` fills it from the field's UCUM unit as a symbol (#69).
 
 ### Changed
 - The skill is distributed as a Claude Code plugin installed from this repo (`/plugin marketplace add ddonnelly19/html-data-table`); the README has install, update and uninstall steps. There is no separate claude.ai copy of the skill any more.

@@ -106,6 +106,7 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 .dtab a,.ctab a{color:var(--acc);text-decoration:none}
 .chip{display:inline-block;padding:0 6px;border-radius:4px;font-variant-numeric:tabular-nums}
 .dnote{color:var(--mute);font-size:12px;margin-top:2px}
+.unit{color:var(--mute)}
 /* compare */
 #cmpbar{position:fixed;left:50%;bottom:16px;transform:translate(-50%,150%);background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:8px 12px;display:flex;gap:10px;align-items:center;z-index:30;transition:transform .18s;font-size:13px}
 #cmpbar.open{transform:translate(-50%,0)}#cmpbar.warn{border-color:var(--warn)}#cmpbar.warn .cmsg{color:var(--warn)}
@@ -224,6 +225,7 @@ const DATA=__DATA__;
 const META=__META__;
 const CONFIG=__CONFIG__;
 const COLS=__COLS__;
+for(const c of COLS)if(c.unit&&!c.l.includes("("+c.unit+")"))c.l+=" ("+c.unit+")";  // unit: shown after the label once
 const K=s=>CONFIG.key+s,ID=CONFIG.idCols,STATUS=CONFIG.status&&CONFIG.status.col;
 const statusColor=v=>{for(const [re,col] of (CONFIG.status&&CONFIG.status.colors)||[])if(new RegExp(re).test(v))return col;return "#868e96"};
 const titleOf=d=>[esc(ID.slice(0,2).map(k=>d[k]).join(" ")),esc(ID.slice(2).map(k=>d[k]).join(" "))];
@@ -243,7 +245,7 @@ let utags=cleanTags((()=>{try{return JSON.parse(localStorage.getItem(K("tags"))|
 const saveTags=()=>localStorage.setItem(K("tags"),JSON.stringify(utags));
 const tagCols=t=>SPEC_TAGS[t]||utags[t]||[];
 const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>SPEC_TAGS[t].includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
-const thTitle=c=>[c.tip,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
+const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
 (function(){const saved=JSON.parse(localStorage.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
 let dragK=null;
 function buildHeader(){h.innerHTML="";f.innerHTML="";
@@ -506,7 +508,8 @@ drawViews();
 const rowKey=d=>CONFIG.keyCol?String(d[CONFIG.keyCol]):ID.map(k=>d[k]).join("|");  // stable, unique row id
 const BYKEY=new Map(DATA.map(d=>[rowKey(d),d]));
 const cmp=new Set();const CMP_MAX=CONFIG.compareMax||4;let detKey=null;
-function fmtVal(c,d){const v=d[c.k];
+function fmtVal(c,d){const v=d[c.k],s=fmtVal0(c,d);return c.unit&&c.n&&!c.money&&v!=null&&v!=="—"&&v!==""?s+'<span class="unit"> '+esc(c.unit)+'</span>':s}
+function fmtVal0(c,d){const v=d[c.k];
  if(c.src)return v&&v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):"—";
  if(v==null||v==="—"||v==="")return '<span style="color:var(--mute)">—</span>';
  if(c.money)return money(c,v);

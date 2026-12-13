@@ -94,6 +94,9 @@ Text such as `"2,198lb"` or `"997 kg"` parses as a number.
 ### Lookups
 A resource with `x-lookup: {records, key, value}` (pointers) is a cross-reference table, for example an ID map between two systems; with no `key`, the object at `records` (or the whole file or `data`) is used as `{from: to}` directly.
 
+### Units in the page
+A field's UCUM `unit` becomes the column's `unit`, shown as a symbol (`[lb_av]` → lb, `[mi_i]/h` → mph, `Cel` → °C, `1` → none): after the header label (unless the title already has it, e.g. "Weight (lb)"), in the header tooltip, and after values in the details panel and compare view. Exports use the same label. Set `x-table.unit` on the field to show another symbol, or `false` for none.
+
 ### Statements (`claims`)
 For each field of each row, every source value becomes part of a statement:
 
@@ -161,4 +164,3 @@ A table of one CI's per-source values and the reconciled value can be built from
 - Show statements in the Compare view and the JSON export.
 - Survivorship per class when one table mixes classes.
 - Formula fields computed after the merge.
-- Show the unit from `unit` instead of writing it in the title.
