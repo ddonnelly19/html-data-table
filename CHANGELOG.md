@@ -2,7 +2,7 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
-## Unreleased
+## 1.5.0 (2026-12-13)
 
 ### Added
 - Source values view: the details panel's **Source values** button shows every source's value for each field of the row side by side, with the shown value and why it won; statements carry `why` and stale references `stale` (#83).
