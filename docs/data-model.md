@@ -147,7 +147,7 @@ The page keeps the compact `claims` form; full PROV-O for every cell would make 
 `--manage manage.html` writes one self-contained page for looking after the merged data (`manage.js`; the table page's notes link to it and it links back):
 - **Sources**: id, title, priority, trust, staleness limit, fetch date and age (stale ones tagged), how it was fetched (`x-fetch`: client, method, times, note), records read and matched, records without a key, duplicate keys, unmapped fields and value problems.
 - **Survivorship rules**: the whole table's, then per field, per class and per field within a class.
-- **Field mapping**: fields × sources, each cell the mapping in short (pointer, then map, lookup, unit, …) and how many rows that source fills; formula fields with their formula.
+- **Field mapping**: fields × sources, each field with its column label (`x-table.l`, else `title`), tags and whether it is hidden by default or not a column; each cell the mapping in short (pointer, then map, lookup, unit, …) and how many rows that source fills; formula fields with their formula.
 - **Unmapped source fields**, **Value and key problems** (from the report), **Conflicts** (per field, then every conflicting value with the sources behind it and why the shown one won) and **Deprecated values** with the value as given and the reason.
 
 Click a header to sort; the box at the top filters every table. Long lists stop at 1,000 rows.

@@ -6,7 +6,7 @@ When the template or skill changes in a release, raise the version in `.claude-p
 
 ### Added
 - Source values view: the details panel's **Source values** button shows every source's value for each field of the row side by side, with the shown value and why it won; statements carry `why` and stale references `stale` (#83).
-- Data management page: `merge.js --manage manage.html` writes a page with the sources (priority, trust, staleness, fetch info, records matched), survivorship rules, field mapping (fields × sources), unmapped fields, value and key problems, conflicts and deprecated values; the table links to it (#84).
+- Data management page: `merge.js --manage manage.html` writes a page with the sources (priority, trust, staleness, fetch info, records matched), survivorship rules, field mapping (fields × sources, with each column's label, tags and whether it is hidden), unmapped fields, value and key problems, conflicts and deprecated values; the table links to it (#84).
 
 ## 1.4.0 (2026-12-13)
 

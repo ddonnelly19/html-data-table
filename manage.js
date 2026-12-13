@@ -32,7 +32,7 @@ function manage(pkg,result,opts={}){
   const K=[].concat(T.schema.primaryKey)[0],label=F.find(f=>f.name!==K&&(f.type||'string')==='string'&&f['x-formula']==null);
   const asOf=result.spec.meta.asOf,src=X.from.map(n=>R.get(n)),title=n=>(R.get(n)||{}).title||n;
   const rowName=r=>esc(r[K])+(label&&r[label.name]&&r[label.name]!=='—'?` <span class="mute">${esc(r[label.name])}</span>`:'');
-  const fieldTitle=n=>(F.find(f=>f.name===n)||{}).title||n;
+  const fieldTitle=n=>{const f=F.find(f=>f.name===n)||{};return(f['x-table']||{}).l||f.title||n};
   // a merged value as the table shows it: numbers to the field's decimals (x-table.dec, else 2), integers with separators
   const fmt=(n,v)=>{if(typeof v!=='number')return show(v);const f=F.find(x=>x.name===n)||{};
     return f.type==='integer'||Number.isInteger(v)?v.toLocaleString('en-US'):v.toFixed((f['x-table']||{}).dec??2)};
@@ -59,7 +59,9 @@ function manage(pkg,result,opts={}){
   // field mapping, with how many rows each source fills (from the statements)
   const filled={};for(const r of rows)for(const[k,C]of Object.entries(r.claims||{}))for(const c of C)for(const ref of c.refs||[]){const x=filled[k]=filled[k]||{};x[ref.source]=(x[ref.source]||0)+1}
   const mapRows=F.map(f=>{const n=f.name,fx=f['x-formula'];
-    return[h(`<b>${esc(f.title||n)}</b><div class="mute">${esc(n)}</div>`),[f.type||'string',f.unit].filter(Boolean).join(' · '),
+    const x=f['x-table']||{},lab=x.l||f.title||n,col=x.column===false?'not a column':x.dh?'hidden by default':'';
+    return[h(`<b>${esc(lab)}</b><div class="mute">${esc(n)}${col?' · '+col:''}</div>`),[f.type||'string',f.unit].filter(Boolean).join(' · '),
+      h((x.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join(' ')),
       ...src.map(s=>{const M=s['x-map']||{},m=n===K?M.key:(M.fields||{})[n];if(fx!=null)return h('<span class="mute">—</span>');
         if(m==null)return h('<span class="mute">not mapped</span>');const c=n===K?(report.sources[s.name]||{}).matched:(filled[n]||{})[s.name]||0;
         return h(`<code>${esc(mapText(m))}</code><div class="mute">${c} of ${rows.length} rows</div>`)}),
@@ -86,7 +88,7 @@ function manage(pkg,result,opts={}){
       table('t-sources',['Id','Title','Priority','Trust','Stale after (days)','Retrieved','Age (days)','Fetched by','Records','Matched','Without key','Duplicate keys','Unmapped fields','Value problems'],srcRows,'No sources.')],
     ['rules','Survivorship rules','Most specific wins: whole table, class, field, field within the class.',table('t-rules',['Applies to','Rules'],ruleRows,'')],
     ['mapping','Field mapping','Each field of the merged table and where every source takes it from, with how many rows it fills.',
-      table('t-mapping',['Field','Type · unit',...src.map(s=>s.title||s.name),'Formula'],mapRows,'')],
+      table('t-mapping',['Field','Type · unit','Tags',...src.map(s=>s.title||s.name),'Formula'],mapRows,'')],
     ['unmapped','Unmapped source fields','Source fields that no mapping reads (leave them out with x-map.ignore).',table('t-unmapped',['Source','Field','Records','Sample'],unRows,'Every source field is mapped or ignored.')],
     ['problems','Value and key problems','Values that could not be read, values missing from a map or lookup, and records that could not be joined.',table('t-problems',['Source','Problem','Count','Samples'],probRows,'No problems.')],
     ['conflicts','Conflicts',`${plural(conflicts.length,'value')} where sources disagree, in ${plural(new Set(conflicts.map(c=>c[0].html)).size,'row')}.`,

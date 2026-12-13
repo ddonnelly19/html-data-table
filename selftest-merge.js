@@ -155,6 +155,7 @@ ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.er
   const src=await txt('#t-sources'),map=await txt('#t-mapping'),un=await txt('#t-unmapped'),con=await txt('#conflicts'),dep=await txt('#t-deprecated');
   ok('manage: sources with priority, fetch info, records and matches',/network-a\s+Network A\s+10\b/.test(src)&&/station-export 1\.4\.0 · GET \/v1\/stations/.test(src)&&/network-b[\s\S]*not recorded/.test(src),src.slice(0,300));
   ok('manage: field mapping (fields × sources) with rows filled, and formulas',/\/elevation_ft · from \[ft_i\]\s+4 of 5 rows/.test(map)&&/Mean Wind[\s\S]*not mapped[\s\S]*3 of 5 rows/.test(map)&&/= round\(13\.12/.test(map),map.slice(0,400));
+  ok('manage: field mapping shows column tags',/Mean Wind\s+wind\s+number · km\/h\s+Weather/.test(map)&&/Kind\s+kind\s+string\s+Site/.test(map),map.slice(0,400));
   ok('manage: unmapped fields, conflicts with why, deprecated values with reason',/network-a\s+\/owner\s+4\s+Parks/.test(un)&&/1 value where sources disagree, in 1 row/.test(con)&&/ST-001[\s\S]*Elevation[\s\S]*✓ 1,200 \(Network A\)[\s\S]*1,219 \(Network B\)[\s\S]*source priority → Network A/.test(con)&&/ST-004[\s\S]*Mean Temperature\s+Network B\s+16\.4\s+61\.5\s+Sensor sat in direct sun/.test(dep),con+' | '+dep);
   ok('manage: links back to the table; no script errors',await page.evaluate(()=>document.querySelector('header a').getAttribute('href'))==='stations.html'&&!errors.length,errors.join('; '));
   await page.click('#t-sources th:nth-child(3)');await page.click('#t-sources th:nth-child(3)');
