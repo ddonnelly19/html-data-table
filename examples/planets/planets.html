@@ -58,7 +58,7 @@ td a{color:var(--acc);text-decoration:none}
 .tagb button+button{padding:2px 6px;color:var(--mute);border-left:1px solid var(--line)}
 .tagb.part button[data-t]{background:color-mix(in srgb,var(--acc) 7%,var(--card))}
 .tagb.on{border-color:var(--acc)}.tagb.on button[data-t]{background:color-mix(in srgb,var(--acc) 16%,var(--card))}
-.tagb.user{border-style:dashed}.tagb.edit{box-shadow:0 0 0 2px var(--acc)}
+.tagb.user{border-style:dashed}.tagb.over{border-style:dotted}.tagb .tov{color:var(--acc);font-weight:600}.tagb.edit{box-shadow:0 0 0 2px var(--acc)}
 .tagb .cnt{color:var(--mute);font-size:11px}
 .tnew{display:inline-flex;gap:4px}
 .tnew input,.tnew button,.cpedit button{font:inherit;font-size:12px;padding:2px 8px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--ink)}
@@ -258,9 +258,14 @@ const SPEC_TAGS=(()=>{const o={};Object.keys(CONFIG.tags||{}).forEach(t=>o[t]=[]
  Object.entries(CONFIG.presets||{}).forEach(([t,ks])=>{if(!Array.isArray(ks))return;const on=new Set([...(o[t]||[]),...ks]);o[t]=COLS.map(c=>c.k).filter(k=>on.has(k))});return o})();
 const cleanTags=o=>{const r={};if(o&&typeof o==="object"&&!Array.isArray(o))for(const [t,ks] of Object.entries(o)){const n=String(t).trim().slice(0,40);if(n&&!SPEC_TAGS[n]&&Array.isArray(ks))r[n]=DEFAULT_ORDER.filter(k=>ks.includes(k))}return r};
 let utags=cleanTags((()=>{try{return JSON.parse(localStorage.getItem(K("tags"))||"{}")}catch(e){return {}}})());
-const saveTags=()=>localStorage.setItem(K("tags"),JSON.stringify(utags));
-const tagCols=t=>SPEC_TAGS[t]||utags[t]||[];
-const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>SPEC_TAGS[t].includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
+// the user's changes to spec tags: tover = {tag: [keys]} (edited), thide = hidden spec tags; both saved per table and carried in views
+const cleanOver=o=>{const r={};if(o&&typeof o==="object"&&!Array.isArray(o))for(const [t,ks] of Object.entries(o))if(SPEC_TAGS[t]&&Array.isArray(ks))r[t]=DEFAULT_ORDER.filter(k=>ks.includes(k));return r};
+const cleanHide=a=>Array.isArray(a)?a.filter(t=>SPEC_TAGS[t]):[];
+const loadLS=(n,d)=>{try{return JSON.parse(localStorage.getItem(K(n))||d)}catch(e){return JSON.parse(d)}};
+const tover=cleanOver(loadLS("tover","{}")),thide=new Set(cleanHide(loadLS("thide","[]")));
+const saveTags=()=>{localStorage.setItem(K("tags"),JSON.stringify(utags));localStorage.setItem(K("tover"),JSON.stringify(tover));localStorage.setItem(K("thide"),JSON.stringify([...thide]))};
+const tagCols=t=>tover[t]||SPEC_TAGS[t]||utags[t]||[];
+const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>!thide.has(t)&&tagCols(t).includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
 const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
 (function(){const saved=JSON.parse(localStorage.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
 let dragK=null;
@@ -407,16 +412,17 @@ function setAll(keep){hidden.clear();COLS.forEach(c=>{if(keep&&!keep.includes(c.
 function showTag(t,add){const ks=tagCols(t);if(!add)return setAll([...ID,...ks]);
  const allOn=ks.length&&ks.every(k=>!hidden.has(k));ks.forEach(k=>{if(allOn&&!ID.includes(k))hidden.add(k);else hidden.delete(k)});saveHidden();drawCols();applyCols()}
 function drawCols(){if(!colsDiv)return;
- const a=document.activeElement;let ak="";if(a&&colsDiv.contains(a))ak=a.id?"#"+a.id:["k","t","e","x","p"].filter(d=>a.dataset[d]!==undefined).map(d=>`[data-${d}="${CSS.escape(a.dataset[d])}"]`).join("");
+ const a=document.activeElement;let ak="";if(a&&colsDiv.contains(a))ak=a.id?"#"+a.id:["k","t","e","x","h"].filter(d=>a.dataset[d]!==undefined).map(d=>`[data-${d}="${CSS.escape(a.dataset[d])}"]`).join("");
  const tagBtn=(t,user)=>{const ks=tagCols(t),on=ks.filter(k=>!hidden.has(k)).length,m=(CONFIG.tags||{})[t]||{};
-  const cls=(on&&on===ks.length?" on":on?" part":"")+(user?" user":"")+(editTag===t?" edit":"");
-  const tip=(m.tip?m.tip+" · ":"")+(user?"Your tag · ":"")+ks.length+" column"+(ks.length===1?"":"s")+" · click: show only these · Shift+click: add or remove them";
-  return `<span class="tagb${cls}"${m.color?` style="border-color:${esc(m.color)};color:color-mix(in srgb,${esc(m.color)} 60%,var(--ink))"`:""}><button data-t="${esc(t)}" title="${esc(tip)}">${user?"✱ ":""}${esc(t)} <span class="cnt">${ks.length}</span></button>`+
-   (user?`<button data-e="${esc(t)}" title="Edit which columns this tag holds">✎</button><button data-x="${esc(t)}" title="Delete this tag">×</button>`:"")+`</span>`};
- colsDiv.innerHTML=`<div class="cphead"><a href="#" id="call">All</a> · <a href="#" id="corder">Reset column order</a></div>`
-  +`<div class="cptags"><span class="lbl">Tags:</span>${Object.keys(SPEC_TAGS).map(t=>tagBtn(t,0)).join("")}${Object.keys(utags).map(t=>tagBtn(t,1)).join("")}<span class="tnew"><input id="tnew" placeholder="New tag" maxlength="40" aria-label="New tag name"><button id="tadd" title="Make a tag from the columns shown now, then tick or untick columns">+ Tag</button></span></div>`
-  +(editTag?`<div class="cpedit">Editing <b>✱ ${esc(editTag)}</b>: tick the columns it holds. <button id="tdone">Done</button></div>`:"")
-  +DEFAULT_ORDER.map(k=>{const c=COLS.find(x=>x.k===k),tg=tagsOf(k),on=editTag?utags[editTag].includes(k):!hidden.has(k);
+  const over=!user&&!!tover[t],cls=(on&&on===ks.length?" on":on?" part":"")+(user?" user":"")+(over?" over":"")+(editTag===t?" edit":"");
+  const tip=(m.tip?m.tip+" · ":"")+(user?"Your tag · ":"")+(over?"Changed by you (Reset tags restores it) · ":"")+ks.length+" column"+(ks.length===1?"":"s")+" · click: show only these · Shift+click: add or remove them";
+  return `<span class="tagb${cls}"${m.color?` style="border-color:${esc(m.color)};color:color-mix(in srgb,${esc(m.color)} 60%,var(--ink))"`:""}><button data-t="${esc(t)}" title="${esc(tip)}">${user?"✱ ":""}${esc(t)}${over?'<span class="tov" aria-label=" (changed)">*</span>':""} <span class="cnt">${ks.length}</span></button>`+
+   `<button data-e="${esc(t)}" title="Edit which columns this tag holds" aria-label="Edit tag ${esc(t)}">✎</button>`+(user?`<button data-x="${esc(t)}" title="Delete this tag" aria-label="Delete tag ${esc(t)}">×</button>`:`<button data-h="${esc(t)}" title="Hide this tag (Reset tags brings it back)" aria-label="Hide tag ${esc(t)}">×</button>`)+`</span>`};
+ const nOver=Object.keys(tover).length,nHide=thide.size;
+ colsDiv.innerHTML=`<div class="cphead"><a href="#" id="call">All</a> · <a href="#" id="corder">Reset column order</a>${nOver||nHide?` · <a href="#" id="treset" title="Undo your changes to the table's tags">Reset tags (${[nOver&&nOver+" changed",nHide&&nHide+" hidden"].filter(Boolean).join(", ")})</a>`:""}</div>`
+  +`<div class="cptags"><span class="lbl">Tags:</span>${Object.keys(SPEC_TAGS).filter(t=>!thide.has(t)).map(t=>tagBtn(t,0)).join("")}${Object.keys(utags).map(t=>tagBtn(t,1)).join("")}<span class="tnew"><input id="tnew" placeholder="New tag" maxlength="40" aria-label="New tag name"><button id="tadd" title="Make a tag from the columns shown now, then tick or untick columns">+ Tag</button></span></div>`
+  +(editTag?`<div class="cpedit">Editing <b>${utags[editTag]?"✱ ":""}${esc(editTag)}</b>: tick the columns it holds. <button id="tdone">Done</button></div>`:"")
+  +DEFAULT_ORDER.map(k=>{const c=COLS.find(x=>x.k===k),tg=tagsOf(k),on=editTag?tagCols(editTag).includes(k):!hidden.has(k);
    return `<label title="${esc(c.l+(c.tip?" · "+c.tip:"")+(tg.length?" · Tags: "+tg.join(", "):""))}"><input type="checkbox" data-k="${esc(k)}" ${on?"checked":""}> ${esc(c.l)}${tg.length?` <span class="ctg">${tg.map(esc).join(", ")}</span>`:""}</label>`}).join("");
  if(ak){const n=colsDiv.querySelector(ak);if(n)n.focus()}}
 function addTag(){const i=document.getElementById("tnew"),n=i.value.trim().slice(0,40);if(!n){i.focus();return}
@@ -424,13 +430,16 @@ function addTag(){const i=document.getElementById("tnew"),n=i.value.trim().slice
  if(!utags[n])utags[n]=DEFAULT_ORDER.filter(k=>!hidden.has(k));editTag=n;saveTags();drawCols();render()}
 if(colsDiv){drawCols();
  colsDiv.addEventListener("change",e=>{const k=e.target.dataset.k;if(!k)return;
-  if(editTag){const on=new Set(utags[editTag]);e.target.checked?on.add(k):on.delete(k);utags[editTag]=DEFAULT_ORDER.filter(x=>on.has(x));saveTags();drawCols();render();return}
+  if(editTag){const on=new Set(tagCols(editTag));e.target.checked?on.add(k):on.delete(k);const ks=DEFAULT_ORDER.filter(x=>on.has(x));
+   if(utags[editTag])utags[editTag]=ks;else if(ks.join()===DEFAULT_ORDER.filter(x=>SPEC_TAGS[editTag].includes(x)).join())delete tover[editTag];else tover[editTag]=ks;saveTags();drawCols();render();return}
   e.target.checked?hidden.delete(k):hidden.add(k);saveHidden();drawCols();applyCols()});
  colsDiv.addEventListener("click",e=>{const t=e.target.closest("a,button");if(!t)return;e.preventDefault();const d=t.dataset;
   if(t.id==="call")setAll(null);
   else if(t.id==="corder"){localStorage.removeItem(K("order"));COLS.sort((x,y)=>DEFAULT_ORDER.indexOf(x.k)-DEFAULT_ORDER.indexOf(y.k));buildHeader();render()}
   else if(d.t!==undefined)showTag(d.t,e.shiftKey);
   else if(d.e!==undefined){editTag=editTag===d.e?null:d.e;drawCols()}
+  else if(d.h!==undefined){thide.add(d.h);if(editTag===d.h)editTag=null;saveTags();drawCols();render()}
+  else if(t.id==="treset"){Object.keys(tover).forEach(x=>delete tover[x]);thide.clear();editTag=null;saveTags();drawCols();render()}
   else if(d.x!==undefined){delete utags[d.x];if(editTag===d.x)editTag=null;saveTags();drawCols();render()}
   else if(t.id==="tadd")addTag();
   else if(t.id==="tdone"){editTag=null;drawCols()}});
@@ -485,7 +494,7 @@ const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
- if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;return st}
+ if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];return st}
 function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
  const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
@@ -493,7 +502,7 @@ function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  const ord=Array.isArray(st.o)?st.o:DEFAULT_ORDER;const pos=k=>{const i=ord.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((a,b)=>pos(a.k)-pos(b.k));
  if(st.o)localStorage.setItem(K("order"),JSON.stringify(COLS.map(c=>c.k)));else localStorage.removeItem(K("order"));
  hidden.clear();(st.h||[]).forEach(k=>hidden.add(k));localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));
- if(st.t){Object.assign(utags,cleanTags(st.t));saveTags()}editTag=null;drawCols();
+ if(st.t||st.to||st.tx){Object.assign(utags,cleanTags(st.t));Object.assign(tover,cleanOver(st.to));cleanHide(st.tx).forEach(t=>thide.add(t));saveTags()}editTag=null;drawCols();
  frz=st.z??DEF_FRZ;frzSel.value=String(frz);localStorage.setItem(K("freeze"),frz);
  smOn=st.sm!==0;smBox.checked=smOn;localStorage.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
  if(st.ly)setLayout(st.ly);if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);
