@@ -4,6 +4,9 @@ When the template or skill changes in a release, raise the version in `.claude-p
 
 ## Unreleased
 
+### Added
+- Column flag `group: false` (also `x-table.group` on a Table Schema field): whole numbers without a thousands separator, for years and ids, in cells, the details panel, compare, the summary row and the histogram (#89).
+
 ### Fixed
 - Self-test: the blank-value breakdown check no longer fails when the column already has blank values (#90).
 
