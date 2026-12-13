@@ -107,7 +107,7 @@ For each field of each row, every source value becomes part of a statement:
 ]
 ```
 
-Values that are the same (see `tolerance`) share one statement with several references, as in Wikidata. The preferred statement is the shown value. Values listed in `x-merge.deprecated` (`source`, `field`, optional `key` and `value`, and a `reason`) are ranked deprecated: shown struck through with the reason, never chosen, never a disagreement. The details panel lists every statement and reference. From the statements `merge.js` also fills `src` (with source ids), `chk`, `dis`/`disShown` (when more than one non-deprecated statement remains) and the status.
+Values that are the same (see `tolerance`) share one statement with several references, as in Wikidata. The preferred statement is the shown value. Values listed in `x-merge.deprecated` (`source`, `field`, optional `key` and `value`, and a `reason`) are ranked deprecated: shown struck through with the reason, never chosen, never a disagreement. The details panel lists every statement and reference; the compare view shows them under each value (a Statements checkbox turns them off), and the JSON export adds a `Statements` object per row (by column label, each reference with its `sourceTitle`). From the statements `merge.js` also fills `src` (with source ids), `chk`, `dis`/`disShown` (when more than one non-deprecated statement remains) and the status.
 
 ### Survivorship
 `x-merge.survivorship` and `survivorship.fields[name]`:
@@ -161,6 +161,5 @@ A table of one CI's per-source values and the reconciled value can be built from
 ## Not done yet (follow-ups)
 - Read OData `$metadata` or CDS into Table Schema fields.
 - Build a table from `cmdb_multisource_data` in the ServiceNow PoC.
-- Show statements in the Compare view and the JSON export.
 - Survivorship per class when one table mixes classes.
 - Formula fields computed after the merge.
