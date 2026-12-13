@@ -1,0 +1,9 @@
+{
+ "exported": "2026-12-01",
+ "stations": [
+  {"id": "ST-001", "name": "North Ridge", "elev_m": 1200, "temp_c": 6.5, "type": "AWS", "owner": "Parks"},
+  {"id": "ST-002", "name": "Lake Shore", "elev_m": 210, "temp_c": 12.1, "type": "AWS", "owner": "City"},
+  {"id": "ST-003", "name": "Old Mill", "elev_m": 340, "temp_c": 11.0, "type": "MAN", "owner": "Volunteer"},
+  {"id": "ST-004", "name": "Airfield", "elev_m": 95, "temp_c": 13.4, "type": "AWS", "owner": "Airport"}
+ ]
+}

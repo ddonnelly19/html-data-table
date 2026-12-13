@@ -1,0 +1,68 @@
+// Checks a spec and its rows before build.js fills the template. Returns {errors, warnings} (lists of strings).
+// The shapes are documented in SKILL.md and docs/data-model.md.
+const isObj=v=>v!=null&&typeof v==='object'&&!Array.isArray(v);
+const isStr=v=>typeof v==='string';
+const DATE=/^\d{4}-\d{2}-\d{2}/,RANKS=['preferred','normal','deprecated'];
+
+function validate(spec,rows){
+  const E=[],W=[];
+  if(!isObj(spec))return{errors:['spec: must be a JSON object'],warnings:W};
+  if(!isStr(spec.title))E.push('spec.title: a string is required');
+  for(const k of['subtitle','notes'])if(spec[k]!=null&&!isStr(spec[k]))E.push(`spec.${k}: must be a string`);
+  const cfg=spec.config;
+  if(!isObj(cfg))E.push('spec.config: an object is required');
+  const cols=spec.cols,keys=new Set();
+  if(!Array.isArray(cols)||!cols.length)E.push('spec.cols: a non-empty list of columns is required');
+  else cols.forEach((c,i)=>{
+    const at=`cols[${i}]`+(isObj(c)&&isStr(c.k)?` (${c.k})`:'');
+    if(!isObj(c)){E.push(at+': must be an object');return}
+    if(!isStr(c.k)||!c.k)E.push(at+': k (the data field) is required');
+    else if(keys.has(c.k))E.push(at+': duplicate k');else keys.add(c.k);
+    if(!isStr(c.l))E.push(at+': l (the label) is required');
+    if(c.heat!=null&&!(typeof c.heat==='number'&&c.heat>0))E.push(at+': heat must be a positive number (the scale max)');
+    if(c.dec!=null&&!Number.isInteger(c.dec))E.push(at+': dec must be a whole number');
+    if(c.money!=null&&!(c.money===1||c.money===true||isStr(c.money)))E.push(at+': money must be 1 or a unit string');
+    if(c.tags!=null&&!(Array.isArray(c.tags)&&c.tags.every(isStr)))E.push(at+': tags must be a list of names');
+    for(const k of['link','tip'])if(c[k]!=null&&!isStr(c[k]))E.push(`${at}: ${k} must be a string`);
+    if(c.badge!=null&&!(isObj(c.badge)&&isStr(c.badge.t)))E.push(at+': badge must be {t, tip}');
+    if(c.n&&c.sel)W.push(at+': n and sel together; numbers get range filters, not a choice list');
+  });
+  if(isObj(cfg)){
+    if(!Array.isArray(cfg.idCols)||!cfg.idCols.length)E.push('config.idCols: a non-empty list of column keys is required');
+    else for(const k of cfg.idCols)if(keys.size&&!keys.has(k))E.push(`config.idCols: "${k}" is not a column`);
+    if(cfg.keyCol!=null&&!isStr(cfg.keyCol))E.push('config.keyCol: must be a data field name');
+    if(cfg.presets!=null){if(!isObj(cfg.presets))E.push('config.presets: must be {name: [column keys]}');
+      else for(const[n,l]of Object.entries(cfg.presets)){if(!Array.isArray(l))E.push(`config.presets.${n}: must be a list of column keys`);
+        else for(const k of l)if(keys.size&&!keys.has(k))W.push(`config.presets.${n}: "${k}" is not a column`)}}
+    if(cfg.status!=null&&!(isObj(cfg.status)&&isStr(cfg.status.col)&&Array.isArray(cfg.status.colors)))E.push('config.status: must be {col, colors: [[regex, color]]}');
+    else if(cfg.status)for(const[i,p]of cfg.status.colors.entries()){try{new RegExp(p[0])}catch(e){E.push(`config.status.colors[${i}]: bad regex ${p[0]}`)}}
+    if(cfg.toggles!=null&&!Array.isArray(cfg.toggles))E.push('config.toggles: must be a list');
+    if(cfg.layout!=null&&!['auto','table','cards'].includes(cfg.layout))E.push('config.layout: must be auto, table or cards');
+  }
+  const meta=spec.meta;
+  if(meta!=null){
+    if(!isObj(meta))E.push('spec.meta: must be {asOf, sources: {name: date}}');
+    else{if(meta.sources!=null&&!isObj(meta.sources))E.push('meta.sources: must be {name: "YYYY-MM-DD"}');
+      else for(const[n,d]of Object.entries(meta.sources||{}))if(!isStr(d)||!DATE.test(d))W.push(`meta.sources["${n}"]: "${d}" is not a YYYY-MM-DD fetch date`)}
+  }
+  if(!Array.isArray(rows))E.push('data: must be a list of row objects');
+  else{
+    const num=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.n&&!c.src):[],src=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.src):[];
+    const ids=isObj(cfg)&&Array.isArray(cfg.idCols)?cfg.idCols:[];
+    let shown=0;const err=m=>{if(shown++<20)E.push(m)};
+    rows.forEach((r,i)=>{
+      const at=`row ${i}`+(isObj(r)&&ids.length?' ('+ids.map(k=>r[k]).join(', ')+')':'');
+      if(!isObj(r)){err(at+': must be an object');return}
+      for(const c of num){const v=r[c.k];if(!(v==null||v==='—'||(typeof v==='number'&&isFinite(v))))err(`${at}: ${c.k} must be a number or null, got ${JSON.stringify(v)}`)}
+      for(const c of src){const v=r[c.k];if(v!=null&&!(Array.isArray(v)&&v.every(s=>isObj(s)&&isStr(s.n))))err(`${at}: ${c.k} must be a list of {n, u}`)}
+      if(r.dis!=null){if(!isObj(r.dis)||!Object.values(r.dis).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&'s' in x)))err(at+': dis must be {column: [{s, v}]}');
+        else for(const k in r.dis)if(keys.size&&!keys.has(k))W.push(`${at}: dis.${k} is not a column`)}
+      if(r.disShown!=null&&!isStr(r.disShown)&&!isObj(r.disShown))err(at+': disShown must be a source name or {column: source}');
+      if(r.claims!=null&&!(isObj(r.claims)&&Object.values(r.claims).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&RANKS.includes(x.rank)&&Array.isArray(x.refs)&&x.refs.every(f=>isObj(f)&&isStr(f.source))))))
+        err(at+': claims must be {column: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}]}]}');
+    });
+    if(shown>20)E.push(`… and ${shown-20} more row errors`);
+  }
+  return{errors:E,warnings:[...new Set(W)].slice(0,20)};
+}
+module.exports={validate};

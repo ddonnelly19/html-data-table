@@ -1,0 +1,369 @@
+#!/usr/bin/env node
+// Merge several data sources into one table, keeping where every value came from.
+//   node merge.js datapackage.json [out.html] [--spec spec.json] [--data data.json] [--report report.json] [--prov prov.jsonld]
+//
+// Input is a Frictionless Data Package (v2). Each source is a resource (its `name` is the source's unique id) with
+// x- properties for its fetch date, how it was fetched, priority and field mapping (x-retrieved, x-fetch, x-priority, x-map). The merged table is
+// the resource with `x-merge` (which sources, survivorship rules, deprecated values) and a Table Schema whose
+// fields may carry a UCUM `unit`. Resources with `x-lookup` are cross-reference tables for mappings.
+//
+// Output rows are what build.js takes, plus `claims`: per field, Wikidata-style statements
+//   {value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}], reason?}
+// The preferred statement is the shown value; `dis`, `disShown`, `src`, `chk` and a status are derived from them.
+// --prov writes the same provenance as W3C PROV-O (JSON-LD). Design note: docs/data-model.md.
+const fs=require('fs'),path=require('path');
+
+// ---- Units: UCUM codes, factor to the dimension's base unit ----
+const UNITS={};
+const dim=(d,m)=>{for(const[u,f]of Object.entries(m))UNITS[u]={d,f}};
+dim('mass',{kg:1,g:1e-3,t:1000,'[lb_av]':0.45359237,'[oz_av]':0.028349523125});
+dim('length',{m:1,km:1000,cm:0.01,mm:0.001,'[mi_i]':1609.344,'[yd_i]':0.9144,'[ft_i]':0.3048,'[in_i]':0.0254});
+dim('speed',{'m/s':1,'km/h':1/3.6,'[mi_i]/h':0.44704,'[kn_i]':1852/3600});
+dim('acceleration',{'m/s2':1,'[g]':9.80665});
+dim('power',{W:1,kW:1000,'[HP]':745.6998715822702});
+dim('torque',{'N.m':1,'[lbf_av].[ft_i]':1.3558179483314004});
+dim('time',{s:1,ms:0.001,min:60,h:3600,d:86400});
+dim('volume',{m3:1,L:0.001,cm3:1e-6,'[gal_us]':0.003785411784});
+dim('pressure',{Pa:1,kPa:1000,bar:1e5,'[psi]':6894.757293168});
+dim('fraction',{'%':0.01,'1':1});
+const TEMP={Cel:[1,273.15],'[degF]':[5/9,273.15-32*5/9],K:[1,0]};
+for(const u in TEMP)UNITS[u]={d:'temperature'};
+// Common spellings accepted for the UCUM codes
+const ALIAS={lb:'[lb_av]',lbs:'[lb_av]',oz:'[oz_av]',mi:'[mi_i]',yd:'[yd_i]',ft:'[ft_i]',in:'[in_i]',mph:'[mi_i]/h',kph:'km/h',kmh:'km/h',
+  kn:'[kn_i]',kt:'[kn_i]','m/s²':'m/s2',g0:'[g]',hp:'[HP]',bhp:'[HP]',Nm:'N.m','N·m':'N.m','N m':'N.m','N-m':'N.m',
+  'lb·ft':'[lbf_av].[ft_i]','lb-ft':'[lbf_av].[ft_i]','lb ft':'[lbf_av].[ft_i]',lbft:'[lbf_av].[ft_i]','ft·lb':'[lbf_av].[ft_i]','ft-lb':'[lbf_av].[ft_i]',
+  sec:'s','m³':'m3',l:'L',cc:'cm3',gal:'[gal_us]',psi:'[psi]','°C':'Cel',C:'Cel',degC:'Cel','°F':'[degF]',F:'[degF]',degF:'[degF]',ratio:'1'};
+const unit=u=>u==null?null:UNITS[u]?u:ALIAS[u]||null;
+function convert(v,from,to){
+  const a=unit(from),b=unit(to);if(a===b)return v;
+  if(UNITS[a].d==='temperature'){const[fa,oa]=TEMP[a],[fb,ob]=TEMP[b];return(v*fa+oa-ob)/fb}
+  return v*UNITS[a].f/UNITS[b].f;
+}
+
+// ---- JSON Pointer (RFC 6901); "@key" is the record's key in its file (object property or array index) ----
+const seg=p=>p===''?[]:p.slice(1).split('/').map(s=>s.replace(/~1/g,'/').replace(/~0/g,'~'));
+const ptr=segs=>segs.map(s=>'/'+String(s).replace(/~/g,'~0').replace(/\//g,'~1')).join('');
+function get(rec,p){
+  if(p==='@key')return rec.key;
+  let o=rec.v;for(const s of seg(p)){if(o==null||typeof o!=='object')return undefined;o=o[s]}return o;
+}
+// "*" matches within one level, "**" any number of levels
+const glob=g=>new RegExp('^'+g.split('/').slice(1).map(x=>x==='**'?'(?:/[^/]*)*':'/'+x.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'[^/]*')).join('')+'$');
+
+// ---- Reading resources ----
+function parseCSV(text){
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}
+    else f+=c}
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  const[h=[],...rest]=rows;return rest.map(r=>Object.fromEntries(h.map((k,i)=>[k.replace(/^﻿/,''),r[i]??''])));
+}
+function readResource(r,base){
+  if(r.data!==undefined)return typeof r.data==='string'?(r.format==='csv'?parseCSV(r.data):JSON.parse(r.data)):r.data;
+  const files=[].concat(r.path),all=[];
+  for(const p of files){
+    const f=path.resolve(base,p),text=fs.readFileSync(f,'utf8');
+    const format=r.format||(/\.csv$/i.test(f)?'csv':/\.(ndjson|jsonl)(\.txt)?$/i.test(f)?'ndjson':'json');
+    const d=format==='csv'?parseCSV(text):format==='ndjson'||format==='jsonl'?text.split(/\r?\n/).filter(l=>l.trim()).map(l=>JSON.parse(l)):JSON.parse(text);
+    if(files.length===1)return d;all.push(...[].concat(d));
+  }
+  return all;
+}
+function records(data,p){
+  const o=p?get({v:data},p):data;
+  if(Array.isArray(o))return o.map((v,i)=>({key:i,v}));
+  if(o&&typeof o==='object')return Object.entries(o).map(([key,v])=>({key,v}));
+  throw new Error('x-records '+JSON.stringify(p||'')+' is not an array or object');
+}
+
+// ---- Mapping one value ----
+const ID=/^[a-z0-9][a-z0-9_.-]*$/,DATE=/^\d{4}-\d{2}-\d{2}$/;
+const isBlank=(v,missing)=>v==null||(typeof v==='string'&&missing.includes(v.trim()))||(typeof v==='number'&&!isFinite(v));
+function num(v){
+  if(typeof v==='number')return v;if(typeof v==='boolean')return null;
+  const m=String(v).replace(/[,  _]/g,'').match(/[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i);return m?Number(m[0]):null;
+}
+const TRUE=/^(true|yes|y|1|on)$/i,FALSE=/^(false|no|n|0|off)$/i;
+const norm=m=>typeof m==='string'?{from:m}:m;
+// Returns {v, f, raw} or {blank, issue}
+function mapValue(m,rec,field,ctx){
+  let raw,f=null;
+  if('const' in m)raw=m.const;
+  else if(m.template){const used=[];raw=m.template.replace(/\{([^}]*)\}/g,(_,p)=>{const x=get(rec,p);used.push(p);return isBlank(x,ctx.missing)?'':String(x)}).replace(/\s+/g,' ').trim();f=used.join(' ')}
+  else for(const p of[].concat(m.from)){const x=get(rec,p);if(!isBlank(x,ctx.missing)){raw=x;f=p;break}}
+  if(isBlank(raw,ctx.missing)||(m.missing&&m.missing.map(String).includes(String(raw).trim())))return{blank:1};
+  let v=raw;
+  if(m.match){const r=String(v).match(new RegExp(m.match,m.flags||''));if(!r)return{blank:1,issue:'no match for '+m.match,raw};v=r[1]??r[0]}
+  if(m.map){const k=String(v);if(Object.prototype.hasOwnProperty.call(m.map,k))v=m.map[k];else if('*' in m.map)v=m.map['*'];else return{blank:1,issue:'value not in map',raw};if(v==null)return{blank:1}}
+  if(m.lookup){const t=ctx.lookups[m.lookup],k=String(v);if(!t||!(k in t))return{blank:1,issue:'not in lookup '+m.lookup,raw};v=t[k]}
+  const t=field.type||'string';
+  if(t==='number'||t==='integer'){
+    const n=num(v);if(n==null)return{blank:1,issue:'not a number',raw};v=n;
+    if(m.scale!=null)v*=m.scale;if(m.offset!=null)v+=m.offset;
+    if(m.unit&&field.unit)v=convert(v,m.unit,field.unit);
+    v=t==='integer'?Math.round(v):m.round!=null?Number(v.toFixed(m.round)):Number(v.toPrecision(12));
+  }else if(t==='boolean'){
+    if(typeof v!=='boolean'){if(TRUE.test(String(v).trim()))v=true;else if(FALSE.test(String(v).trim()))v=false;else return{blank:1,issue:'not a boolean',raw}}
+  }else if(t==='date'){
+    const d=String(v).match(/^\d{4}-\d{2}-\d{2}/);if(!d)return{blank:1,issue:'not an ISO date',raw};v=d[0];
+  }else if(t==='array'){if(!Array.isArray(v))v=m.split!=null?String(v).split(m.split).map(s=>s.trim()).filter(Boolean):[v]}
+  else{v=String(v).trim();if(m.case==='upper')v=v.toUpperCase();else if(m.case==='lower')v=v.toLowerCase()}
+  return{v,f,raw};
+}
+
+// ---- Package checks ----
+const RULES=['fresh','priority','recency','majority','completeness'];
+const fail=e=>new Error('datapackage.json has '+e.length+' problem'+(e.length>1?'s':'')+':\n  '+e.join('\n  '));
+function checkPackage(pkg){
+  const e=[];
+  if(!pkg||!Array.isArray(pkg.resources))throw fail(['resources is required']);
+  const R=new Map();
+  pkg.resources.forEach((r,i)=>{const at=`resources[${i}]`+(r&&r.name?` (${r.name})`:'');
+    if(!r||typeof r.name!=='string'||!ID.test(r.name))e.push(at+': name is required: a unique id such as "network-a" (lower case letters, digits, - _ .)');
+    else if(R.has(r.name))e.push(at+': duplicate name');else R.set(r.name,r);
+    if(r&&r.path===undefined&&r.data===undefined)e.push(at+': path or data is required')});
+  const targets=pkg.resources.filter(r=>r&&r['x-merge']);
+  if(targets.length!==1){e.push('exactly one resource needs x-merge (the merged table); found '+targets.length);throw fail(e)}
+  const T=targets[0],X=T['x-merge'],schema=T.schema||{},F=new Map();
+  if(!Array.isArray(schema.fields)||!schema.fields.length)e.push(`${T.name}: schema.fields is required`);
+  for(const[i,f]of(schema.fields||[]).entries()){
+    if(!f||!f.name){e.push(`${T.name}: schema.fields[${i}]: name is required`);continue}
+    if(F.has(f.name))e.push(`${T.name}: duplicate field "${f.name}"`);F.set(f.name,f);
+    if(f.type&&!['string','number','integer','boolean','date','array'].includes(f.type))e.push(`field ${f.name}: unknown type "${f.type}"`);
+    if(f.unit&&!unit(f.unit))e.push(`field ${f.name}: unknown unit "${f.unit}" (use a UCUM code such as kg, [lb_av], km/h, Cel)`);
+  }
+  const pk=[].concat(schema.primaryKey||[]);
+  if(pk.length!==1||!F.has(pk[0]))e.push(`${T.name}: schema.primaryKey must name one field (the key that joins the sources)`);
+  if(!Array.isArray(X.from)||!X.from.length)e.push(`${T.name}: x-merge.from must list the source resources`);
+  const src=new Set();
+  for(const n of X.from||[]){const s=R.get(n),at=`source ${n}`;
+    if(!s){e.push(`x-merge.from: "${n}" is not a resource`);continue}src.add(n);
+    if(!DATE.test(s['x-retrieved']||''))e.push(at+': x-retrieved must be the real fetch date, YYYY-MM-DD');
+    if(s['x-priority']!=null&&typeof s['x-priority']!=='number')e.push(at+': x-priority must be a number (lower wins)');
+    if(s['x-staleDays']!=null&&typeof s['x-staleDays']!=='number')e.push(at+': x-staleDays must be a number');
+    const Fx=s['x-fetch'];if(Fx!=null){
+      if(typeof Fx!=='object'||Array.isArray(Fx))e.push(at+': x-fetch must be an object');
+      else{if(Fx.agent!=null&&(typeof Fx.agent!=='object'||typeof Fx.agent.name!=='string'))e.push(at+': x-fetch.agent needs a name');
+        if(Fx.method!=null&&typeof Fx.method!=='string')e.push(at+': x-fetch.method must be text');
+        if(Fx.endpoints!=null&&!(Array.isArray(Fx.endpoints)&&Fx.endpoints.every(u=>typeof u==='string')))e.push(at+': x-fetch.endpoints must be a list of URLs');
+        for(const k of['startedAt','endedAt'])if(Fx[k]!=null&&isNaN(Date.parse(Fx[k])))e.push(`${at}: x-fetch.${k} must be an ISO 8601 date-time`)}}
+    const M=s['x-map'];if(!M||!M.key){e.push(at+': x-map.key is required');continue}
+    const all=[['key',M.key,F.get(pk[0])],...(M.link?[['link',M.link,{type:'string'}]]:[]),...(M.recordId?[['recordId',M.recordId,{type:'string'}]]:[]),
+      ...Object.entries(M.fields||{}).map(([k,m])=>[k,m,F.get(k)])];
+    for(const[k,m0,f]of all){
+      if(!f){e.push(`${at}: maps to "${k}", which is not a field of ${T.name}`);continue}
+      const m=norm(m0);
+      if(!m||!('from' in m||'const' in m||m.template))e.push(`${at} ${k}: needs from, template or const`);
+      for(const p of[].concat(m&&m.from||[]))if(p!=='@key'&&!/^(\/|$)/.test(p))e.push(`${at} ${k}: "${p}" is not a JSON Pointer (start it with /)`);
+      if(m&&m.unit){if(!unit(m.unit))e.push(`${at} ${k}: unknown unit "${m.unit}"`);
+        else if(!f.unit)e.push(`${at} ${k}: source unit given but field ${k} has no unit`);
+        else if(unit(f.unit)&&UNITS[unit(m.unit)].d!==UNITS[unit(f.unit)].d)e.push(`${at} ${k}: cannot convert ${m.unit} to ${f.unit}`)}
+      if(m&&m.lookup&&!(R.get(m.lookup)||{})['x-lookup'])e.push(`${at} ${k}: lookup "${m.lookup}" is not a resource with x-lookup`);
+      if(m&&m.match)try{new RegExp(m.match)}catch(x){e.push(`${at} ${k}: bad regex ${m.match}`)}
+    }
+  }
+  const S=X.survivorship||{};
+  for(const[k,r]of[['survivorship',S],...Object.entries(S.fields||{}).map(([k,r])=>['survivorship.fields.'+k,r])]){
+    if(k!=='survivorship'&&!F.has(k.slice(20)))e.push(`x-merge.${k}: not a field`);
+    for(const x of r.rules||[])if(!RULES.includes(x))e.push(`x-merge.${k}: unknown rule "${x}" (use ${RULES.join(', ')})`);
+    if(r.priority!=null)for(const[n,v]of Object.entries(r.priority)){if(!src.has(n))e.push(`x-merge.${k}.priority: "${n}" is not a source`);if(typeof v!=='number')e.push(`x-merge.${k}.priority.${n}: must be a number`)}
+    if(r.maxAgeDays!=null&&typeof r.maxAgeDays!=='number')e.push(`x-merge.${k}: maxAgeDays must be a number`);
+  }
+  for(const[i,d]of(X.deprecated||[]).entries()){
+    if(!d||!src.has(d.source))e.push(`x-merge.deprecated[${i}]: source must be one of the sources`);
+    if(!d||!F.has(d.field))e.push(`x-merge.deprecated[${i}]: field must be a field of ${T.name}`);
+    if(!d||!d.reason)e.push(`x-merge.deprecated[${i}]: give a reason`);
+  }
+  if(e.length)throw fail(e);
+  return{T,X,F,K:pk[0],R};
+}
+
+// ---- Are two values the same for display? ----
+function sameFn(field,rule){
+  const t=field.type,xt=field['x-table']||{};
+  if(t==='number'||t==='integer'){
+    const tol=rule.tolerance;
+    if(typeof tol==='string'&&/%$/.test(tol)){const r=parseFloat(tol)/100;return(a,b)=>Math.abs(a-b)<=r*Math.max(Math.abs(a),Math.abs(b))+1e-9}
+    if(typeof tol==='number')return(a,b)=>Math.abs(a-b)<=tol+1e-9;
+    const dec=t==='integer'||xt.int?0:xt.dec??1;return(a,b)=>a.toFixed(dec)===b.toFixed(dec);
+  }
+  if(rule.compare==='ci')return(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
+  return(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+}
+const days=(a,b)=>(Date.parse(a)-Date.parse(b))/864e5;
+const blankOf=f=>f.type==='number'||f.type==='integer'?null:f.type==='array'?[]:'—';
+
+// ---- Merge ----
+// opts: {baseDir, data: {resourceName: data}} (data replaces that resource's file), now (ISO time of the run)
+function merge(pkg,opts={}){
+  const{T,X,F,K,R}=checkPackage(pkg),base=opts.baseDir||'.';
+  const load=r=>opts.data&&opts.data[r.name]!==undefined?opts.data[r.name]:readResource(r,base);
+  const pkgMissing=[].concat((T.schema&&T.schema.missingValues)||['','—']);
+  const lookups={};
+  for(const r of pkg.resources.filter(r=>r['x-lookup'])){const l=r['x-lookup'],out=lookups[r.name]={};
+    if(l.key==null){Object.assign(out,l.records?get({v:load(r)},l.records):load(r));continue}
+    for(const x of records(load(r),l.records)){const k=get(x,l.key),v=get(x,l.value);if(k!=null&&v!=null)out[String(k)]=v}}
+  const order=X.from,SRC=Object.fromEntries(order.map(n=>[n,R.get(n)]));
+  const at=n=>SRC[n]['x-retrieved'],title=n=>SRC[n].title||n;
+  const ents=new Map(),report={sources:{},disagreements:{},deprecated:0};
+  for(const n of order){
+    const s=SRC[n],M=s['x-map'],ctx={lookups,missing:pkgMissing.concat(s['x-missingValues']||[])};
+    const Rp=report.sources[n]={title:title(n),records:0,matched:0,unmatchedCount:0,unmatched:[],issues:{},unmapped:[]};
+    const recs=records(load(s),s['x-records']),maps=Object.entries(M.fields||{}).map(([k,m])=>[k,norm(m)]);
+    const keyMap=norm(M.key),linkMap=M.link&&norm(M.link),ridMap=M.recordId&&norm(M.recordId);
+    const used=new Set();for(const m of[...maps.map(x=>x[1]),keyMap,linkMap,ridMap].filter(Boolean)){[].concat(m.from||[]).forEach(p=>used.add(p));(m.template||'').replace(/\{([^}]*)\}/g,(_,p)=>used.add(p))}
+    const ign=(M.ignore||[]).map(glob),leaves=new Map(),seen=new Set();
+    const issue=(k,why,raw)=>{const x=Rp.issues[k+': '+why]||(Rp.issues[k+': '+why]={count:0,samples:[]});x.count++;if(x.samples.length<3)x.samples.push(raw)};
+    const link=s.sources&&s.sources[0]&&s.sources[0].path||(/^https?:/.test(String(s.path))?s.path:'');
+    for(const rec of recs){
+      Rp.records++;walk(rec.v,[],leaves,ctx.missing);
+      const km=mapValue(keyMap,rec,F.get(K),ctx);
+      if(km.blank){if(Rp.unmatched.length<10)Rp.unmatched.push(rec.key);Rp.unmatchedCount++;if(km.issue)issue('key',km.issue,km.raw);continue}
+      const key=km.v;if(seen.has(key)){(Rp.duplicates=Rp.duplicates||[]).push(key);continue}seen.add(key);Rp.matched++;
+      let e=ents.get(key);if(!e)ents.set(key,e={key,refs:{},links:{},count:{}});
+      e.links[n]=linkMap&&mapValue(linkMap,rec,{type:'string'},ctx).v||link;
+      const record=String(ridMap&&mapValue(ridMap,rec,{type:'string'},ctx).v||km.raw);
+      e.count[n]=0;
+      for(const[k,m]of maps){const r=mapValue(m,rec,F.get(k),ctx);
+        if(r.issue)issue(k,r.issue,r.raw);if(r.blank)continue;e.count[n]++;
+        (e.refs[k]=e.refs[k]||[]).push({source:n,record,field:r.f,original:r.raw,v:r.v})}
+      (e.refs[K]=e.refs[K]||[]).push({source:n,record,field:km.f,original:km.raw,v:key});
+    }
+    for(const[p,x]of leaves)if(!used.has(p)&&!ign.some(g=>g.test(p))&&![...used].some(u=>u.startsWith(p+'/')))Rp.unmapped.push({field:p,count:x.count,sample:x.sample});
+    Rp.unmapped.sort((a,b)=>b.count-a.count||a.field.localeCompare(b.field));
+  }
+  const asOf=X.asOf||order.map(at).sort().pop();
+  const S=X.survivorship||{},dep=X.deprecated||[],st=X.status,rows=[];
+  const srcRank=n=>SRC[n]['x-priority']??1e6+order.indexOf(n);
+  for(const e of ents.values()){
+    const row={},claims={},dis={},shown={};
+    for(const f of T.schema.fields){
+      const refs=e.refs[f.name]||[];
+      if(!refs.length){row[f.name]=blankOf(f);continue}
+      const fr=(S.fields||{})[f.name]||{},rule={...S,...fr},same=sameFn(f,rule);
+      // Survivorship (MDM) / IRE reconciliation. Priority: the field's map, else the package-wide map, else each source's
+      // x-priority (lower wins); sources left out of a map rank after those in it. Stale: older than maxAgeDays or x-staleDays.
+      const pr=n=>fr.priority?(n in fr.priority?fr.priority[n]:1e9+srcRank(n)):S.priority&&n in S.priority?S.priority[n]:srcRank(n);
+      const stale=n=>{const a=fr.maxAgeDays??SRC[n]['x-staleDays']??S.maxAgeDays;return a!=null&&days(asOf,at(n))>a};
+      const refCmp=(a,b)=>stale(a.source)-stale(b.source)||pr(a.source)-pr(b.source)||at(b.source).localeCompare(at(a.source))||order.indexOf(a.source)-order.indexOf(b.source);
+      // Statements: references giving the same value share one statement; deprecated values stand alone
+      const C=[];
+      for(const r of refs.slice().sort(refCmp)){
+        const d=dep.find(d=>d.source===r.source&&d.field===f.name&&(d.key===undefined||String(d.key)===String(e.key))&&(d.value===undefined||String(d.value)===String(r.v)||String(d.value)===String(r.original)));
+        if(d){C.push({value:r.v,rank:'deprecated',refs:[r],reason:d.reason});report.deprecated++;continue}
+        const c=C.find(c=>c.rank!=='deprecated'&&same(c.value,r.v));if(c)c.refs.push(r);else C.push({value:r.v,rank:'normal',refs:[r]});
+      }
+      const live=C.filter(c=>c.rank!=='deprecated'),rules=rule.rules||['fresh','priority','recency'];
+      const score={fresh:c=>c.refs.some(r=>!stale(r.source))?0:1,priority:c=>Math.min(...c.refs.map(r=>pr(r.source))),
+        recency:c=>-Math.max(...c.refs.map(r=>Date.parse(at(r.source)))),majority:c=>-c.refs.length,
+        completeness:c=>-Math.max(...c.refs.map(r=>e.count[r.source]||0))};
+      live.sort((a,b)=>{for(const x of rules){const d=score[x](a)-score[x](b);if(d)return d}return refCmp(a.refs[0],b.refs[0])});
+      if(live.length){live[0].rank='preferred';row[f.name]=live[0].value}else row[f.name]=blankOf(f);
+      if(f.name!==K)claims[f.name]=[...live,...C.filter(c=>c.rank==='deprecated')].map(c=>({value:c.value,rank:c.rank,
+        refs:c.refs.map(r=>({source:r.source,record:r.record,field:r.field,original:r.original,retrieved:at(r.source)})),...(c.reason?{reason:c.reason}:{})}));
+      if(rule.flag!==false&&live.length>1){dis[f.name]=live.flatMap(c=>c.refs.map(r=>({s:title(r.source),id:r.source,v:r.v})));shown[f.name]=title(live[0].refs[0].source);
+        report.disagreements[f.name]=(report.disagreements[f.name]||0)+1}
+    }
+    const srcs=order.filter(n=>n in e.links);
+    row.src=srcs.map(n=>({n:title(n),u:e.links[n],id:n}));
+    row.chk=srcs.map(at).sort().pop();
+    row.claims=claims;
+    if(Object.keys(dis).length){row.dis=dis;row.disShown=shown}
+    if(st){const df=Object.keys(dis).map(k=>F.get(k).title||k);
+      row[st.field||'status']=df.length?(st.disagree||'Sources disagree'):srcs.length>1?(st.verified||'Verified ({n} sources)').replace('{n}',srcs.length):(st.single||'Single source');
+      row.note=df.length?'Disagree on: '+df.join(', '):srcs.length>1?'All values agree across '+srcs.map(title).join(', '):'Values from '+title(srcs[0])+' only'}
+    rows.push(row);
+  }
+  report.entities=rows.length;
+  const run={asOf,at:opts.now||new Date().toISOString()};
+  return{spec:toSpec(pkg,T,X,asOf),rows,report,prov:()=>toProv(pkg,T,X,rows,run)};
+}
+function walk(o,p,leaves,missing){
+  if(o&&typeof o==='object'&&!Array.isArray(o)){for(const k in o)walk(o[k],p.concat(k),leaves,missing);return}
+  if(isBlank(o,missing)||(Array.isArray(o)&&!o.length))return;
+  const k=ptr(p),x=leaves.get(k);if(x)x.count++;else leaves.set(k,{count:1,sample:Array.isArray(o)?'['+o.length+' items]':o});
+}
+
+// Merged resource -> build.js spec (columns from the schema fields and their x-table flags)
+function toSpec(pkg,T,X,asOf){
+  const D=T['x-table']||{},cols=[];
+  for(const f of T.schema.fields){const x=f['x-table']||{};if(x.column===false)continue;
+    const c={k:f.name,l:f.title||f.name};
+    if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;
+    if(f.description)c.tip=f.description;
+    const{column,...rest}=x;cols.push(Object.assign(c,rest))}
+  const st=X.status;
+  if(st&&!cols.some(c=>c.k===(st.field||'status')))cols.splice(st.at??Math.min(2,cols.length),0,{k:st.field||'status',l:st.title||'Data Status',sel:1,...(st.tags?{tags:st.tags}:{})});
+  if(!cols.some(c=>c.src))cols.push({k:'src',l:'Sources',src:1,...(D.srcTags?{tags:D.srcTags}:{})});
+  const K=[].concat(T.schema.primaryKey)[0];
+  const config={key:T.name,idCols:[K],fileName:T.name,...D.config};
+  if(st&&!config.status)config.status={col:st.field||'status',colors:[['^Verified','#2f9e44'],['disagree','#ae3ec9'],['.','#868e96']]};
+  const src=X.from.map(n=>pkg.resources.find(r=>r.name===n));
+  return{title:T.title||pkg.title||T.name,subtitle:D.subtitle||T.description||'',notes:D.notes||'',config,cols,
+    meta:{asOf,sources:Object.fromEntries(src.map(s=>[s.title||s.name,s['x-retrieved']])),sourceIds:Object.fromEntries(src.map(s=>[s.name,s.title||s.name]))}};
+}
+
+// W3C PROV-O as JSON-LD: sources and their records are entities; each source value is an entity derived from its
+// record; each shown cell is an entity generated by this merge run and derived from the values that support it.
+function toProv(pkg,T,X,rows,run){
+  const K=[].concat(T.schema.primaryKey)[0],enc=s=>encodeURIComponent(String(s));
+  const g=[],runId=`urn:hdt:run:${enc(T.name)}:${enc(run.at)}`,srcId=n=>`urn:hdt:source:${enc(n)}`;
+  for(const n of X.from){const s=pkg.resources.find(r=>r.name===n);
+    g.push({'@id':srcId(n),'@type':'prov:Entity','rdfs:label':s.title||n,
+      'prov:atLocation':(s.sources&&s.sources[0]&&s.sources[0].path)||String(s.path||''),'prov:generatedAtTime':{'@value':s['x-retrieved'],'@type':'xsd:date'}})}
+  // x-fetch: how each source was fetched, as a fetch activity run by a software agent that generated the source
+  for(const n of X.from){const s=pkg.resources.find(r=>r.name===n),Fx=s['x-fetch'];if(!Fx)continue;
+    const fid=`urn:hdt:fetch:${enc(n)}:${enc(Fx.startedAt||s['x-retrieved'])}`,a={'@id':fid,'@type':'prov:Activity','rdfs:label':'fetch '+(s.title||n)};
+    if(Fx.startedAt)a['prov:startedAtTime']={'@value':Fx.startedAt,'@type':'xsd:dateTime'};
+    if(Fx.endedAt)a['prov:endedAtTime']={'@value':Fx.endedAt,'@type':'xsd:dateTime'};
+    if(Fx.endpoints)a['prov:used']=Fx.endpoints.map(u=>({'@id':u}));
+    if(Fx.method)a['hdt:method']=Fx.method;if(Fx.arguments!==undefined)a['hdt:arguments']=JSON.stringify(Fx.arguments);
+    if(Fx.records!=null)a['hdt:records']=Fx.records;if(Fx.commit)a['hdt:commit']=Fx.commit;if(Fx.note)a['rdfs:comment']=Fx.note;
+    if(Fx.agent){const ag=Fx.agent,aid=`urn:hdt:agent:${enc(ag.name)}${ag.version?'@'+enc(ag.version):''}`;
+      g.push({'@id':aid,'@type':['prov:Agent','prov:SoftwareAgent'],'rdfs:label':ag.name+(ag.version?' '+ag.version:''),...(ag.url?{'prov:atLocation':ag.url}:{})});
+      a['prov:wasAssociatedWith']={'@id':aid}}
+    g.push(a);Object.assign(g.find(x=>x['@id']===srcId(n)),{'prov:wasGeneratedBy':{'@id':fid}})}
+  g.push({'@id':runId,'@type':'prov:Activity','rdfs:label':'merge into '+T.name,'prov:endedAtTime':{'@value':run.at,'@type':'xsd:dateTime'},
+    'prov:used':X.from.map(n=>({'@id':srcId(n)}))});
+  const recs=new Set();
+  for(const row of rows)for(const[f,cl]of Object.entries(row.claims)){
+    const support=[];
+    for(const c of cl)for(const r of c.refs){
+      const rec=`urn:hdt:record:${enc(r.source)}:${enc(r.record)}`,val=`urn:hdt:value:${enc(r.source)}:${enc(r.record)}:${enc(f)}`;
+      if(!recs.has(rec)){recs.add(rec);g.push({'@id':rec,'@type':'prov:Entity','prov:hadPrimarySource':{'@id':srcId(r.source)}})}
+      const v={'@id':val,'@type':'prov:Entity','prov:value':r.original,'hdt:field':r.field,'hdt:rank':c.rank,'prov:wasDerivedFrom':{'@id':rec},
+        'prov:generatedAtTime':{'@value':r.retrieved,'@type':'xsd:date'}};
+      if(c.rank==='deprecated')Object.assign(v,{'prov:invalidatedAtTime':{'@value':run.at,'@type':'xsd:dateTime'},'rdfs:comment':c.reason});
+      g.push(v);if(c.rank==='preferred')support.push({'@id':val});
+    }
+    if(support.length)g.push({'@id':`urn:hdt:cell:${enc(T.name)}:${enc(row[K])}:${enc(f)}`,'@type':'prov:Entity','prov:value':row[f],
+      'prov:wasGeneratedBy':{'@id':runId},'prov:wasDerivedFrom':support});
+  }
+  return{'@context':{prov:'http://www.w3.org/ns/prov#',rdfs:'http://www.w3.org/2000/01/rdf-schema#',xsd:'http://www.w3.org/2001/XMLSchema#',
+    hdt:'https://github.com/ddonnelly19/html-data-table/ns#'},'@graph':g};
+}
+
+module.exports={merge,convert,unit,parseCSV,checkPackage,UNITS};
+
+if(require.main===module){
+  const a=process.argv.slice(2),flag=n=>{const i=a.indexOf(n);if(i<0)return null;const v=a[i+1];a.splice(i,2);return v};
+  const specOut=flag('--spec'),dataOut=flag('--data'),repOut=flag('--report'),provOut=flag('--prov');
+  const[pkgFile,out]=a;
+  if(!pkgFile||a.length>2){console.error('Usage: node merge.js datapackage.json [out.html] [--spec spec.json] [--data data.json] [--report report.json] [--prov prov.jsonld]');process.exit(1)}
+  let res;
+  try{res=merge(JSON.parse(fs.readFileSync(pkgFile,'utf8')),{baseDir:path.dirname(path.resolve(pkgFile))})}
+  catch(e){console.error(e.message);process.exit(1)}
+  const{spec,rows,report}=res,w=(f,v)=>f&&fs.writeFileSync(f,JSON.stringify(v,null,1)+'\n');
+  w(specOut,spec);w(dataOut,rows);w(repOut,report);if(provOut)fs.writeFileSync(provOut,JSON.stringify(res.prov())+'\n');
+  for(const[n,r]of Object.entries(report.sources)){
+    console.log(`${r.title} [${n}]: ${r.records} records, ${r.matched} matched, ${r.unmatchedCount} without a key${r.duplicates?', '+r.duplicates.length+' duplicate keys':''}`);
+    for(const[k,x]of Object.entries(r.issues))console.log(`  ${x.count}× ${k} (e.g. ${x.samples.map(s=>JSON.stringify(s)).join(', ')})`);
+    if(r.unmapped.length)console.log(`  ${r.unmapped.length} unmapped fields: `+r.unmapped.slice(0,8).map(u=>`${u.field} (${u.count})`).join(', ')+(r.unmapped.length>8?', …':''));
+  }
+  const d=Object.entries(report.disagreements);
+  console.log(`${report.entities} rows; disagreements: `+(d.length?d.map(([k,n])=>k+' '+n).join(', '):'none')+(report.deprecated?`; ${report.deprecated} deprecated values`:''));
+  if(out){fs.writeFileSync(out,require('./build.js').build(spec,rows));console.log('wrote '+out)}
+}

@@ -1,0 +1,164 @@
+# Data model for specs and multi-source rows
+
+Design note for issue #66. Status: prototype (`merge.js`, `validate.js`, `examples/multisource/`).
+
+## Summary
+
+| Concern | Standard used | Where |
+|---|---|---|
+| The sources and the merged table | [Frictionless Data Package v2](https://datapackage.org/standard/data-package/): one resource per source (its `name` is the source's unique id) and one for the merged table | `datapackage.json` |
+| Fields of the merged table | [Table Schema](https://datapackage.org/standard/table-schema/) (`fields`, `primaryKey`, `missingValues`) | the merged resource's `schema` |
+| Units | [UCUM](https://ucum.org/) codes (`kg`, `[lb_av]`, `km/h`, `[mi_i]/h`, `Cel`, `[HP]`), common spellings accepted | field `unit`, mapping `unit` |
+| Per-value provenance | [Wikidata statement model](https://www.wikidata.org/wiki/Help:Statements): each value is a statement with a rank (preferred, normal, deprecated) and references | row `claims` |
+| Provenance export | [W3C PROV-O](https://www.w3.org/TR/prov-o/) as JSON-LD | `merge.js --prov` |
+| Choosing the shown value | MDM survivorship rules, as in ServiceNow IRE reconciliation: priority, recency, majority, completeness, staleness | `x-merge.survivorship` |
+| How each source was fetched | PROV-O fetch activity by a `prov:SoftwareAgent` | source `x-fetch` |
+
+What no standard covers is an extension property with an `x-` prefix, which the Data Package spec allows: `x-retrieved`, `x-fetch`, `x-priority`, `x-staleDays`, `x-records`, `x-map`, `x-missingValues` on a source; `x-merge` and `x-table` on the merged table; `x-lookup` on a cross-reference table. `schema/datapackage-merge.schema.json` describes them.
+
+`merge.js` turns the package into the spec and rows that `build.js` takes, so the template, view links and old specs are unchanged. `build.js` checks every spec and its rows first (`validate.js`) and stops with a list of problems.
+
+## Options compared
+
+| Option | Good | Against | Verdict |
+|---|---|---|---|
+| SAP CAP CDS (CDL) | Typed entities, associations, `@annotations` | Its own language and compiler; no mapping or merging | A converter can read it later |
+| OData v4 CSDL / `$metadata` | Standard metadata and vocabularies (Common, UI; Measures uses UCUM) | Verbose; nothing about merging sources | Good as a source format later |
+| JSON Schema | Validates any JSON document | No tables, keys or units | Used for the file format (`schema/`) |
+| Frictionless Data Package + Table Schema | Tables, keys, missing values, several resources with sources and licenses, extensible | No mapping or merging | **Chosen** for the package and fields |
+| Wikidata statements | Several values per property, ranked, each with references (stated in, retrieved) | A data model, not a file format | **Chosen** for per-value provenance |
+| W3C PROV-O | The standard provenance vocabulary | Verbose inside a page | **Chosen** for the export |
+| RML / R2RML | W3C declarative mappings | Built for RDF output, heavy | Not used; the per-source mapping is simpler |
+| OpenLineage | Pipeline lineage events | Pipeline-level, not value-level | Not used |
+| Data fusion strategies (Bleiholder & Naumann, *Data Fusion*, ACM Computing Surveys 2008) | The common names for conflict resolution: "trust your friends", "keep up to date", "cry with the wolves", "meet in the middle" | A taxonomy, not a format | **Used** as the vocabulary for the rules (see Survivorship) |
+| LDIF Sieve fusion config | Declarative per-property fusion functions (KeepFirst by quality score, Voting, Average) | Tied to a Linked Data framework | Not used; `x-merge.survivorship` covers the same choices |
+| W3C Data Quality Vocabulary (DQV) | Publishes quality and trust measurements of a dataset | Describes quality, does not resolve conflicts | A way to publish source priorities later |
+| MDM products (Informatica trust with decay, Reltio per-attribute strategies, BMC reconciliation precedence) | Proven survivorship rule sets | Proprietary | Rules follow them; trust that decays over time is a follow-up |
+
+## `datapackage.json`
+
+```json
+{
+ "$schema": "https://datapackage.org/profiles/2.0/datapackage.json",
+ "name": "stations",
+ "resources": [
+  {"name": "network-a", "title": "Network A", "path": "network-a.json", "format": "json",
+   "sources": [{"title": "Network A", "path": "https://example.org/network-a"}],
+   "x-retrieved": "2026-12-01", "x-priority": 10, "x-records": "/stations",
+   "x-map": {"key": "/id", "fields": {"elev": {"from": "/elev_m", "unit": "m"}}}},
+  {"name": "network-b", "title": "Network B", "path": "network-b.csv", "format": "csv",
+   "x-retrieved": "2026-12-03", "x-priority": 20,
+   "x-map": {"key": {"from": "/station_code", "case": "upper"}, "ignore": ["/last_service"],
+             "fields": {"elev": {"from": "/elevation_ft", "unit": "[ft_i]"}}}},
+  {"name": "stations", "title": "Weather stations", "type": "table", "path": "stations.json",
+   "schema": {"fields": [{"name": "id", "type": "string"}, {"name": "elev", "title": "Elevation (m)", "type": "integer", "unit": "m"}],
+              "primaryKey": ["id"]},
+   "x-merge": {"from": ["network-a", "network-b"], "survivorship": {"fields": {"elev": {"tolerance": "1%"}}},
+               "deprecated": [{"source": "network-b", "field": "elev", "key": "ST-009", "reason": "…"}], "status": {"field": "status"}},
+   "x-table": {"subtitle": "{count} stations", "notes": "…", "config": {"rowNoun": "stations"}}}
+ ]
+}
+```
+
+`node merge.js datapackage.json out.html [--spec s.json] [--data d.json] [--report r.json] [--prov p.jsonld]`. As a library: `merge(pkg, {baseDir, data})` returns `{spec, rows, report, prov()}`.
+
+### Sources (one resource each)
+- `name` (required, unique, lower case letters, digits, `-`, `_`, `.`) is the source id that rules, the report and provenance use. `title` is the label in the page.
+- `path` (JSON, NDJSON or CSV, or a list of files) or inline `data`; `format`. `sources[0].path` is the row's link when the mapping has no `link`. `licenses` as in the standard.
+- `x-retrieved` (required): the real fetch date, `YYYY-MM-DD`.
+- `x-fetch` (optional): how the source was fetched, so a value can be traced back to the call that produced it: `agent` (`{name, version, url}`, the client or tool), `method` (what was called), `arguments`, `endpoints` (URLs read), `startedAt`/`endedAt` (ISO 8601), `commit` (of the fetching code), `records`, and a `note` (for example, "saved snapshot, not a live call"). Write it from the fetch script, not by hand.
+- `x-priority`: lower wins. `x-staleDays`: values older than this before the as-of date lose to fresh ones.
+- `x-records`: JSON Pointer to the records in the file; when it points at an object, each property name is the record's `@key`.
+- `x-missingValues`: extra strings that mean "no value" (added to the table's `missingValues`).
+- `x-map`: `key` (mapping to the primary key), `recordId` (the record's own id, default the raw key), `link`, `fields` (`{field: mapping}`), `ignore` (pointers, `*` one level, `**` any depth, left out of the unmapped report).
+
+### Mappings
+A string is short for `{"from": pointer}`. Steps run in this order:
+
+| Key | Does |
+|---|---|
+| `from` | JSON Pointer (RFC 6901), a list (first non-blank wins), or `@key` |
+| `template` | text from several fields: `"{/year} {/make} {/model}"` |
+| `const` | a fixed value |
+| `missing` | values that mean blank for this field, e.g. `["0"]` |
+| `match` | regex; keeps the first group (or the whole match) |
+| `map` | value map; `"*"` is the default; a value not in the map is reported |
+| `lookup` | replaces the value through a resource with `x-lookup` |
+| `case` | `upper` or `lower` |
+| `scale`, `offset` | `v × scale + offset` |
+| `unit` | the source's unit (UCUM); converted to the field's `unit` |
+| `round` | decimals to keep (integers are rounded) |
+
+Text such as `"2,198lb"` or `"997 kg"` parses as a number.
+
+### Lookups
+A resource with `x-lookup: {records, key, value}` (pointers) is a cross-reference table, for example an ID map between two systems; with no `key`, the object at `records` (or the whole file or `data`) is used as `{from: to}` directly.
+
+### Statements (`claims`)
+For each field of each row, every source value becomes part of a statement:
+
+```json
+"elev": [
+ {"value": 1200, "rank": "preferred", "refs": [{"source": "network-a", "record": "ST-001", "field": "/elev_m", "original": 1200, "retrieved": "2026-12-01"}]},
+ {"value": 1219, "rank": "normal", "refs": [{"source": "network-b", "record": "st-001", "field": "/elevation_ft", "original": "4000", "retrieved": "2026-12-03"}]}
+]
+```
+
+Values that are the same (see `tolerance`) share one statement with several references, as in Wikidata. The preferred statement is the shown value. Values listed in `x-merge.deprecated` (`source`, `field`, optional `key` and `value`, and a `reason`) are ranked deprecated: shown struck through with the reason, never chosen, never a disagreement. The details panel lists every statement and reference. From the statements `merge.js` also fills `src` (with source ids), `chk`, `dis`/`disShown` (when more than one non-deprecated statement remains) and the status.
+
+### Survivorship
+`x-merge.survivorship` and `survivorship.fields[name]`:
+- `rules`: tie-breakers in order, from `fresh` (not stale), `priority`, `recency` (latest retrieved), `majority` (most references), `completeness` (the source that gave the most values for the row). Default `["fresh", "priority", "recency"]`, which is IRE reconciliation: source priority, with stale data losing.
+- In data fusion terms (Bleiholder & Naumann): `priority` is "trust your friends", `recency` is "keep up to date", `majority` is "cry with the wolves" (vote), `completeness` prefers the most complete source, and `fresh` drops stale values first. Averaging ("meet in the middle") is not offered: a shown value always comes from a source.
+- `priority`: `{sourceId: number}`, lower wins; per field it overrides the sources' `x-priority` (for example: prefer the inventory system for serial numbers but the monitoring tool for IP address). Sources not in the map rank after those in it.
+- `maxAgeDays` (overrides `x-staleDays`), `tolerance` (a number, or `"2%"`; default: the same at display precision), `compare: "ci"`, `flag: false` (never mark a disagreement).
+
+### PROV-O export
+`--prov` writes JSON-LD with the PROV-O vocabulary:
+- each source is a `prov:Entity` with `prov:atLocation` and `prov:generatedAtTime` (its retrieved date);
+- a source with `x-fetch` was `prov:wasGeneratedBy` a fetch `prov:Activity` (start and end times, `prov:used` its endpoints, method and arguments) that `prov:wasAssociatedWith` the client as a `prov:SoftwareAgent`, so the chain runs from the site to the shown cell;
+- the merge run is a `prov:Activity` that `prov:used` every source;
+- each source record is an entity that `prov:hadPrimarySource` its source; each source value is an entity with `prov:value` (the original), `prov:wasDerivedFrom` its record, and its rank;
+- each shown cell is an entity `prov:wasGeneratedBy` the run and `prov:wasDerivedFrom` the values in the preferred statement;
+- deprecated values carry `prov:invalidatedAtTime` and the reason.
+
+The page keeps the compact `claims` form; full PROV-O for every cell would make it several times larger.
+
+### Report
+Per source: records read and matched, records whose key could not be mapped, duplicate keys, value problems (`not a number`, `value not in map`, `not in lookup`, with samples) and every unmapped source field, with counts and a sample. Plus disagreements per field and the number of deprecated values.
+
+## Check against ServiceNow CMDB 360 (Multisource CMDB)
+
+| CMDB 360 | Here |
+|---|---|
+| A discovery source | a source resource; its `name` is the id |
+| A CI reported by several discovery sources | a row matched on the primary key across sources |
+| `cmdb_multisource_data`: one record per CI and discovery source with the values it proposed | the references in `claims`, one per source and field |
+| `sys_object_source`: which source reported the CI, its id there, when | `src`, the references' `record` and `retrieved`, `chk` |
+| IRE reconciliation rules: priority per discovery source per class and attribute (lower wins) | `x-priority`, `survivorship.fields[name].priority` |
+| Data refresh (staleness) rules | `x-staleDays`, `maxAgeDays`, rule `fresh` |
+| Dynamic reconciliation ("last reported", "most reported") | rules `recency`, `majority` |
+| The value written to the CI | the preferred statement |
+
+A table of one CI's per-source values and the reconciled value can be built from `cmdb_multisource_data` by giving each discovery source its own resource (its records filtered to that source, the key the CI's `sys_id`). Doing that against a live instance is a follow-up for `poc/servicenow`.
+
+## Column flags as annotations
+
+| Flag | Closest standard |
+|---|---|
+| `l` | Table Schema `title`, OData `Common.Label`, CDS `@title` |
+| `tip` | `description`, `Core.Description` |
+| `n`, `int` | `type: number` / `integer` |
+| `sel` | `Common.ValueList` |
+| `dh` | `UI.Hidden` |
+| `idCols` | `primaryKey`, `UI.HeaderInfo` |
+| `wide`, `heat`, `tags`, `presets`, `badge` | none; kept under `x-table` |
+| unit in the label | field `unit` (UCUM), OData `Measures.Unit` |
+
+## Not done yet (follow-ups)
+- Read OData `$metadata` or CDS into Table Schema fields.
+- Build a table from `cmdb_multisource_data` in the ServiceNow PoC.
+- Show statements in the Compare view and the JSON export.
+- Survivorship per class when one table mixes classes.
+- Formula fields computed after the merge.
+- Show the unit from `unit` instead of writing it in the title.
