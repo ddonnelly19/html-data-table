@@ -101,6 +101,7 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 .dnav{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mute)}
 .dnav button,.cbox button,#cmpbar button{font:inherit;font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--ink);cursor:pointer}
 .dtab,.ctab{border-collapse:collapse;width:100%;font-size:13px}
+.srcv tr.diff th{box-shadow:inset 3px 0 #ae3ec9}.srcv td.srcv-preferred{background:rgba(47,158,68,.08)}.srcv td.srcv-none{color:var(--mute)}
 .dtab th,.dtab td,.ctab th,.ctab td{padding:5px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal}
 .dtab th{color:var(--mute);font-weight:500;width:42%}.dtab tr.dhid{opacity:.6}
 .dtab a,.ctab a{color:var(--acc);text-decoration:none}
@@ -527,7 +528,7 @@ function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  const pos=window._shown.findIndex(x=>rowKey(x)===k);
  dp.innerHTML=`<div class="dhead"><div><div class="dtitle">${titleOf(d)[0]}</div><div class="dsub">${titleOf(d)[1]}</div></div><button data-a="x" title="Close (Esc)">×</button></div>
  <div class="dnav"><button data-a="prev" ${pos<=0?"disabled":""}>‹ Prev</button><span>${pos<0?"not in current filter":(pos+1)+" of "+window._shown.length}</span><button data-a="next" ${pos<0||pos>=window._shown.length-1?"disabled":""}>Next ›</button>
- <label style="margin-left:auto"><input type="checkbox" data-a="cmp" ${cmp.has(k)?"checked":""}> Compare</label></div>
+ ${d.claims?`<button data-a="srcv" title="Every source's value for each field, side by side, with why the shown value won">Source values</button>`:""}<label style="margin-left:auto"><input type="checkbox" data-a="cmp" ${cmp.has(k)?"checked":""}> Compare</label></div>
  <table class="dtab">${COLS.map(c=>`<tr class="${hidden.has(c.k)?"dhid":""}"><th>${esc(c.l)}${hidden.has(c.k)?' <span title="Hidden in the table">◌</span>':""}</th><td>${fmtVal(c,d)}${provNote(c,d)}</td></tr>`).join("")}</table>`;
  dp.classList.add("open");markRows()}
 // Per-value statements (d.claims = {colKey: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}], reason}]}, from merge.js)
@@ -538,7 +539,30 @@ function provNote(c,d){const C=d.claims&&d.claims[c.k];if(!Array.isArray(C)||!C.
   (x.refs||[]).map(r=>`<br>&nbsp;&nbsp;${esc(`${N[r.source]||r.source}${r.record!=null&&r.record!==""?" #"+r.record:""}${ptr(r.field)}${r.original!=null&&r.original!==""?" = "+(typeof r.original==="object"?JSON.stringify(r.original):r.original):""}${r.retrieved?" ("+r.retrieved+")":""}`)}`).join("")+`</div>`).join("")}</div>`}
 function closeDetail(){detKey=null;dp.classList.remove("open");markRows()}
 function step(n){const pos=window._shown.findIndex(x=>rowKey(x)===detKey);const nx=window._shown[pos+n];if(nx){openDetail(rowKey(nx));const tr=ensureRow(pos+n);if(tr)tr.scrollIntoView({block:"nearest"})}}
-dp.addEventListener("click",e=>{const a=e.target.dataset.a;if(a==="x")closeDetail();else if(a==="prev")step(-1);else if(a==="next")step(1)});
+dp.addEventListener("click",e=>{const a=e.target.dataset.a;if(a==="x")closeDetail();else if(a==="prev")step(-1);else if(a==="next")step(1);else if(a==="srcv")openSrcView(detKey)});
+// Source values: fields × sources for one row, from its claims (merge.js), with the shown value and why it won
+const WHY={priority:"Source priority",majority:"Most sources agree",fresh:"Other values are stale",recency:"Most recently fetched",completeness:"Most complete source",
+ trust:"Highest trust",order:"Tie: first source in the list",agree:"All sources agree",single:"Only one source",formula:"Computed"};
+let srcvKey=null;
+function openSrcView(k){const d=BYKEY.get(k);if(!d||!d.claims)return;srcvKey=k;const N=(META&&META.sourceIds)||{};
+ const only=document.getElementById("srcvdiff")?.checked;
+ const used=new Set();Object.values(d.claims).forEach(C=>C.forEach(x=>(x.refs||[]).forEach(r=>used.add(r.source))));
+ const S=[...Object.keys(N).filter(s=>used.has(s)),...[...used].filter(s=>!(s in N))];
+ const fv=(c,v)=>v==null?"—":typeof v==="number"?(c.int||Number.isInteger(v)?v.toLocaleString("en-US"):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
+ const rows=COLS.filter(c=>Array.isArray(d.claims[c.k])&&d.claims[c.k].length).map(c=>{const C=d.claims[c.k],live=C.filter(x=>x.rank!=="deprecated");
+  if(only&&live.length<2&&live.length===C.length)return "";
+  const win=C.find(x=>x.rank==="preferred"),w=win&&win.why,first=win&&win.refs&&win.refs[0];
+  const lab=f=>String(f).replace(/\{([^}]+)\}/g,(_,n)=>(COLS.find(x=>x.k===n.trim())||{}).l||n),dep=C.length>live.length;
+  const why=!win?"No value":w==="formula"?"Computed: "+esc(lab(win.formula)):(w==="single"&&dep?"Other values deprecated":esc(WHY[w]||w||""))+(w&&!["agree","single","formula"].includes(w)&&first?" → "+esc(N[first.source]||first.source):"");
+  const cell=s=>{const hits=C.flatMap(x=>(x.refs||[]).filter(r=>r.source===s).map(r=>[x,r]));if(!hits.length)return `<td class="srcv-none">—</td>`;
+   return `<td class="srcv-${esc(hits[0][0].rank)}">`+hits.map(([x,r])=>{const v=fv(c,x.value),o=r.original!=null&&String(r.original)!==String(x.value)?` <span class="dnote" title="As the source gave it">(${esc(typeof r.original==="object"?JSON.stringify(r.original):r.original)})</span>`:"";
+    return `${x.rank==="preferred"?"✓ ":x.rank==="deprecated"?"✗ ":""}${x.rank==="deprecated"?`<s>${esc(v)}</s>`:esc(v)}${o}${r.stale?' <span class="tag" title="Older than its staleness limit">stale</span>':""}${x.rank==="deprecated"&&x.reason?`<div class="dnote">${esc(x.reason)}</div>`:""}`}).join("<br>")+"</td>"};
+  return `<tr class="${live.length>1?"diff":""}"><th>${esc(c.l)}</th><td><b>${d[c.k]==null||d[c.k]==="—"?"—":esc(fv(c,d[c.k]))+(c.unit&&c.n?" "+esc(c.unit):"")}</b></td>${S.map(cell).join("")}<td class="dnote">${why}</td></tr>`}).join("");
+ const dates=S.map(s=>{let r=null;Object.values(d.claims).some(C=>C.some(x=>(x.refs||[]).some(y=>y.source===s&&(r=y))));return r&&r.retrieved?`<div class="dsub">${esc(r.retrieved)}</div>`:""});
+ cmpModal.querySelector(".cbox").innerHTML=`<div class="dhead"><div><div class="dtitle">Source values: ${titleOf(d)[0]}</div><div class="dsub">${titleOf(d)[1]}</div></div><label style="margin-left:auto;margin-right:12px;font-size:13px"><input type="checkbox" id="srcvdiff" ${only?"checked":""}> Only fields where sources differ</label><button data-a="x" title="Close (Esc)">×</button></div>
+ <div class="cscroll"><table class="ctab srcv"><thead><tr><th>Field</th><th>Shown</th>${S.map((s,i)=>`<th>${esc(N[s]||s)}${dates[i]}</th>`).join("")}<th>Why</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="dnote" style="padding:8px 14px">✓ the shown value, ✗ deprecated (never shown). Values are converted to the column's unit; the source's own text is in brackets. Purple rows: the sources disagree.</div>`;
+ cmpModal.classList.add("open")}
 dp.addEventListener("change",e=>{if(e.target.dataset.a==="cmp")toggleCmp(detKey,e.target.checked)});
 tb.addEventListener("click",e=>{if(e.target.closest("a,input,button"))return;if(String(getSelection()))return;const tr=e.target.closest("tr[data-k]");if(!tr)return;
  tr.dataset.k===detKey?closeDetail():openDetail(tr.dataset.k)});
@@ -559,7 +583,7 @@ document.getElementById("cmpgo").onclick=()=>{drawCmp();cmpModal.classList.add("
 document.getElementById("cmpclr").onclick=()=>{cmp.clear();markRows();if(typeof syncHash==="function")syncHash()};
 cmpModal.addEventListener("click",e=>{if(e.target===cmpModal||e.target.dataset.a==="x")cmpModal.classList.remove("open");
  if(e.target.dataset.rm)toggleCmp(e.target.dataset.rm,false)});
-cmpModal.addEventListener("change",e=>{if(e.target.id==="cmpdiff"||e.target.id==="cmpst")drawCmp()});
+cmpModal.addEventListener("change",e=>{if(e.target.id==="cmpdiff"||e.target.id==="cmpst")drawCmp();else if(e.target.id==="srcvdiff")openSrcView(srcvKey)});
 function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);const only=document.getElementById("cmpdiff")?.checked;
  const hasCl=items.some(d=>d.claims),stEl=document.getElementById("cmpst"),showSt=hasCl&&(stEl?stEl.checked:true);  // statements under each value
  const rows=COLS.filter(c=>!c.src).map(c=>{const vals=items.map(d=>d[c.k]);const same=vals.every(v=>JSON.stringify(v)===JSON.stringify(vals[0]));if(only&&same)return "";

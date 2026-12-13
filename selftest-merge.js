@@ -47,6 +47,7 @@ ok('units: UCUM codes shown as symbols, a title that already has the unit is lef
  fs2.find(f=>f.name==='elev')['x-formula']='{chill} + {nope}';fs2.find(f=>f.name==='chill')['x-formula']='{temp} *';bad.resources[0]['x-map'].fields.chill='/x';
  let m='';try{checkPackage(bad)}catch(x){m=x.message}
  ok('checkPackage: formula errors (unknown field, later field, syntax, also mapped)',/\{nope\} is not a field/.test(m)&&/\{chill\} must come before elev/.test(m)&&/x-formula: unexpected end/.test(m)&&/maps chill, which is a formula field/.test(m),m)}
+ok('statements say why the shown value won',by['ST-001'].claims.elev[0].why==='priority'&&by['ST-002'].claims.name[0].why==='agree'&&by['ST-003'].claims.name[0].why==='single'&&!by['ST-001'].claims.elev[1].why);
 ok('merged output passes validation',validate(spec,rows).errors.length===0,validate(spec,rows).errors.join('; '));
 const P=res.prov(),G=P['@graph'],byId=Object.fromEntries(G.map(x=>[x['@id'],x]));
 const cell=byId['urn:hdt:cell:stations:ST-001:elev'],val=byId['urn:hdt:value:network-a:ST-001:elev'];
@@ -83,7 +84,7 @@ ok('source priority: lower number wins',r.rows[0].disShown.w==='New');
 m=base();m.resources[1]['x-priority']=10;out(m).survivorship={fields:{w:{priority:{old:1}}}};r=merge(m);
 ok('per-field priority overrides the source priority',r.rows[0].disShown.w==='Old');
 m=base();m.resources[0]['x-staleDays']=30;r=merge(m);
-ok('per-source staleness: a stale value loses to a fresh one',r.rows[0].disShown.w==='New');
+ok('per-source staleness: a stale value loses to a fresh one, and its reference says stale',r.rows[0].disShown.w==='New'&&r.rows[0].claims.w[0].why==='fresh'&&r.rows[0].claims.w[1].refs[0].stale===true);
 m=base();out(m).from=['new','old','third'];out(m).survivorship={rules:['majority','priority']};r=merge(m);
 ok('majority rule: the value two sources agree on wins',r.rows[0].w===1000&&r.rows[0].claims.w[0].refs.length===2);
 m=base();out(m).from=['third','old'];out(m).survivorship={rules:['completeness']};m.resources[2].data[0].w=999;r=merge(m);
@@ -138,6 +139,15 @@ ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.er
  {const[dl]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>document.getElementById('json').click())]);
   const j=JSON.parse(fs.readFileSync(await dl.path(),'utf8')),r1=j.find(r=>r.Station==='ST-001'),st=r1&&r1.Statements&&r1.Statements['Elevation (m)'];
   ok('JSON export includes statements with source titles',!!st&&st[0].rank==='preferred'&&st[0].refs[0].sourceTitle==='Network A'&&st[1].refs[0].field==='/elevation_ft',JSON.stringify(r1).slice(0,300))}
+  await page.evaluate(()=>{document.getElementById('cmpm').classList.remove('open');openDetail('ST-001')});
+ await page.click('#detail [data-a="srcv"]');
+ t=await page.locator('#cmpm .cbox').innerText();
+ {const elev=t.split('\n').find(l=>/^Elevation/.test(l))||'';
+  ok('source values: fields × sources, the shown value, original text and why',/Network A\s+2026-12-01/.test(t)&&/Network B\s+2026-12-03/.test(t)&&/✓ 1,200/.test(elev)&&/1,219 \(4000\)/.test(elev)&&/Source priority → Network A/.test(elev)&&/All sources agree/.test(t),elev)}
+ await page.locator('#srcvdiff').check();t=await page.locator('#cmpm tbody').innerText();
+ ok('source values: only fields where sources differ',/^Elevation/.test(t)&&!/^Name/m.test(t)&&t.trim().split('\n').length===1,t);
+ await page.evaluate(()=>openSrcView('ST-004'));t=await page.locator('#cmpm tbody').innerText();
+ ok('source values: a deprecated value is struck through with its reason, even when the rest agree',/Mean Temperature[^\n]*✗ 16\.4/.test(t.replace(/\n(?!Mean|Elev|Wind|Name|Kind|Station)/g,' '))&&/direct sun/.test(t)&&/Other values deprecated/.test(t),t);
  await browser.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
