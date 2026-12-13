@@ -23,7 +23,7 @@ function validate(spec,rows){
     if(c.dec!=null&&!Number.isInteger(c.dec))E.push(at+': dec must be a whole number');
     if(c.money!=null&&!(c.money===1||c.money===true||isStr(c.money)))E.push(at+': money must be 1 or a unit string');
     if(c.tags!=null&&!(Array.isArray(c.tags)&&c.tags.every(isStr)))E.push(at+': tags must be a list of names');
-    for(const k of['link','tip'])if(c[k]!=null&&!isStr(c[k]))E.push(`${at}: ${k} must be a string`);
+    for(const k of['link','tip','unit'])if(c[k]!=null&&!isStr(c[k]))E.push(`${at}: ${k} must be a string`);
     if(c.badge!=null&&!(isObj(c.badge)&&isStr(c.badge.t)))E.push(at+': badge must be {t, tip}');
     if(c.n&&c.sel)W.push(at+': n and sel together; numbers get range filters, not a choice list');
   });

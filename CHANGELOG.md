@@ -6,10 +6,13 @@ When the template or skill changes in a release, raise the version in `.claude-p
 
 ### Added
 - `merge.js`: builds one table from several sources described as a Frictionless Data Package v2 (one resource per source, named by its unique id; the merged table's Table Schema with UCUM units; `x-map` field mappings with renames, value maps, lookups and unit conversion; `x-merge` survivorship rules: priority, recency, majority, completeness, staleness, per-field priorities and deprecated values). Every value is kept as a Wikidata-style statement (`claims`) with references; `--prov` exports W3C PROV-O JSON-LD, including how each source was fetched (`x-fetch`: client, method, endpoints, times, as a fetch activity by a software agent); unmapped source fields are reported. Design note: `docs/data-model.md`; example: `examples/multisource/`; schema: `schema/datapackage-merge.schema.json`.
+- Formula fields (`x-formula` on a merged field): computed after the merge from earlier fields, with a safe arithmetic parser; the statement and PROV-O name the inputs (#74).
+- Survivorship rules per class (`survivorship.classes`: the row's value of a class field picks its own priorities and rules, as IRE does per CI class) (#73).
 - Survivorship `trust` rule with trust that decays with age (`x-trust` per source, `trust` maps per field, `decay: {halfLifeDays, min}`), as in Informatica MDM (#72).
 - `build.js` validates the spec and rows (`validate.js`) and lists every problem before building.
-- Details panel: each value lists its statements and references when the row has `claims`.
+- Details panel: each value lists its statements and references when the row has `claims`. The compare view shows them under each value (Statements checkbox), and the JSON export adds a `Statements` object per row (#70).
 - `disShown` can name the shown source per column (`{col: source}`).
+- Column `unit`: shown after the header label and after values in the details panel and compare view; `merge.js` fills it from the field's UCUM unit as a symbol (#69).
 
 ### Changed
 - The skill is distributed as a Claude Code plugin installed from this repo (`/plugin marketplace add ddonnelly19/html-data-table`); the README has install, update and uninstall steps. There is no separate claude.ai copy of the skill any more.
