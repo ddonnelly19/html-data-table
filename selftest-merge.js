@@ -2,7 +2,7 @@
 // Self-test for merge.js (Data Package input, mapping, UCUM units, survivorship, statements, PROV-O, report) and
 // validate.js, then the merged example page in a browser.
 // Usage: node selftest-merge.js   (needs Playwright, like selftest.js)
-const path=require('path'),fs=require('fs'),os=require('os'),url=require('url');
+const path=require('path'),fs=require('fs'),os=require('os'),url=require('url'),cp=require('child_process');
 const {merge,convert,unit,parseCSV,checkPackage}=require('./merge.js');
 const {validate}=require('./validate.js');
 const {build}=require('./build.js');
@@ -148,6 +148,23 @@ ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.er
  ok('source values: only fields where sources differ',/^Elevation/.test(t)&&!/^Name/m.test(t)&&t.trim().split('\n').length===1,t);
  await page.evaluate(()=>openSrcView('ST-004'));t=await page.locator('#cmpm tbody').innerText();
  ok('source values: a deprecated value is struck through with its reason, even when the rest agree',/Mean Temperature[^\n]*✗ 16\.4/.test(t.replace(/\n(?!Mean|Elev|Wind|Name|Kind|Station)/g,' '))&&/direct sun/.test(t)&&/Other values deprecated/.test(t),t);
+ // data management page
+ {const {manage}=require('./manage.js'),mf=path.join(path.dirname(file),'manage.html');fs.writeFileSync(mf,manage(pkg,res,{tableHref:'stations.html'}));
+  await page.goto(url.pathToFileURL(mf).href);
+  const txt=sel=>page.locator(sel).innerText();
+  const src=await txt('#t-sources'),map=await txt('#t-mapping'),un=await txt('#t-unmapped'),con=await txt('#conflicts'),dep=await txt('#t-deprecated');
+  ok('manage: sources with priority, fetch info, records and matches',/network-a\s+Network A\s+10\b/.test(src)&&/station-export 1\.4\.0 · GET \/v1\/stations/.test(src)&&/network-b[\s\S]*not recorded/.test(src),src.slice(0,300));
+  ok('manage: field mapping (fields × sources) with rows filled, and formulas',/\/elevation_ft · from \[ft_i\]\s+4 of 5 rows/.test(map)&&/Mean Wind[\s\S]*not mapped[\s\S]*3 of 5 rows/.test(map)&&/= round\(13\.12/.test(map),map.slice(0,400));
+  ok('manage: field mapping shows column tags',/Mean Wind\s+wind\s+number · km\/h\s+Weather/.test(map)&&/Kind\s+kind\s+string\s+Site/.test(map),map.slice(0,400));
+  ok('manage: unmapped fields, conflicts with why, deprecated values with reason',/network-a\s+\/owner\s+4\s+Parks/.test(un)&&/1 value where sources disagree, in 1 row/.test(con)&&/ST-001[\s\S]*Elevation[\s\S]*✓ 1,200 \(Network A\)[\s\S]*1,219 \(Network B\)[\s\S]*source priority → Network A/.test(con)&&/ST-004[\s\S]*Mean Temperature\s+Network B\s+16\.4\s+61\.5\s+Sensor sat in direct sun/.test(dep),con+' | '+dep);
+  ok('manage: links back to the table; no script errors',await page.evaluate(()=>document.querySelector('header a').getAttribute('href'))==='stations.html'&&!errors.length,errors.join('; '));
+  await page.click('#t-sources th:nth-child(3)');await page.click('#t-sources th:nth-child(3)');
+  ok('manage: click a header to sort',(await txt('#t-sources tbody tr:first-child')).startsWith('network-b'));
+  await page.fill('#q','owner');
+  ok('manage: the filter box filters every table',await page.evaluate(()=>[...document.querySelectorAll('tbody tr')].filter(tr=>!tr.hidden).length)===1);
+  fs.mkdirSync(path.join(path.dirname(file),'m'),{recursive:true});
+  const cli=cp.execFileSync(process.execPath,[path.join(__dirname,'merge.js'),path.join(dir,'datapackage.json'),path.join(path.dirname(file),'cli.html'),'--manage',path.join(path.dirname(file),'m','cli-manage.html')]).toString();
+  ok('merge.js --manage writes the page and links the table to it',/wrote .*cli-manage\.html/.test(cli)&&/<a href="m\/cli-manage\.html">Data management<\/a>/.test(fs.readFileSync(path.join(path.dirname(file),'cli.html'),'utf8'))&&/href="\.\.\/cli\.html"/.test(fs.readFileSync(path.join(path.dirname(file),'m','cli-manage.html'),'utf8')))}
  await browser.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
