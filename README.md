@@ -41,13 +41,17 @@ node selftest.js out.html --shots shots/
 GitHub Actions runs `npm run test:ci` on every push and pull request and uploads the screenshots as the `selftest-shots` artifact. A second job runs the same tests in Firefox and WebKit (`HDT_BROWSER=firefox npm run test:browsers`). PDF output is only checked in Chromium.
 `spec.json` holds the title, subtitle, notes, `config` and `cols`; `data.json` is a list of row objects. Field reference: see [`SKILL.md`](SKILL.md).
 
-## As a Claude skill
-As a Claude Code plugin (the repo is its own marketplace; the skill, template and build script install together):
+## As a Claude Code plugin
+The repo is its own plugin marketplace, so the skill installs straight from GitHub, with `template.html`, `build.js` and the self-tests beside it:
 ```
 /plugin marketplace add ddonnelly19/html-data-table
 /plugin install html-data-table@html-data-table
 ```
-The repo is private, so this needs GitHub access (for example `gh auth login`). Or copy this folder to `~/.claude/skills/html-data-table/`, or upload `SKILL.md` as a claude.ai skill.
+Claude then uses the skill on its own when you ask for an HTML data table, or you can call it as `/html-data-table:html-data-table`. To get a newer release, run `/plugin marketplace update html-data-table` (the plugin is pinned to the `version` in `.claude-plugin/plugin.json`, so changes reach installs when a release raises it). Remove it with `/plugin uninstall html-data-table@html-data-table`.
+
+The build script needs only Node. The self-test also needs Playwright and axe-core, which a plugin install doesn't include; run `npm install` and `npx playwright install chromium` in a clone of this repo to use it.
+
+Without the plugin system, copy this folder to `~/.claude/skills/html-data-table/`. The plugin in this repo is the source of the skill; there is no separate claude.ai copy to keep in sync.
 
 ## License
 MIT
