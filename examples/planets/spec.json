@@ -8,15 +8,6 @@
    "name"
   ],
   "fileName": "planets",
-  "presets": {
-   "Overview": [
-    "name",
-    "type",
-    "dia",
-    "dist",
-    "temp"
-   ]
-  },
   "status": {
    "col": "status",
    "colors": [
@@ -38,6 +29,9 @@
   "compareMax": 4,
   "rowNoun": "bodies",
   "tags": {
+   "Overview": {
+    "tip": "The main columns"
+   },
    "Physical": {
     "tip": "Size, gravity and temperature"
    },
@@ -60,19 +54,25 @@
    },
    {
     "label": "Overview columns only",
-    "preset": "Overview"
+    "tag": "Overview"
    }
   ]
  },
  "cols": [
   {
    "k": "name",
-   "l": "Name"
+   "l": "Name",
+   "tags": [
+    "Overview"
+   ]
   },
   {
    "k": "type",
    "l": "Type",
-   "sel": 1
+   "sel": 1,
+   "tags": [
+    "Overview"
+   ]
   },
   {
    "k": "status",
@@ -88,6 +88,7 @@
    "n": 1,
    "int": 1,
    "tags": [
+    "Overview",
     "Physical"
    ]
   },
@@ -114,6 +115,7 @@
    "l": "Distance from Sun (10⁶ km)",
    "n": 1,
    "tags": [
+    "Overview",
     "Orbit"
    ]
   },
@@ -131,6 +133,7 @@
    "n": 1,
    "int": 1,
    "tags": [
+    "Overview",
     "Physical"
    ]
   },

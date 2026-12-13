@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fill template.html with a spec and data.  node build.js spec.json data.json out.html
-// spec.json: {title, subtitle, notes (HTML), links: [{href, text, tip, newTab}] (buttons beside the title), config: {key, idCols, fileName, presets, tags: {name: {tip, color}}, status: {col, colors: [[regex, color]]}, freeze, compareMax, rowNoun},
+// spec.json: {title, subtitle, notes (HTML), links: [{href, text, tip, newTab}] (buttons beside the title), config: {key, idCols, fileName, presets (deprecated: read as tags), tags: {name: {tip, color}}, status: {col, colors: [[regex, color]]}, freeze, compareMax, rowNoun},
 //             cols: [...], meta: {asOf, sources: {name: date}}}   data.json: list of row objects.
 // Both are checked first (validate.js); problems are listed and the build stops. merge.js makes both from several sources.
 const fs=require('fs'),path=require('path');

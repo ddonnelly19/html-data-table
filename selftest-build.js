@@ -25,6 +25,15 @@ ok('only the template closes the script',html.split('</script>').length===2);
  ok('group:false shows whole numbers without a separator',cells.includes('2016')&&!cells.includes('2,016')&&cells.includes('12,345'),cells.join(' | '));
  await page.click('#t tbody tr:first-child td:first-child');
  ok('group:false in the details panel',(await page.locator('#detail').innerText()).includes('2016'));
+ // presets (deprecated) are read as tags: a picker tag of the same name, merged with column tags; toggles may name a preset or a tag
+ const f3=path.join(path.dirname(file),'presets.html');
+ fs.writeFileSync(f3,build({title:'Presets',notes:'',config:{key:'pre',idCols:['id'],presets:{Short:['a'],Both:['b']},toggles:[{label:'Old',preset:'Short'},{label:'New',tag:'Both'}]},cols:[{k:'id',l:'Id'},{k:'a',l:'A'},{k:'b',l:'B'},{k:'c',l:'C',tags:['Both']}]},[{id:'x',a:'1',b:'2',c:'3'}]));
+ await page.goto(url.pathToFileURL(f3).href);
+ ok('presets show as tags (merged with column tags of the same name)',await page.evaluate(()=>JSON.stringify(SPEC_TAGS.Short)==='["a"]'&&JSON.stringify(SPEC_TAGS.Both)==='["b","c"]'&&!!document.querySelector('#cols button[data-t="Short"]')&&!document.querySelector('#cols [data-p]')));
+ await page.check('#toggles input[data-t="0"]');
+ ok('a toggle naming a preset shows that tag plus the identity columns',await page.evaluate(()=>COLS.filter(c=>!hidden.has(c.k)).map(c=>c.k).join()==='id,a'));
+ await page.check('#toggles input[data-t="1"]');
+ ok('a toggle naming a tag shows only that tag',await page.evaluate(()=>COLS.filter(c=>!hidden.has(c.k)).map(c=>c.k).join()==='id,b,c'&&!document.querySelector('#toggles input[data-t="0"]').checked));
  await browser.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
