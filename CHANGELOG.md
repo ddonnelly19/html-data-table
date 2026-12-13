@@ -9,6 +9,7 @@ When the template or skill changes in a release, raise the version in `.claude-p
 
 ### Added
 - Quick filter toggles show how many rows each would give with the other active filters, and a filter toggle can name a `group`: toggles in one group combine with OR, groups with AND. Grouped toggles are carried in named views and view links; old links still load. The planets example has a "Kind" group (#54).
+- Spec tags can be edited (✎) and hidden (×) in the column picker, like your own tags; changed tags are marked with *, **Reset tags** restores them, and the changes are saved per table and carried in named views and view links (#53).
 - Histogram and value breakdown without hovering: press ↓ on a focused header (↑/↓ move between bars, Enter filters, Esc closes and returns to the header), or tap a header on a touch screen (the popup has a Sort button; a second tap sorts). The popup is a labelled dialog with focusable bars (#55).
 - Column flag `group: false` (also `x-table.group` on a Table Schema field): whole numbers without a thousands separator, for years and ids, in cells, the details panel, compare, the summary row and the histogram (#89).
 

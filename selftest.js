@@ -232,6 +232,16 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  ok('user tag in view link',await p3.evaluate(()=>!!utags.Selftest&&JSON.parse(localStorage.getItem(CONFIG.key+'tags')||'{}').Selftest!==undefined));await c2.close();
  if(shots)await p.screenshot({path:path.join(shots,'tags.png')});
  await p.click('#cols button[data-x="Selftest"]');ok('delete tag',await p.evaluate(()=>!utags.Selftest&&!document.querySelector('#cols button[data-t="Selftest"]')&&!location.hash.includes('Selftest')));
+ // spec tags: edit (saved as an override, marked), hide, carried in a view link, Reset tags restores both
+ if(st1){const add=await p.evaluate(t=>COLS.find(c=>!SPEC_TAGS[t].includes(c.k)&&!c.src)?.k,st1);
+  await p.click(`#cols button[data-e="${st1}"]`);if(add)await p.check(`#cols input[data-k="${add}"]`);await p.click('#tdone');
+  ok('edit a spec tag: saved as an override and marked',!add||await p.evaluate(([t,k])=>tagCols(t).includes(k)&&!SPEC_TAGS[t].includes(k)&&!!document.querySelector(`#cols .tagb.over button[data-t="${t}"] .tov`)&&!!document.getElementById('treset'),[st1,add]));
+  await p.click(`#cols button[data-h="${st1}"]`);
+  ok('hide a spec tag',await p.evaluate(t=>thide.has(t)&&!document.querySelector(`#cols button[data-t="${t}"]`)&&/1 hidden/.test(document.getElementById('treset').textContent),st1));
+  const lh=await p.evaluate(()=>location.href);const c3=await b.newContext();const p4=await c3.newPage();await p4.goto(lh);
+  ok('spec tag changes in view link',await p4.evaluate(([t,k])=>thide.has(t)&&(!k||tagCols(t).includes(k)),[st1,add]));await c3.close();
+  await p.click('#treset');
+  ok('Reset tags restores spec tags',await p.evaluate(t=>!thide.size&&!Object.keys(tover).length&&!!document.querySelector(`#cols button[data-t="${t}"]`)&&!document.getElementById('treset')&&!document.querySelector('#cols .tagb.over'),st1))}
  await p.click('#call');await p.keyboard.press('Escape');
  // multi-column sort: Shift+click adds keys; ties on the first key are ordered by the second; old single-key links load
  const ms=await p.evaluate(()=>{const a=COLS.findIndex(c=>c.sel&&!hidden.has(c.k)),b=COLS.findIndex((c,i)=>i!==a&&c.n&&!hidden.has(c.k));return [a,b]});
