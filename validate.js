@@ -39,7 +39,8 @@ function validate(spec,rows){
     else if(cfg.status)for(const[i,p]of cfg.status.colors.entries()){try{new RegExp(p[0])}catch(e){E.push(`config.status.colors[${i}]: bad regex ${p[0]}`)}}
     if(cfg.toggles!=null&&!Array.isArray(cfg.toggles))E.push('config.toggles: must be a list');
     else if(cfg.toggles){const known=new Set([...Object.keys(isObj(cfg.tags)?cfg.tags:{}),...Object.keys(isObj(cfg.presets)?cfg.presets:{}),...(Array.isArray(spec.cols)?spec.cols:[]).flatMap(c=>c&&Array.isArray(c.tags)?c.tags:[])]);
-      cfg.toggles.forEach((t,i)=>{const n=t&&(t.tag??t.preset);if(n!=null&&!known.has(n))W.push(`config.toggles[${i}]: "${n}" is not a tag (or preset)`)})}
+      cfg.toggles.forEach((t,i)=>{const n=t&&(t.tag??t.preset);if(n!=null&&!known.has(n))W.push(`config.toggles[${i}]: "${n}" is not a tag (or preset)`);
+        if(t&&t.group!=null&&(!isStr(t.group)||!t.filter))E.push(`config.toggles[${i}].group: must be a name, on a filter toggle`)})}
     if(cfg.layout!=null&&!['auto','table','cards'].includes(cfg.layout))E.push('config.layout: must be auto, table or cards');
   }
   const meta=spec.meta;

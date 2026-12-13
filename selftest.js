@@ -290,6 +290,16 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   await p.uncheck(sel);await p.waitForTimeout(150);const off=await p.evaluate(s=>!document.querySelector(s).checked,sel);
   ok('toggle '+t.label,changed&&kept&&off,t.filter?`${before.rows} -> ${on.rows} rows`:`${on.vis} columns`)}
  await p.click('#reset');
+ // toggle counts: each filter toggle shows how many rows ticking it would give; OR group: two toggles of one group give the union
+ const tc=await p.evaluate(()=>TOGGLES.filter(t=>t.filter).map(t=>[t.i,+document.querySelector(`#toggles input[data-t="${t.i}"]`).parentElement.querySelector('.tcnt').textContent.replace(/,/g,'')]));
+ for(const [i,n] of tc){await p.check(`#toggles input[data-t="${i}"]`);await p.waitForTimeout(100);const got=await p.evaluate(()=>window._shown.length);await p.click('#reset');ok(`toggle count ${i} matches the rows it gives`,got===n,`${n} vs ${got}`)}
+ const grp=await p.evaluate(()=>{const g={};TOGGLES.filter(t=>t.group).forEach(t=>(g[t.group]=g[t.group]||[]).push(t.i));return Object.values(g).find(x=>x.length>1)});
+ if(grp){const [a1,a2]=grp;await p.check(`#toggles input[data-t="${a1}"]`);const n1=await p.evaluate(()=>window._shown.length);await p.check(`#toggles input[data-t="${a2}"]`);
+  const both=await p.evaluate(([x,y])=>{const t1=TOGGLES[x],t2=TOGGLES[y];return {n:window._shown.length,want:DATA.filter(d=>tval(t1,d)||tval(t2,d)).length,cnt:+document.querySelector(`#toggles input[data-t="${y}"]`).parentElement.querySelector('.tcnt').textContent}},[a1,a2]);
+  ok('OR group: two toggles of one group show rows matching either',both.n===both.want&&both.n>n1,`${n1} -> ${both.n} (want ${both.want})`);
+  const gl=await p.evaluate(()=>location.href);const c4=await b.newContext();const p5=await c4.newPage();await p5.goto(gl);
+  ok('OR group in view link',await p5.evaluate(n=>window._shown.length===n&&document.querySelectorAll('#toggles input:checked').length===2,both.n));await c4.close();
+  await p.click('#reset');ok('Clear filters unticks grouped toggles',await p.evaluate(()=>!tgOn.size&&!document.querySelector('#toggles input:checked')))}
  // exports
  for(const id of ['csv','json','md']){await p.click('#exp summary');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)]);ok('export '+id,!!dl.suggestedFilename(),dl.suggestedFilename())}
  if(shots)await p.screenshot({path:path.join(shots,'table.png')});
