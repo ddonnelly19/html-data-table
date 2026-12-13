@@ -36,6 +36,8 @@ ok('blank values: null for numbers, no statements',by['ST-003'].wind===null&&!by
 ok('row sources and Last Checked',by['ST-001'].src.map(s=>s.id).join()==='network-a,network-b'&&by['ST-001'].chk==='2026-12-03'&&by['ST-003'].chk==='2026-12-01');
 ok('unmapped source fields are reported, ignored ones are not',report.sources['network-a'].unmapped.map(u=>u.field).join()==='/owner'&&!report.sources['network-b'].unmapped.length);
 ok('spec: columns from the schema, status and sources added, source ids in meta',spec.cols.map(c=>c.k).join()==='id,name,status,kind,elev,temp,wind,chill,src'&&spec.cols[4].int===1&&spec.meta.sources['Network B']==='2026-12-03'&&spec.meta.sourceIds['network-b']==='Network B');
+ok('units: UCUM codes shown as symbols, a title that already has the unit is left alone',spec.cols.find(c=>c.k==='elev').unit==='m'&&spec.cols.find(c=>c.k==='temp').unit==='°C'&&spec.cols.find(c=>c.k==='wind').unit==='km/h'&&
+  require('./merge.js').symbol('[mi_i]/h')==='mph'&&require('./merge.js').symbol('1')===''&&require('./merge.js').symbol('lb')==='lb');
 {const {parseFormula,evalFormula,checkPackage}=require('./merge.js');
  ok('formula field: computed after the merge from the shown values, rounded, with a statement naming its inputs',by['ST-001'].chill===2.7&&by['ST-001'].claims.chill[0].formula.includes('{wind}')&&by['ST-001'].claims.chill[0].inputs.join()==='temp,wind');
  ok('formula field: blank when an input is blank',by['ST-003'].chill===null&&!by['ST-003'].claims.chill);
@@ -103,12 +105,22 @@ ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.er
  await page.goto(url.pathToFileURL(file).href);
  ok('page loads without errors',!errors.length,errors.join('; '));
  ok('disagreement tooltip names the shown source',await page.evaluate(()=>/Shown: Network A 1,?200/.test(document.querySelector('#t td.dis').title)));
+ ok('header shows the unit once, with Unit in its tooltip',await page.evaluate(()=>{const th=[...document.querySelectorAll('#t thead tr.h th')].find(x=>/^Elevation/.test(x.textContent));return /^Elevation \(m\)/.test(th.textContent)&&/Unit: m/.test(th.title)}));
  await page.evaluate(()=>openDetail('ST-001'));
  let t=await page.locator('#detail').innerText();
- ok('details show each statement with its references',/✓ 1,200\s+Network A #ST-001 elev_m = 1200 \(2026-12-01\)/.test(t)&&/· 1,219\s+Network B #st-001 elevation_ft = 4000 \(2026-12-03\)/.test(t),t.slice(0,300));
- ok('details show how a formula field is computed',/Wind Chill \(°C\)\s+2\.7\s+✓ 2\.7 \(computed: round\(13\.12 \+ 0\.6215 \* Mean Temperature/.test(t),t.slice(t.indexOf('Wind Chill'),t.indexOf('Wind Chill')+120));
+ ok('details show each statement with its references, and the unit',/Elevation \(m\)\s+≠?1,200 m/.test(t)&&/✓ 1,200\s+Network A #ST-001 elev_m = 1200 \(2026-12-01\)/.test(t)&&/· 1,219\s+Network B #st-001 elevation_ft = 4000 \(2026-12-03\)/.test(t),t.slice(0,300));
+ ok('details show how a formula field is computed',/Wind Chill \(°C\)\s+2\.7 °C\s+✓ 2\.7 \(computed: round\(13\.12 \+ 0\.6215 \* Mean Temperature/.test(t),t.slice(t.indexOf('Wind Chill'),t.indexOf('Wind Chill')+120));
  await page.evaluate(()=>openDetail('ST-004'));t=await page.locator('#detail').innerText();
  ok('deprecated values show struck through with the reason',/✗ 16\.4 \(deprecated: Sensor sat in direct sun/.test(t)&&await page.evaluate(()=>!!document.querySelector('#detail .cl.deprecated s')),t.slice(0,300));
+ await page.evaluate(()=>{closeDetail();toggleCmp('ST-001',true);toggleCmp('ST-002',true);document.getElementById('cmpgo').click()});
+ t=await page.locator('#cmpm .cbox').innerText();
+ ok('compare shows statements under each value',/✓ 1,200\s+Network A #ST-001 elev_m = 1200/.test(t)&&await page.locator('#cmpst').isChecked(),t.slice(0,200));
+ await page.locator('#cmpst').uncheck();t=await page.locator('#cmpm .cbox').innerText();
+ ok('compare statements can be turned off',!/elev_m = 1200/.test(t)&&/1,200/.test(t));
+ await page.evaluate(()=>document.getElementById('cmpm').classList.remove('open'));
+ {const[dl]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>document.getElementById('json').click())]);
+  const j=JSON.parse(fs.readFileSync(await dl.path(),'utf8')),r1=j.find(r=>r.Station==='ST-001'),st=r1&&r1.Statements&&r1.Statements['Elevation (m)'];
+  ok('JSON export includes statements with source titles',!!st&&st[0].rank==='preferred'&&st[0].refs[0].sourceTitle==='Network A'&&st[1].refs[0].field==='/elevation_ft',JSON.stringify(r1).slice(0,300))}
  await browser.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

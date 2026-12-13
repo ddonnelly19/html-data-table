@@ -106,6 +106,7 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 .dtab a,.ctab a{color:var(--acc);text-decoration:none}
 .chip{display:inline-block;padding:0 6px;border-radius:4px;font-variant-numeric:tabular-nums}
 .dnote{color:var(--mute);font-size:12px;margin-top:2px}
+.unit{color:var(--mute)}
 /* compare */
 #cmpbar{position:fixed;left:50%;bottom:16px;transform:translate(-50%,150%);background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:8px 12px;display:flex;gap:10px;align-items:center;z-index:30;transition:transform .18s;font-size:13px}
 #cmpbar.open{transform:translate(-50%,0)}#cmpbar.warn{border-color:var(--warn)}#cmpbar.warn .cmsg{color:var(--warn)}
@@ -224,6 +225,7 @@ const DATA=__DATA__;
 const META=__META__;
 const CONFIG=__CONFIG__;
 const COLS=__COLS__;
+for(const c of COLS)if(c.unit&&!c.l.includes("("+c.unit+")"))c.l+=" ("+c.unit+")";  // unit: shown after the label once
 const K=s=>CONFIG.key+s,ID=CONFIG.idCols,STATUS=CONFIG.status&&CONFIG.status.col;
 const statusColor=v=>{for(const [re,col] of (CONFIG.status&&CONFIG.status.colors)||[])if(new RegExp(re).test(v))return col;return "#868e96"};
 const titleOf=d=>[esc(ID.slice(0,2).map(k=>d[k]).join(" ")),esc(ID.slice(2).map(k=>d[k]).join(" "))];
@@ -243,7 +245,7 @@ let utags=cleanTags((()=>{try{return JSON.parse(localStorage.getItem(K("tags"))|
 const saveTags=()=>localStorage.setItem(K("tags"),JSON.stringify(utags));
 const tagCols=t=>SPEC_TAGS[t]||utags[t]||[];
 const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>SPEC_TAGS[t].includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
-const thTitle=c=>[c.tip,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
+const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
 (function(){const saved=JSON.parse(localStorage.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
 let dragK=null;
 function buildHeader(){h.innerHTML="";f.innerHTML="";
@@ -422,7 +424,10 @@ document.getElementById("csv").onclick=()=>{const cols=COLS.filter(c=>!hidden.ha
  const lines=[cols.map(c=>q(c.l)).join(","),...window._shown.map(d=>cols.map(c=>q(val(d,c))).join(","))];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
 document.getElementById("json").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));
- const out=window._shown.map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});return o});
+ const out=window._shown.map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
+  // statements: every source value per column, with references (source id and title, record, field, original, retrieved)
+  if(d.claims){const N=(META&&META.sourceIds)||{},st={};cols.forEach(c=>{const C=d.claims[c.k];if(Array.isArray(C)&&C.length)st[c.l]=C.map(x=>({...x,refs:(x.refs||[]).map(r=>({...r,sourceTitle:N[r.source]||r.source}))}))});if(Object.keys(st).length)o.Statements=st}
+  return o});
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
 document.getElementById("md").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));const cell=v=>(v==null?"—":String(v)).replace(/\|/g,"\\|").replace(/[\r\n]+/g," ");
  const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>"["+s.n+"]("+s.u+")").join(", ");if(c.money&&v!=null)return money(c,v);if(c.n&&!c.int&&v!=null)return v.toFixed(c.dec??1);return v};
@@ -506,7 +511,8 @@ drawViews();
 const rowKey=d=>CONFIG.keyCol?String(d[CONFIG.keyCol]):ID.map(k=>d[k]).join("|");  // stable, unique row id
 const BYKEY=new Map(DATA.map(d=>[rowKey(d),d]));
 const cmp=new Set();const CMP_MAX=CONFIG.compareMax||4;let detKey=null;
-function fmtVal(c,d){const v=d[c.k];
+function fmtVal(c,d){const v=d[c.k],s=fmtVal0(c,d);return c.unit&&c.n&&!c.money&&v!=null&&v!=="—"&&v!==""?s+'<span class="unit"> '+esc(c.unit)+'</span>':s}
+function fmtVal0(c,d){const v=d[c.k];
  if(c.src)return v&&v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):"—";
  if(v==null||v==="—"||v==="")return '<span style="color:var(--mute)">—</span>';
  if(c.money)return money(c,v);
@@ -553,13 +559,14 @@ document.getElementById("cmpgo").onclick=()=>{drawCmp();cmpModal.classList.add("
 document.getElementById("cmpclr").onclick=()=>{cmp.clear();markRows();if(typeof syncHash==="function")syncHash()};
 cmpModal.addEventListener("click",e=>{if(e.target===cmpModal||e.target.dataset.a==="x")cmpModal.classList.remove("open");
  if(e.target.dataset.rm)toggleCmp(e.target.dataset.rm,false)});
-cmpModal.addEventListener("change",e=>{if(e.target.id==="cmpdiff")drawCmp()});
+cmpModal.addEventListener("change",e=>{if(e.target.id==="cmpdiff"||e.target.id==="cmpst")drawCmp()});
 function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);const only=document.getElementById("cmpdiff")?.checked;
+ const hasCl=items.some(d=>d.claims),stEl=document.getElementById("cmpst"),showSt=hasCl&&(stEl?stEl.checked:true);  // statements under each value
  const rows=COLS.filter(c=>!c.src).map(c=>{const vals=items.map(d=>d[c.k]);const same=vals.every(v=>JSON.stringify(v)===JSON.stringify(vals[0]));if(only&&same)return "";
   let hi=null;if(c.n&&!c.money){const nums=vals.filter(v=>typeof v==="number");if(nums.length>1&&new Set(nums).size>1)hi=Math.max(...nums)}
-  return `<tr class="${same?"same":""}"><th>${esc(c.l)}</th>${items.map(d=>`<td class="${hi!=null&&d[c.k]===hi?"hi":""}">${fmtVal(c,d)}</td>`).join("")}</tr>`}).join("");
+  return `<tr class="${same?"same":""}"><th>${esc(c.l)}</th>${items.map(d=>`<td class="${hi!=null&&d[c.k]===hi?"hi":""}">${fmtVal(c,d)}${showSt?provNote(c,d):""}</td>`).join("")}</tr>`}).join("");
  const srcRow=COLS.filter(c=>c.src).map(c=>`<tr><th>${esc(c.l)}</th>${items.map(d=>`<td>${fmtVal(c,d)}</td>`).join("")}</tr>`).join("");
- cmpModal.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Compare ${items.length} ${CONFIG.rowNoun||"rows"}</div><label style="margin-left:auto;margin-right:12px;font-size:13px"><input type="checkbox" id="cmpdiff" ${only?"checked":""}> Only rows that differ</label><button data-a="x" title="Close (Esc)">×</button></div>
+ cmpModal.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Compare ${items.length} ${CONFIG.rowNoun||"rows"}</div><label style="margin-left:auto;margin-right:12px;font-size:13px"><input type="checkbox" id="cmpdiff" ${only?"checked":""}> Only rows that differ</label>${hasCl?`<label style="margin-right:12px;font-size:13px" title="Every source value under each cell, with its references"><input type="checkbox" id="cmpst" ${showSt?"checked":""}> Statements</label>`:""}<button data-a="x" title="Close (Esc)">×</button></div>
  <div class="cscroll"><table class="ctab"><thead><tr><th></th>${items.map(d=>`<th>${titleOf(d)[0]}<div class="dsub">${titleOf(d)[1]}</div><button data-rm="${esc(rowKey(d))}" title="Remove from compare">Remove</button></th>`).join("")}</tr></thead><tbody>${rows}${srcRow}</tbody></table></div>
  <div class="dnote" style="padding:8px 14px">Bold green = highest value in a number row (no judgement on whether higher is better; costs are not highlighted). Grey rows are the same for all of them.</div>`}
 // hook into render / view state

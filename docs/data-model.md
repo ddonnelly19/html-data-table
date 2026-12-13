@@ -94,6 +94,9 @@ Text such as `"2,198lb"` or `"997 kg"` parses as a number.
 ### Lookups
 A resource with `x-lookup: {records, key, value}` (pointers) is a cross-reference table, for example an ID map between two systems; with no `key`, the object at `records` (or the whole file or `data`) is used as `{from: to}` directly.
 
+### Units in the page
+A field's UCUM `unit` becomes the column's `unit`, shown as a symbol (`[lb_av]` → lb, `[mi_i]/h` → mph, `Cel` → °C, `1` → none): after the header label (unless the title already has it, e.g. "Weight (lb)"), in the header tooltip, and after values in the details panel and compare view. Exports use the same label. Set `x-table.unit` on the field to show another symbol, or `false` for none.
+
 ### Formula fields
 A field of the merged table with `x-formula` is computed after survivorship from the shown values of fields listed before it, for example `"x-formula": "round({weight} / {powerHp}, 2)"`. The expression has numbers, `{field}`, `+ - * / ^` and parentheses, and the functions `min`, `max`, `round(x, decimals)`, `abs` and `sqrt`; nothing else runs. A blank input, or a result that isn't a finite number, gives a blank; an `integer` field is rounded. The cell's statement has the `formula` and its `inputs` instead of references, the details panel shows "computed: …" with column labels, the header tooltip shows the formula, and in PROV-O the cell is derived from its input cells. `checkPackage` reports syntax errors, unknown or later fields, and a formula field that a source also maps.
 
@@ -107,7 +110,7 @@ For each field of each row, every source value becomes part of a statement:
 ]
 ```
 
-Values that are the same (see `tolerance`) share one statement with several references, as in Wikidata. The preferred statement is the shown value. Values listed in `x-merge.deprecated` (`source`, `field`, optional `key` and `value`, and a `reason`) are ranked deprecated: shown struck through with the reason, never chosen, never a disagreement. The details panel lists every statement and reference. From the statements `merge.js` also fills `src` (with source ids), `chk`, `dis`/`disShown` (when more than one non-deprecated statement remains) and the status.
+Values that are the same (see `tolerance`) share one statement with several references, as in Wikidata. The preferred statement is the shown value. Values listed in `x-merge.deprecated` (`source`, `field`, optional `key` and `value`, and a `reason`) are ranked deprecated: shown struck through with the reason, never chosen, never a disagreement. The details panel lists every statement and reference; the compare view shows them under each value (a Statements checkbox turns them off), and the JSON export adds a `Statements` object per row (by column label, each reference with its `sourceTitle`). From the statements `merge.js` also fills `src` (with source ids), `chk`, `dis`/`disShown` (when more than one non-deprecated statement remains) and the status.
 
 ### Survivorship
 `x-merge.survivorship` and `survivorship.fields[name]`:
@@ -161,6 +164,4 @@ A table of one CI's per-source values and the reconciled value can be built from
 ## Not done yet (follow-ups)
 - Read OData `$metadata` or CDS into Table Schema fields.
 - Build a table from `cmdb_multisource_data` in the ServiceNow PoC.
-- Show statements in the Compare view and the JSON export.
 - Survivorship per class when one table mixes classes.
-- Show the unit from `unit` instead of writing it in the title.
