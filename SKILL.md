@@ -35,8 +35,8 @@ Apply all of this unless the user says otherwise for a specific table.
 - Views ▾: the whole view lives in the URL hash (`#view=`), with Copy link and named views saved in localStorage.
 - Freeze 0–4 columns (sticky, offsets re-measured after each render) and a sticky summary row (average and min–max of the shown rows, ignoring blanks).
 - Row details panel (click a row; ↑/↓ steps, Esc closes) and Compare (tick up to 4 rows; option to show only rows that differ; highest value bolded, costs never bolded).
-- Histogram popup on hovering a number header; clicking a bar filters to that range.
-- Breakdown popup on hovering a choice (`sel`) header: count and share of each value in the rows shown (top 12); clicking a bar filters to that value, clicking it again clears.
+- Histogram popup on a number header, opened by hovering, by a tap on touch screens (instead of sorting; the popup has a Sort button and a second tap sorts) or by ↓ on the focused header; clicking a bar (or Enter on a focused bar) filters to that range; Esc closes and returns focus to the header.
+- Breakdown popup on a choice (`sel`) header, opened the same ways: count and share of each value in the rows shown (top 12); clicking a bar filters to that value, clicking it again clears.
 - Display ▾: theme (auto / light / dark), row density (comfortable / compact) and layout (Auto / Table / Cards), remembered per table and carried in the view link. Check any custom colors under a forced theme as well as the system one.
 - Cards: under 700 px wide in Auto, or at any width when Cards is chosen, each row is a card titled by the identity columns; sort buttons and a Filters button replace the header rows; tap a card for details. Pick `idCols` that make a good title.
 - Print / Save as PDF: title, freshness line, active-filter chips, notes and exactly the shown rows and columns as a table, landscape, header row repeated, shrunk (down to 50%) so each short column stays on one line. A table too wide for that prints at 60% with wrapping and can still be wider than the page, so hide columns before printing very wide tables.

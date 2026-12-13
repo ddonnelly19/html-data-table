@@ -194,6 +194,22 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   await open();await p.click('.histpop .hrow');ok('breakdown: same bar clears the filter',await p.evaluate(i=>!filt[COLS[i].k]&&window._shown.length===DATA.length,bi));
   ok('breakdown: blank values can be filtered',await p.evaluate(i=>{const k=COLS[i].k,blank=v=>v==null||v===''||v==='—',d=DATA.find(x=>!blank(x[k]));if(!d)return true;const old=d[k],before=DATA.filter(x=>blank(x[k])).length;d[k]=null;filt[k]=['—'];render();const r=window._shown.length===before+1;d[k]=old;delete filt[k];render();return r},bi))}
  await p.click('#reset');await p.mouse.move(5,5);
+ // histogram / breakdown without hovering: ↓ on a focused header, tap on touch
+ const hi=ni>=0?ni:bi;
+ if(hi>=0){const hdr=`#t thead tr.h th:nth-child(${hi+1})`;const sort0=await p.evaluate(()=>JSON.stringify(sortL));
+  await p.focus(hdr);await p.keyboard.press('ArrowDown');
+  ok('keyboard: ↓ on a header opens its popup and focuses the first bar',await p.evaluate(()=>!!document.querySelector('.histpop[role=dialog][aria-label]')&&document.activeElement.matches('.histpop .hrow[role=button]')));
+  ok('keyboard: opening the popup does not sort',await p.evaluate(s=>JSON.stringify(sortL)===s,sort0));
+  await p.keyboard.press('Escape');ok('keyboard: Esc closes the popup and returns focus to the header',await p.evaluate(i=>!document.querySelector('.histpop')&&document.activeElement===h.children[i],hi));
+  await p.keyboard.press('ArrowDown');await p.keyboard.press('ArrowDown');const n2=await p.evaluate(()=>document.querySelectorAll('.histpop .hrow').length);
+  ok('keyboard: ↓ moves to the next bar',await p.evaluate(n=>document.activeElement===document.querySelectorAll('.histpop .hrow')[Math.min(1,n-1)],n2));
+  await p.keyboard.press('ArrowUp');await p.keyboard.press('Enter');
+  ok('keyboard: Enter on a bar filters and returns focus to the header',await p.evaluate(i=>!!filt[COLS[i].k]&&(typeof filt[COLS[i].k]==='string'||filt[COLS[i].k].length===1)&&!document.querySelector('.histpop')&&document.activeElement===h.children[i],hi));
+  await p.click('#reset');await p.mouse.move(5,5);
+  const tap=()=>p.evaluate(i=>{const th=h.children[i];th.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch'}));th.click()},hi);
+  await tap();ok('touch: a tap opens the popup without sorting',await p.evaluate(s=>!!document.querySelector('.histpop .hsort')&&JSON.stringify(sortL)===s,sort0));
+  await tap();ok('touch: a second tap sorts',await p.evaluate(i=>!document.querySelector('.histpop')&&sortL.length===1&&sortL[0][0]===COLS[i].k,hi));
+  await p.click('#reset');await p.mouse.move(5,5)}
  // shortcuts
  await p.keyboard.press('/');ok('shortcut /',await p.evaluate(()=>document.activeElement.id==='q'));await p.keyboard.press('Escape');
  await p.keyboard.press('c');ok('shortcut c',await p.evaluate(()=>document.getElementById('colpick').open));await p.keyboard.press('Escape');
@@ -274,7 +290,8 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   for(const scheme of ['light','dark']){await p.emulateMedia({colorScheme:scheme});
    await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);await audit(scheme+': table + details');await p.keyboard.press('Escape');
    for(const i of [1,2])await p.click(`#t tbody tr:nth-child(${i}) .cmpb`);await p.click('#cmpgo');await audit(scheme+': compare');await p.keyboard.press('Escape');await p.click('#cmpclr');
-   await p.click('#colpick summary');await audit(scheme+': columns');await p.keyboard.press('Escape')}
+   await p.click('#colpick summary');await audit(scheme+': columns');await p.keyboard.press('Escape');
+   const hc=await p.evaluate(()=>COLS.findIndex(c=>(c.n||c.sel)&&!hidden.has(c.k)));if(hc>=0){await p.focus(`#t thead tr.h th:nth-child(${hc+1})`);await p.keyboard.press('ArrowDown');await audit(scheme+': histogram');await p.keyboard.press('Escape')}}
   // a theme forced against the system setting uses the data-theme rules, not the media query: audit those too
   for(const [sys,th] of [['light','dark'],['dark','light']]){await p.emulateMedia({colorScheme:sys});await p.evaluate(t=>setTheme(t),th);
    const bg=await p.evaluate(()=>getComputedStyle(document.body).backgroundColor);

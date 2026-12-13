@@ -5,6 +5,7 @@ When the template or skill changes in a release, raise the version in `.claude-p
 ## Unreleased
 
 ### Added
+- Histogram and value breakdown without hovering: press ↓ on a focused header (↑/↓ move between bars, Enter filters, Esc closes and returns to the header), or tap a header on a touch screen (the popup has a Sort button; a second tap sorts). The popup is a labelled dialog with focusable bars (#55).
 - Column flag `group: false` (also `x-table.group` on a Table Schema field): whole numbers without a thousands separator, for years and ids, in cells, the details panel, compare, the summary row and the histogram (#89).
 
 ### Fixed
