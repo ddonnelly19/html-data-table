@@ -146,6 +146,8 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards .bar{padding:6px 14px 10px}:root.cards .bar input[type=search]{min-width:0;width:100%;flex:1 1 100%}
 :root.cards .bar>label,:root.cards #keysbtn{display:none}:root.cards .bar .count{margin-left:0;flex:1 1 100%}
 :root.cards #fbtn{display:inline-block}
+#pbtn{display:none}:root.cards #pbtn.has{display:inline-block}
+:root.cards.noprov #t tbody td.prov,:root.cards.noprov #t tbody .dnote,:root.cards.noprov #t tbody .dism{display:none}:root.cards.noprov #t tbody .dis1,:root.cards.noprov #t tbody td.dis{color:inherit;font-weight:inherit;box-shadow:none;cursor:auto}  /* card view: provenance hidden */
 :root.cards #chipbar{padding:0 14px 8px}
 :root.cards .hint{margin:0 14px 14px}
 :root.cards .wrap{margin:0 14px 14px;overflow:visible;max-height:none!important;border:0;background:none}  /* !important: beats the inline max-height that fits the table box to the window */
@@ -213,6 +215,7 @@ a.ref{color:var(--acc)}
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
 <label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
 <button id="fbtn" type="button" aria-expanded="false" title="Show the filter fields">Filters</button>
+<button id="pbtn" type="button" aria-pressed="true" title="Show or hide each card's data status, sources, last checked date and source disagreements">Provenance</button>
 <button id="reset">Clear filters</button>
 <button id="keysbtn" title="Keyboard shortcuts (?)">⌨ ?</button>
 <details id="exp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Download the rows and columns currently shown">Export ▾</summary><div style="position:absolute;z-index:6;right:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:150px;box-shadow:0 6px 20px rgba(0,0,0,.15)"><button id="csv">CSV (Excel, Sheets)</button><button id="json">JSON (Claude, code)</button><button id="md">Markdown (notes, chat)</button></div></details>
@@ -294,7 +297,12 @@ function numMatch(v,e){e=e.replace(/[$,\s]/g,"");if(!e)return true;let m;
 const MOBILE=matchMedia("(max-width:700px)");let layout="auto",cardsNow=false;
 function applyLayout(){const on=layout==="cards"||(layout==="auto"&&MOBILE.matches);const ch=on!==cardsNow;cardsNow=on;document.documentElement.classList.toggle("cards",on);if(!on)document.body.classList.remove("showf");return ch}
 function labelCells(){if(!cardsNow)return;
- document.querySelectorAll("#t tbody tr:not(.vsp),#t thead tr.f").forEach(tr=>{const body=tr.parentNode.tagName==="TBODY";[...tr.children].forEach((td,i)=>{const c=COLS[i];if(!c)return;td.dataset.l=c.l;if(body)td.classList.toggle("cid",ID.includes(c.k))})})}
+ document.querySelectorAll("#t tbody tr:not(.vsp),#t thead tr.f").forEach(tr=>{const body=tr.parentNode.tagName==="TBODY";[...tr.children].forEach((td,i)=>{const c=COLS[i];if(!c)return;td.dataset.l=c.l;if(body){td.classList.toggle("cid",ID.includes(c.k));td.classList.toggle("prov",isProv(c))}})})}
+// Provenance columns: source links, the data status, the last-checked date, and any column with prov:1. The card view's
+// Provenance button hides them and the disagreement notes (remembered per table).
+const isProv=c=>!!(c.src||c.prov||c.k===STATUS||c.k==="chk");
+function setProv(on){document.documentElement.classList.toggle("noprov",!on);const b=document.getElementById("pbtn");b.setAttribute("aria-pressed",on);b.textContent=on?"Hide provenance":"Show provenance";localStorage.setItem(K("prov"),on?"1":"0")}
+document.getElementById("pbtn").onclick=()=>setProv(document.documentElement.classList.contains("noprov"));
 MOBILE.addEventListener("change",()=>{if(applyLayout()&&typeof render==="function")render()});
 document.getElementById("fbtn").onclick=e=>{const on=document.body.classList.toggle("showf");e.currentTarget.setAttribute("aria-expanded",on);e.currentTarget.textContent=on?"Hide filters":"Filters"};
 function drawChips(){const box=document.getElementById("chips");if(!box)return;const out=[];
@@ -449,7 +457,8 @@ let theme="auto",density="comfortable";
 function setTheme(v){theme=v==="light"||v==="dark"?v:"auto";if(theme==="auto")rootEl.removeAttribute("data-theme");else rootEl.dataset.theme=theme;themeSel.value=theme;localStorage.setItem(K("theme"),theme)}
 function setDensity(v){density=v==="compact"?"compact":"comfortable";if(density==="compact")rootEl.dataset.density="compact";else rootEl.removeAttribute("data-density");denseSel.value=density;localStorage.setItem(K("density"),density)}
 function setLayout(v){layout=v==="table"||v==="cards"?v:"auto";layoutSel.value=layout;localStorage.setItem(K("layout"),layout);if(applyLayout()&&typeof render==="function"&&window._shown)render()}
-setLayout(localStorage.getItem(K("layout"))||CONFIG.layout);setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
+setLayout(localStorage.getItem(K("layout"))||CONFIG.layout);
+document.getElementById("pbtn").classList.toggle("has",COLS.some(isProv)||DATA.some(d=>d.dis));setProv(localStorage.getItem(K("prov"))!=="0");setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
 document.querySelector("#t tfoot").classList.toggle("off",!smOn);
 function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return Math.round(v).toLocaleString("en-US");return v.toFixed(1)}
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));

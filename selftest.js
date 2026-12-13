@@ -110,6 +110,11 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  await m.click('#fbtn');
  ok('mobile: Filters shows the filter fields',await m.evaluate(()=>getComputedStyle(document.querySelector('#t thead tr.f')).display==='block'&&document.getElementById('fbtn').getAttribute('aria-expanded')==='true'));
  await m.click('#fbtn');
+ if(await m.evaluate(()=>getComputedStyle(document.getElementById('pbtn')).display!=='none')){
+  const vis=()=>m.evaluate(()=>[...document.querySelectorAll('#t tbody tr:first-child td.prov')].filter(td=>getComputedStyle(td).display!=='none').length);
+  const before=await vis();await m.click('#pbtn');const after=await vis();
+  ok('mobile: Provenance hides status and source cells',before>0&&after===0&&await m.evaluate(()=>document.getElementById('pbtn').getAttribute('aria-pressed')==='false'));
+  await m.click('#pbtn');ok('mobile: Provenance shows them again',await vis()===before)}
  await m.click('#t tbody tr:first-child td.cid');await m.waitForTimeout(250);
  ok('mobile: tapping a card opens details',await m.evaluate(()=>document.getElementById('detail').classList.contains('open')));
  await m.keyboard.press('Escape');
