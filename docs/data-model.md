@@ -12,8 +12,9 @@ Design note for issue #66. Status: prototype (`merge.js`, `validate.js`, `exampl
 | Per-value provenance | [Wikidata statement model](https://www.wikidata.org/wiki/Help:Statements): each value is a statement with a rank (preferred, normal, deprecated) and references | row `claims` |
 | Provenance export | [W3C PROV-O](https://www.w3.org/TR/prov-o/) as JSON-LD | `merge.js --prov` |
 | Choosing the shown value | MDM survivorship rules, as in ServiceNow IRE reconciliation: priority, recency, majority, completeness, staleness | `x-merge.survivorship` |
+| How each source was fetched | PROV-O fetch activity by a `prov:SoftwareAgent` | source `x-fetch` |
 
-What no standard covers is an extension property with an `x-` prefix, which the Data Package spec allows: `x-retrieved`, `x-priority`, `x-staleDays`, `x-records`, `x-map`, `x-missingValues` on a source; `x-merge` and `x-table` on the merged table; `x-lookup` on a cross-reference table. `schema/datapackage-merge.schema.json` describes them.
+What no standard covers is an extension property with an `x-` prefix, which the Data Package spec allows: `x-retrieved`, `x-fetch`, `x-priority`, `x-staleDays`, `x-records`, `x-map`, `x-missingValues` on a source; `x-merge` and `x-table` on the merged table; `x-lookup` on a cross-reference table. `schema/datapackage-merge.schema.json` describes them.
 
 `merge.js` turns the package into the spec and rows that `build.js` takes, so the template, view links and old specs are unchanged. `build.js` checks every spec and its rows first (`validate.js`) and stops with a list of problems.
 
@@ -29,6 +30,10 @@ What no standard covers is an extension property with an `x-` prefix, which the 
 | W3C PROV-O | The standard provenance vocabulary | Verbose inside a page | **Chosen** for the export |
 | RML / R2RML | W3C declarative mappings | Built for RDF output, heavy | Not used; the per-source mapping is simpler |
 | OpenLineage | Pipeline lineage events | Pipeline-level, not value-level | Not used |
+| Data fusion strategies (Bleiholder & Naumann, *Data Fusion*, ACM Computing Surveys 2008) | The common names for conflict resolution: "trust your friends", "keep up to date", "cry with the wolves", "meet in the middle" | A taxonomy, not a format | **Used** as the vocabulary for the rules (see Survivorship) |
+| LDIF Sieve fusion config | Declarative per-property fusion functions (KeepFirst by quality score, Voting, Average) | Tied to a Linked Data framework | Not used; `x-merge.survivorship` covers the same choices |
+| W3C Data Quality Vocabulary (DQV) | Publishes quality and trust measurements of a dataset | Describes quality, does not resolve conflicts | A way to publish source priorities later |
+| MDM products (Informatica trust with decay, Reltio per-attribute strategies, BMC reconciliation precedence) | Proven survivorship rule sets | Proprietary | Rules follow them; trust that decays over time is a follow-up |
 
 ## `datapackage.json`
 
@@ -104,6 +109,7 @@ Values that are the same (see `tolerance`) share one statement with several refe
 ### Survivorship
 `x-merge.survivorship` and `survivorship.fields[name]`:
 - `rules`: tie-breakers in order, from `fresh` (not stale), `priority`, `recency` (latest retrieved), `majority` (most references), `completeness` (the source that gave the most values for the row). Default `["fresh", "priority", "recency"]`, which is IRE reconciliation: source priority, with stale data losing.
+- In data fusion terms (Bleiholder & Naumann): `priority` is "trust your friends", `recency` is "keep up to date", `majority` is "cry with the wolves" (vote), `completeness` prefers the most complete source, and `fresh` drops stale values first. Averaging ("meet in the middle") is not offered: a shown value always comes from a source.
 - `priority`: `{sourceId: number}`, lower wins; per field it overrides the sources' `x-priority` (for example: prefer the inventory system for serial numbers but the monitoring tool for IP address). Sources not in the map rank after those in it.
 - `maxAgeDays` (overrides `x-staleDays`), `tolerance` (a number, or `"2%"`; default: the same at display precision), `compare: "ci"`, `flag: false` (never mark a disagreement).
 
