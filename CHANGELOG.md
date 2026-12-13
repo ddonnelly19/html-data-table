@@ -2,7 +2,7 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
-## Unreleased
+## 1.6.0 (2026-12-13)
 
 ### Added
 - **Hide provenance** / **Show provenance** button: hides the data status, source links and last-checked columns, the disagreement marks and lists, and the per-value statements in the table, the cards, the details panel and the compare view; remembered per table. Columns with `prov: 1` count as provenance too (#91).
