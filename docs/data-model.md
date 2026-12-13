@@ -94,6 +94,9 @@ Text such as `"2,198lb"` or `"997 kg"` parses as a number.
 ### Lookups
 A resource with `x-lookup: {records, key, value}` (pointers) is a cross-reference table, for example an ID map between two systems; with no `key`, the object at `records` (or the whole file or `data`) is used as `{from: to}` directly.
 
+### Formula fields
+A field of the merged table with `x-formula` is computed after survivorship from the shown values of fields listed before it, for example `"x-formula": "round({weight} / {powerHp}, 2)"`. The expression has numbers, `{field}`, `+ - * / ^` and parentheses, and the functions `min`, `max`, `round(x, decimals)`, `abs` and `sqrt`; nothing else runs. A blank input, or a result that isn't a finite number, gives a blank; an `integer` field is rounded. The cell's statement has the `formula` and its `inputs` instead of references, the details panel shows "computed: …" with column labels, the header tooltip shows the formula, and in PROV-O the cell is derived from its input cells. `checkPackage` reports syntax errors, unknown or later fields, and a formula field that a source also maps.
+
 ### Statements (`claims`)
 For each field of each row, every source value becomes part of a statement:
 
@@ -160,5 +163,4 @@ A table of one CI's per-source values and the reconciled value can be built from
 - Build a table from `cmdb_multisource_data` in the ServiceNow PoC.
 - Show statements in the Compare view and the JSON export.
 - Survivorship per class when one table mixes classes.
-- Formula fields computed after the merge.
 - Show the unit from `unit` instead of writing it in the title.

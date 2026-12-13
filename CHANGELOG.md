@@ -6,6 +6,7 @@ When the template or skill changes in a release, raise the version in `.claude-p
 
 ### Added
 - `merge.js`: builds one table from several sources described as a Frictionless Data Package v2 (one resource per source, named by its unique id; the merged table's Table Schema with UCUM units; `x-map` field mappings with renames, value maps, lookups and unit conversion; `x-merge` survivorship rules: priority, recency, majority, completeness, staleness, per-field priorities and deprecated values). Every value is kept as a Wikidata-style statement (`claims`) with references; `--prov` exports W3C PROV-O JSON-LD, including how each source was fetched (`x-fetch`: client, method, endpoints, times, as a fetch activity by a software agent); unmapped source fields are reported. Design note: `docs/data-model.md`; example: `examples/multisource/`; schema: `schema/datapackage-merge.schema.json`.
+- Formula fields (`x-formula` on a merged field): computed after the merge from earlier fields, with a safe arithmetic parser; the statement and PROV-O name the inputs (#74).
 - `build.js` validates the spec and rows (`validate.js`) and lists every problem before building.
 - Details panel: each value lists its statements and references when the row has `claims`.
 - `disShown` can name the shown source per column (`{col: source}`).

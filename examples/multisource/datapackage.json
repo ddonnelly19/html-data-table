@@ -57,7 +57,10 @@
      {"name": "kind", "title": "Kind", "type": "string", "x-table": {"sel": 1}},
      {"name": "elev", "title": "Elevation (m)", "type": "integer", "unit": "m"},
      {"name": "temp", "title": "Mean Temperature (°C)", "type": "number", "unit": "Cel", "x-table": {"dec": 1}},
-     {"name": "wind", "title": "Mean Wind (km/h)", "type": "number", "unit": "km/h", "x-table": {"dec": 1}}
+     {"name": "wind", "title": "Mean Wind (km/h)", "type": "number", "unit": "km/h", "x-table": {"dec": 1}},
+     {"name": "chill", "title": "Wind Chill (°C)", "type": "number", "unit": "Cel", "x-table": {"dec": 1},
+      "description": "Environment Canada wind chill index from the mean temperature and wind",
+      "x-formula": "round(13.12 + 0.6215 * {temp} - 11.37 * {wind} ^ 0.16 + 0.3965 * {temp} * {wind} ^ 0.16, 1)"}
     ],
     "primaryKey": ["id"],
     "missingValues": ["", "—"]
