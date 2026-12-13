@@ -53,6 +53,24 @@
     }
    },
    {
+    "label": "Rocky",
+    "tip": "Terrestrial planets",
+    "group": "Kind",
+    "filter": {
+     "col": "type",
+     "match": "^Terrestrial$"
+    }
+   },
+   {
+    "label": "Dwarf",
+    "tip": "Dwarf planets",
+    "group": "Kind",
+    "filter": {
+     "col": "type",
+     "match": "^Dwarf"
+    }
+   },
+   {
     "label": "Overview columns only",
     "tag": "Overview"
    }
