@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
+## Unreleased
+
+### Added
+- Column flag `group: false` (also `x-table.group` on a Table Schema field): whole numbers without a thousands separator, for years and ids, in cells, the details panel, compare, the summary row and the histogram (#89).
+
 ## 1.6.0 (2026-12-13)
 
 ### Added

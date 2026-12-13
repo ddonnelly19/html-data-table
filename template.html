@@ -246,6 +246,8 @@ const h=document.querySelector("tr.h"),f=document.querySelector("tr.f"),tb=docum
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // money: 1 gives "$1,234"; a unit string goes after the number, e.g. money:"CR" gives "51,750 CR"
 const money=(c,v)=>{const t=Math.round(v).toLocaleString("en-US");return typeof c.money==="string"?t+" "+c.money:"$"+t};
+// whole numbers: "1,234", or "1234" for a column with group:false (years, ids)
+const intf=(c,v)=>c.group===false?String(Math.round(v)):Math.round(v).toLocaleString("en-US");
 const heat=f=>f<0.3?"#e03131":f<0.5?"#f08c00":f<0.65?"#fab005":f<0.8?"#74b816":"#2f9e44";
 const DEFAULT_ORDER=COLS.map(c=>c.k);
 // Column tags. Spec tags: COLS[i].tags (+ optional CONFIG.tags {name: {tip, color}}). User tags: {name: [keys]}, saved per table and carried in views and the URL.
@@ -327,7 +329,7 @@ const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
   if(c.src)return "<td class=\"srcl\">"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
   if(c.money)return `<td class="n">${money(c,v)}</td>`;
-  const txt=c.n?(c.int?v.toLocaleString("en-US"):v.toFixed(c.dec??1)):"";
+  const txt=c.n?(c.int?intf(c,v):v.toFixed(c.dec??1)):"";
   if(c.heat)return `<td class="n" style="background:${heat(v/c.heat)}33">${txt}</td>`;
   if(c.n)return `<td class="n">${txt}</td>`;
   if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td style="white-space:normal;min-width:260px">${linked(c,d,esc(v))}</td>`;
@@ -336,7 +338,7 @@ const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
 const useVirt=()=>!printing&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
- const show=(c,d)=>{const v=d[c.k];return v==null?"—":c.money?money(c,v):c.n?(c.int?Math.round(v).toLocaleString("en-US"):v.toFixed(c.dec??1)):String(v)};
+ const show=(c,d)=>{const v=d[c.k];return v==null?"—":c.money?money(c,v):c.n?(c.int?intf(c,v):v.toFixed(c.dec??1)):String(v)};
  return COLS.map((c,ci)=>{if(c.src)return 170;let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
   sm.forEach(d=>{let w=tw(show(c,d),sz+" "+fam);if(c.k===STATUS)w=tw(show(c,d)+" ⓘ","11px "+fam)+16;if(w>m)m=w});
   return Math.round(Math.min(c.wide?260:240,Math.max(70,m+pad))+(ci===first?24:0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
@@ -461,7 +463,7 @@ function setLayout(v){layout=v==="table"||v==="cards"?v:"auto";layoutSel.value=l
 setLayout(localStorage.getItem(K("layout"))||CONFIG.layout);
 document.getElementById("pbtn").classList.toggle("has",COLS.some(isProv)||DATA.some(d=>d.dis));setProv(localStorage.getItem(K("prov"))!=="0");setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
 document.querySelector("#t tfoot").classList.toggle("off",!smOn);
-function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return Math.round(v).toLocaleString("en-US");return v.toFixed(1)}
+function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return intf(c,v);return v.toFixed(1)}
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
  tfootTr.innerHTML=COLS.map((c,i)=>{
   if(c.n){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");if(!v.length)return `<td class="n">—</td>`;
@@ -531,8 +533,8 @@ function fmtVal0(c,d){const v=d[c.k];
  if(v==null||v==="—"||v==="")return '<span style="color:var(--mute)">—</span>';
  if(c.money)return money(c,v);
 
- if(c.int)return v.toLocaleString("en-US");
- if(c.heat)return `<span class="chip" style="background:${heat(v/c.heat)}33">${c.int?v.toLocaleString("en-US"):v.toFixed(c.dec??1)}</span>`;
+ if(c.int)return intf(c,v);
+ if(c.heat)return `<span class="chip" style="background:${heat(v/c.heat)}33">${c.int?intf(c,v):v.toFixed(c.dec??1)}</span>`;
  if(c.n)return v.toFixed(c.dec??1);
  if(c.k===STATUS)return esc(v)+(d.note?`<div class="dnote">${esc(d.note)}</div>`:"");
  return linked(c,d,esc(v))}
@@ -546,7 +548,7 @@ function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  dp.classList.add("open");markRows()}
 // Per-value statements (d.claims = {colKey: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}], reason}]}, from merge.js)
 function provNote(c,d){const C=d.claims&&d.claims[c.k];if(!Array.isArray(C)||!C.length)return "";const N=(META&&META.sourceIds)||{};
- const fv=v=>v==null?"—":typeof v==="number"?(c.int||Number.isInteger(v)?v.toLocaleString("en-US"):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
+ const fv=v=>v==null?"—":typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
  const ptr=f=>f?" "+String(f).replace(/^\//,"").replace(/~1/g,"/").replace(/~0/g,"~"):"";
  return `<div class="dnote prov">${C.map(x=>`<div class="cl ${esc(x.rank||"")}" title="${esc(x.rank||"")}">${x.rank==="preferred"?"✓":x.rank==="deprecated"?"✗":"·"} ${x.rank==="deprecated"?`<s>${esc(fv(x.value))}</s>`:esc(fv(x.value))}${x.reason?` <i>(deprecated: ${esc(x.reason)})</i>`:""}${x.formula?` <i>(computed: ${esc(String(x.formula).replace(/\{([^}]+)\}/g,(_,n)=>(COLS.find(c=>c.k===n.trim())||{}).l||n))})</i>`:""}`+
   (x.refs||[]).map(r=>`<br>&nbsp;&nbsp;${esc(`${N[r.source]||r.source}${r.record!=null&&r.record!==""?" #"+r.record:""}${ptr(r.field)}${r.original!=null&&r.original!==""?" = "+(typeof r.original==="object"?JSON.stringify(r.original):r.original):""}${r.retrieved?" ("+r.retrieved+")":""}`)}`).join("")+`</div>`).join("")}</div>`}
@@ -561,7 +563,7 @@ function openSrcView(k){const d=BYKEY.get(k);if(!d||!d.claims)return;srcvKey=k;c
  const only=document.getElementById("srcvdiff")?.checked;
  const used=new Set();Object.values(d.claims).forEach(C=>C.forEach(x=>(x.refs||[]).forEach(r=>used.add(r.source))));
  const S=[...Object.keys(N).filter(s=>used.has(s)),...[...used].filter(s=>!(s in N))];
- const fv=(c,v)=>v==null?"—":typeof v==="number"?(c.int||Number.isInteger(v)?v.toLocaleString("en-US"):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
+ const fv=(c,v)=>v==null?"—":typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
  const rows=COLS.filter(c=>Array.isArray(d.claims[c.k])&&d.claims[c.k].length).map(c=>{const C=d.claims[c.k],live=C.filter(x=>x.rank!=="deprecated");
   if(only&&live.length<2&&live.length===C.length)return "";
   const win=C.find(x=>x.rank==="preferred"),w=win&&win.why,first=win&&win.refs&&win.refs[0];
@@ -685,7 +687,7 @@ function showHist(c,th){if(c.sel)return showBreakdown(c,th);hideHist();const row
   let mn=Math.min(...v),mx=Math.max(...v);const stat=c.heat===10&&!c.int&&mx<=10;
   let lo,w,nb;if(stat){lo=Math.floor(mn);nb=Math.max(1,Math.ceil(mx+1e-9)-lo);w=1}else{nb=Math.min(10,Math.max(1,new Set(v).size));lo=mn;w=(mx-mn)/nb||1}
   const bins=Array.from({length:nb},(_,i)=>({a:lo+i*w,b:lo+(i+1)*w,n:0}));v.forEach(x=>{let i=Math.floor((x-lo)/w);if(i>=nb)i=nb-1;if(i<0)i=0;bins[i].n++});
-  const top=Math.max(...bins.map(b=>b.n));const fmt=x=>c.money?money(c,x):c.int?Math.round(x).toLocaleString("en-US"):stat?String(x):x.toFixed(1);
+  const top=Math.max(...bins.map(b=>b.n));const fmt=x=>c.money?money(c,x):c.int?intf(c,x):stat?String(x):x.toFixed(1);
   const col=b=>{const m=(b.a+b.b)/2;return c.heat?heat(m/c.heat):"var(--acc)"};
   p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${v.length} rows shown${blank?`, ${blank} blank`:""}</span><div class="hbars">`+
    bins.map((b,i)=>{const label=stat?`${fmt(b.a)}–${fmt(b.b-0.1)}`:`${fmt(b.a)}–${fmt(b.b)}`;return `<div class="hrow" data-i="${i}" title="Click to filter ${esc(c.l)} to ${label}"><span class="hl">${label}</span><span class="hb"><span style="width:${top?Math.max(2,b.n/top*100):0}%;background:${col(b)}"></span></span><span class="hn">${b.n}</span></div>`}).join("")+
