@@ -144,7 +144,7 @@ The preferred statement has `why`: the first survivorship rule that separates it
 The page keeps the compact `claims` form; full PROV-O for every cell would make it several times larger.
 
 ### Data management page
-`--manage manage.html` writes one self-contained page for looking after the merged data (`manage.js`; the table page's notes link to it and it links back):
+`--manage manage.html` writes one self-contained page for looking after the merged data (`manage.js`; the table page gets a Data management button beside its title, and the page links back):
 - **Sources**: id, title, priority, trust, staleness limit, fetch date and age (stale ones tagged), how it was fetched (`x-fetch`: client, method, times, note), records read and matched, records without a key, duplicate keys, unmapped fields and value problems.
 - **Survivorship rules**: the whole table's, then per field, per class and per field within a class.
 - **Field mapping**: fields × sources, each field with its column label (`x-table.l`, else `title`), tags and whether it is hidden by default or not a column; each cell the mapping in short (pointer, then map, lookup, unit, …) and how many rows that source fills; formula fields with their formula.

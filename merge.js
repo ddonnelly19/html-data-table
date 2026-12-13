@@ -438,6 +438,6 @@ if(require.main===module){
   // data management page, linked both ways with the table page
   const rel=(from,to)=>path.relative(path.dirname(path.resolve(from)),path.resolve(to)).split(path.sep).join('/');
   if(manOut){fs.writeFileSync(manOut,require('./manage.js').manage(JSON.parse(fs.readFileSync(pkgFile,'utf8')),res,{tableHref:out&&rel(manOut,out)}));console.log('wrote '+manOut)
-    if(out)spec.notes=(spec.notes?spec.notes+' ':'')+`<a href="${rel(out,manOut).replace(/"/g,'&quot;')}">Data management</a>: sources, field mapping, conflicts and deprecated values.`}
+    if(out)spec.links=[...(spec.links||[]),{href:rel(out,manOut),text:'Data management',tip:'Sources, survivorship rules, field mapping, conflicts and deprecated values'}]}
   if(out){fs.writeFileSync(out,require('./build.js').build(spec,rows));console.log('wrote '+out)}
 }
