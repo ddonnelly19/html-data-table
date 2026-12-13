@@ -16,6 +16,8 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 
 **Second example:** [`examples/orders/`](examples/orders/spec.json) is a synthetic 5,000-row order book (money, ISO dates, 24 countries and 12 categories, source disagreements, virtualized rows). `npm run example:orders` generates the data (`gen.js`, fixed seed) and builds `examples/orders/orders.html`; neither generated file is committed.
 
+**Several sources:** [`examples/multisource/`](examples/multisource/model.json) merges two synthetic station networks with different field names and units (JSON and CSV) with `merge.js`: per-source field mappings, unit conversion, merge rules, per-value provenance and a report of unmapped fields. `npm run example:multisource` builds `examples/multisource/stations.html`. The model is described in [`docs/data-model.md`](docs/data-model.md).
+
 ## What every table gets
 - Sort (Shift+click for multi-column sort), per-column filters (multi-select for categories; `>7`, `<=5.5`, `6-8` for numbers), global search; one bar above the table holds the quick-filter toggles and a removable chip for every other active filter and sort key (flagged when its column is hidden)
 - Column picker with presets and column tags (show or hide columns by tag; make your own tags), drag-to-reorder headers, all remembered per table

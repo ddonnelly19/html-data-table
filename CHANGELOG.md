@@ -4,6 +4,12 @@ When the template or skill changes in a release, raise the version in `.claude-p
 
 ## Unreleased
 
+### Added
+- `merge.js`: builds one table from several sources described in a `model.json` (Table Schema fields with units, a declarative mapping per source with renames, value maps, lookups and unit conversion, merge rules with source priority, newest-wins, staleness and tolerances). Rows get per-value provenance (`prov`), `src`, `chk`, `dis`/`disShown` and a status; unmapped source fields are reported. Design note: `docs/data-model.md`; example: `examples/multisource/`; schema: `schema/model.schema.json`.
+- `build.js` validates the spec and rows (`validate.js`) and lists every problem before building.
+- Details panel: each value shows its source, original field and value and fetch date when the row has `prov`.
+- `disShown` can name the shown source per column (`{col: source}`).
+
 ### Changed
 - The skill is distributed as a Claude Code plugin installed from this repo (`/plugin marketplace add ddonnelly19/html-data-table`); the README has install, update and uninstall steps. There is no separate claude.ai copy of the skill any more.
 - SKILL.md documents `CONFIG.layout` and `CONFIG.keyCol`, says where `template.html` and `build.js` are in a plugin install, and notes what the self-test needs.

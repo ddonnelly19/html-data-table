@@ -2,6 +2,7 @@
 // Fill template.html with a spec and data.  node build.js spec.json data.json out.html
 // spec.json: {title, subtitle, notes (HTML), config: {key, idCols, fileName, presets, tags: {name: {tip, color}}, status: {col, colors: [[regex, color]]}, freeze, compareMax, rowNoun},
 //             cols: [...], meta: {asOf, sources: {name: date}}}   data.json: list of row objects.
+// Both are checked first (validate.js); problems are listed and the build stops. merge.js makes both from several sources.
 const fs=require('fs'),path=require('path');
 const die=msg=>{console.error(msg);process.exit(1)};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -10,6 +11,9 @@ const BS=String.fromCharCode(92); // backslash
 const json=v=>JSON.stringify(v).replace(/</g,BS+'u003c');
 
 function build(spec,rows,tpl=path.join(__dirname,'template.html')){
+  const v=require('./validate.js').validate(spec,rows);
+  for(const w of v.warnings)console.warn('warning: '+w);
+  if(v.errors.length)die('The spec or data has '+v.errors.length+' problem'+(v.errors.length>1?'s':'')+':\n  '+v.errors.join('\n  '));
   const ids=spec.config.idCols;
   const keys=rows.map(r=>JSON.stringify(ids.map(k=>String(r[k]))));
   if(new Set(keys).size!==keys.length)die('idCols do not make rows unique; add a column to config.idCols');

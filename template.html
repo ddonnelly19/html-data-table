@@ -522,8 +522,11 @@ function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  dp.innerHTML=`<div class="dhead"><div><div class="dtitle">${titleOf(d)[0]}</div><div class="dsub">${titleOf(d)[1]}</div></div><button data-a="x" title="Close (Esc)">×</button></div>
  <div class="dnav"><button data-a="prev" ${pos<=0?"disabled":""}>‹ Prev</button><span>${pos<0?"not in current filter":(pos+1)+" of "+window._shown.length}</span><button data-a="next" ${pos<0||pos>=window._shown.length-1?"disabled":""}>Next ›</button>
  <label style="margin-left:auto"><input type="checkbox" data-a="cmp" ${cmp.has(k)?"checked":""}> Compare</label></div>
- <table class="dtab">${COLS.map(c=>`<tr class="${hidden.has(c.k)?"dhid":""}"><th>${esc(c.l)}${hidden.has(c.k)?' <span title="Hidden in the table">◌</span>':""}</th><td>${fmtVal(c,d)}</td></tr>`).join("")}</table>`;
+ <table class="dtab">${COLS.map(c=>`<tr class="${hidden.has(c.k)?"dhid":""}"><th>${esc(c.l)}${hidden.has(c.k)?' <span title="Hidden in the table">◌</span>':""}</th><td>${fmtVal(c,d)}${provNote(c,d)}</td></tr>`).join("")}</table>`;
  dp.classList.add("open");markRows()}
+// Per-value provenance (d.prov = {colKey: [{s: source, f: original field, v: original value, at: fetch date}]}, shown value's source first)
+function provNote(c,d){const P=d.prov&&d.prov[c.k];if(!Array.isArray(P)||!P.length)return "";
+ return `<div class="dnote prov">${P.map((x,i)=>esc(`${i?"also ":"from "}${x.s||"?"}${x.f?" "+String(x.f).replace(/^\//,"").replace(/~1/g,"/").replace(/~0/g,"~"):""}${x.v!=null&&x.v!==""?" = "+(typeof x.v==="object"?JSON.stringify(x.v):x.v):""}${x.at?" ("+x.at+")":""}`)).join("<br>")}</div>`}
 function closeDetail(){detKey=null;dp.classList.remove("open");markRows()}
 function step(n){const pos=window._shown.findIndex(x=>rowKey(x)===detKey);const nx=window._shown[pos+n];if(nx){openDetail(rowKey(nx));const tr=ensureRow(pos+n);if(tr)tr.scrollIntoView({block:"nearest"})}}
 dp.addEventListener("click",e=>{const a=e.target.dataset.a;if(a==="x")closeDetail();else if(a==="prev")step(-1);else if(a==="next")step(1)});
@@ -562,8 +565,10 @@ const _getState0=getState;getState=function(){const st=_getState0();if(cmp.size)
 const _applyState0=applyState;applyState=function(st){cmp.clear();((st&&st.c)||[]).forEach(k=>{if(BYKEY.has(k)&&cmp.size<CMP_MAX)cmp.add(k)});_applyState0(st)};
 
 // ---- Source disagreements on the cell (d.dis = {colKey:[{s:source,v:value}], shown source in d.disShown}) ----
+// disShown is one source for the row, or {colKey: source} when the shown source differs per column
 function disTitle(c,d){const L=d.dis&&d.dis[c.k];if(!L)return "";const f=v=>v==null?"—":c.money?money(c,Number(v)):String(v);
- return `Sources disagree. Shown: ${d.disShown||"primary source"} ${f(d[c.k])}. `+L.map(x=>`${x.s}: ${f(x.v)}`).join(" · ")}
+ const sh=d.disShown&&typeof d.disShown==="object"?d.disShown[c.k]:d.disShown;
+ return `Sources disagree. Shown: ${sh||"primary source"} ${f(d[c.k])}. `+L.map(x=>`${x.s}: ${f(x.v)}`).join(" · ")}
 function markDis(){const ix=COLS.map((c,i)=>[c,i]);tb.querySelectorAll("tr[data-k]").forEach(tr=>{const d=BYKEY.get(tr.dataset.k);if(!d||!d.dis)return;
  ix.forEach(([c,i])=>{if(!d.dis[c.k])return;const td=tr.children[i];if(!td||td.classList.contains("dis"))return;td.classList.add("dis");td.title=disTitle(c,d);td.insertAdjacentHTML("afterbegin",'<span class="dism">≠</span>')})})}
 const _fmtVal0=fmtVal;fmtVal=function(c,d){const h=_fmtVal0(c,d);return d.dis&&d.dis[c.k]?`<span class="dis1" title="${esc(disTitle(c,d))}"><span class="dism">≠</span>${h}</span><div class="dnote">${esc(d.dis[c.k].map(x=>x.s+": "+(c.money?money(c,Number(x.v)):x.v)).join(" · "))}</div>`:h};
