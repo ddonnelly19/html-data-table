@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
+## Unreleased
+
+### Fixed
+- Self-test: the blank-value breakdown check no longer fails when the column already has blank values (#90).
+
 ## 1.6.0 (2026-12-13)
 
 ### Added
