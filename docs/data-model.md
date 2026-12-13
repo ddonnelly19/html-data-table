@@ -61,6 +61,7 @@ What no standard covers is an extension property with an `x-` prefix, which the 
 - `name` (required, unique, lower case letters, digits, `-`, `_`, `.`) is the source id that rules, the report and provenance use. `title` is the label in the page.
 - `path` (JSON, NDJSON or CSV, or a list of files) or inline `data`; `format`. `sources[0].path` is the row's link when the mapping has no `link`. `licenses` as in the standard.
 - `x-retrieved` (required): the real fetch date, `YYYY-MM-DD`.
+- `x-fetch` (optional): how the source was fetched, so a value can be traced back to the call that produced it: `agent` (`{name, version, url}`, the client or tool), `method` (what was called), `arguments`, `endpoints` (URLs read), `startedAt`/`endedAt` (ISO 8601), `commit` (of the fetching code), `records`, and a `note` (for example, "saved snapshot, not a live call"). Write it from the fetch script, not by hand.
 - `x-priority`: lower wins. `x-staleDays`: values older than this before the as-of date lose to fresh ones.
 - `x-records`: JSON Pointer to the records in the file; when it points at an object, each property name is the record's `@key`.
 - `x-missingValues`: extra strings that mean "no value" (added to the table's `missingValues`).
@@ -109,6 +110,7 @@ Values that are the same (see `tolerance`) share one statement with several refe
 ### PROV-O export
 `--prov` writes JSON-LD with the PROV-O vocabulary:
 - each source is a `prov:Entity` with `prov:atLocation` and `prov:generatedAtTime` (its retrieved date);
+- a source with `x-fetch` was `prov:wasGeneratedBy` a fetch `prov:Activity` (start and end times, `prov:used` its endpoints, method and arguments) that `prov:wasAssociatedWith` the client as a `prov:SoftwareAgent`, so the chain runs from the site to the shown cell;
 - the merge run is a `prov:Activity` that `prov:used` every source;
 - each source record is an entity that `prov:hadPrimarySource` its source; each source value is an entity with `prov:value` (the original), `prov:wasDerivedFrom` its record, and its rank;
 - each shown cell is an entity `prov:wasGeneratedBy` the run and `prov:wasDerivedFrom` the values in the preferred statement;

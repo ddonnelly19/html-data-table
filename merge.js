@@ -3,7 +3,7 @@
 //   node merge.js datapackage.json [out.html] [--spec spec.json] [--data data.json] [--report report.json] [--prov prov.jsonld]
 //
 // Input is a Frictionless Data Package (v2). Each source is a resource (its `name` is the source's unique id) with
-// x- properties for its fetch date, priority and field mapping (x-retrieved, x-priority, x-map). The merged table is
+// x- properties for its fetch date, how it was fetched, priority and field mapping (x-retrieved, x-fetch, x-priority, x-map). The merged table is
 // the resource with `x-merge` (which sources, survivorship rules, deprecated values) and a Table Schema whose
 // fields may carry a UCUM `unit`. Resources with `x-lookup` are cross-reference tables for mappings.
 //
@@ -144,6 +144,12 @@ function checkPackage(pkg){
     if(!DATE.test(s['x-retrieved']||''))e.push(at+': x-retrieved must be the real fetch date, YYYY-MM-DD');
     if(s['x-priority']!=null&&typeof s['x-priority']!=='number')e.push(at+': x-priority must be a number (lower wins)');
     if(s['x-staleDays']!=null&&typeof s['x-staleDays']!=='number')e.push(at+': x-staleDays must be a number');
+    const Fx=s['x-fetch'];if(Fx!=null){
+      if(typeof Fx!=='object'||Array.isArray(Fx))e.push(at+': x-fetch must be an object');
+      else{if(Fx.agent!=null&&(typeof Fx.agent!=='object'||typeof Fx.agent.name!=='string'))e.push(at+': x-fetch.agent needs a name');
+        if(Fx.method!=null&&typeof Fx.method!=='string')e.push(at+': x-fetch.method must be text');
+        if(Fx.endpoints!=null&&!(Array.isArray(Fx.endpoints)&&Fx.endpoints.every(u=>typeof u==='string')))e.push(at+': x-fetch.endpoints must be a list of URLs');
+        for(const k of['startedAt','endedAt'])if(Fx[k]!=null&&isNaN(Date.parse(Fx[k])))e.push(`${at}: x-fetch.${k} must be an ISO 8601 date-time`)}}
     const M=s['x-map'];if(!M||!M.key){e.push(at+': x-map.key is required');continue}
     const all=[['key',M.key,F.get(pk[0])],...(M.link?[['link',M.link,{type:'string'}]]:[]),...(M.recordId?[['recordId',M.recordId,{type:'string'}]]:[]),
       ...Object.entries(M.fields||{}).map(([k,m])=>[k,m,F.get(k)])];
@@ -308,6 +314,18 @@ function toProv(pkg,T,X,rows,run){
   for(const n of X.from){const s=pkg.resources.find(r=>r.name===n);
     g.push({'@id':srcId(n),'@type':'prov:Entity','rdfs:label':s.title||n,
       'prov:atLocation':(s.sources&&s.sources[0]&&s.sources[0].path)||String(s.path||''),'prov:generatedAtTime':{'@value':s['x-retrieved'],'@type':'xsd:date'}})}
+  // x-fetch: how each source was fetched, as a fetch activity run by a software agent that generated the source
+  for(const n of X.from){const s=pkg.resources.find(r=>r.name===n),Fx=s['x-fetch'];if(!Fx)continue;
+    const fid=`urn:hdt:fetch:${enc(n)}:${enc(Fx.startedAt||s['x-retrieved'])}`,a={'@id':fid,'@type':'prov:Activity','rdfs:label':'fetch '+(s.title||n)};
+    if(Fx.startedAt)a['prov:startedAtTime']={'@value':Fx.startedAt,'@type':'xsd:dateTime'};
+    if(Fx.endedAt)a['prov:endedAtTime']={'@value':Fx.endedAt,'@type':'xsd:dateTime'};
+    if(Fx.endpoints)a['prov:used']=Fx.endpoints.map(u=>({'@id':u}));
+    if(Fx.method)a['hdt:method']=Fx.method;if(Fx.arguments!==undefined)a['hdt:arguments']=JSON.stringify(Fx.arguments);
+    if(Fx.records!=null)a['hdt:records']=Fx.records;if(Fx.commit)a['hdt:commit']=Fx.commit;if(Fx.note)a['rdfs:comment']=Fx.note;
+    if(Fx.agent){const ag=Fx.agent,aid=`urn:hdt:agent:${enc(ag.name)}${ag.version?'@'+enc(ag.version):''}`;
+      g.push({'@id':aid,'@type':['prov:Agent','prov:SoftwareAgent'],'rdfs:label':ag.name+(ag.version?' '+ag.version:''),...(ag.url?{'prov:atLocation':ag.url}:{})});
+      a['prov:wasAssociatedWith']={'@id':aid}}
+    g.push(a);Object.assign(g.find(x=>x['@id']===srcId(n)),{'prov:wasGeneratedBy':{'@id':fid}})}
   g.push({'@id':runId,'@type':'prov:Activity','rdfs:label':'merge into '+T.name,'prov:endedAtTime':{'@value':run.at,'@type':'xsd:dateTime'},
     'prov:used':X.from.map(n=>({'@id':srcId(n)}))});
   const recs=new Set();

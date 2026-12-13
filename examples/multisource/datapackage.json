@@ -11,6 +11,8 @@
    "format": "json",
    "sources": [{"title": "Network A", "path": "https://example.org/network-a"}],
    "x-retrieved": "2026-12-01",
+   "x-fetch": {"agent": {"name": "station-export", "version": "1.4.0"}, "method": "GET /v1/stations", "arguments": {"format": "json"},
+    "endpoints": ["https://example.org/network-a/v1/stations"], "startedAt": "2026-12-01T06:00:00Z", "endedAt": "2026-12-01T06:00:04Z", "records": 4},
    "x-priority": 10,
    "x-records": "/stations",
    "x-map": {
