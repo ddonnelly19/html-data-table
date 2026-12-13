@@ -119,7 +119,7 @@ function mapValue(m,rec,field,ctx){
 }
 
 // ---- Package checks ----
-const RULES=['fresh','priority','recency','majority','completeness'];
+const RULES=['fresh','priority','recency','majority','completeness','trust'];
 const fail=e=>new Error('datapackage.json has '+e.length+' problem'+(e.length>1?'s':'')+':\n  '+e.join('\n  '));
 function checkPackage(pkg){
   const e=[];
@@ -148,6 +148,7 @@ function checkPackage(pkg){
     if(!DATE.test(s['x-retrieved']||''))e.push(at+': x-retrieved must be the real fetch date, YYYY-MM-DD');
     if(s['x-priority']!=null&&typeof s['x-priority']!=='number')e.push(at+': x-priority must be a number (lower wins)');
     if(s['x-staleDays']!=null&&typeof s['x-staleDays']!=='number')e.push(at+': x-staleDays must be a number');
+    if(s['x-trust']!=null&&!(typeof s['x-trust']==='number'&&s['x-trust']>=0&&s['x-trust']<=1))e.push(at+': x-trust must be a number from 0 to 1');
     const Fx=s['x-fetch'];if(Fx!=null){
       if(typeof Fx!=='object'||Array.isArray(Fx))e.push(at+': x-fetch must be an object');
       else{if(Fx.agent!=null&&(typeof Fx.agent!=='object'||typeof Fx.agent.name!=='string'))e.push(at+': x-fetch.agent needs a name');
@@ -189,6 +190,8 @@ function checkPackage(pkg){
     for(const x of r.rules||[])if(!RULES.includes(x))e.push(`x-merge.${k}: unknown rule "${x}" (use ${RULES.join(', ')})`);
     if(r.priority!=null)for(const[n,v]of Object.entries(r.priority)){if(!src.has(n))e.push(`x-merge.${k}.priority: "${n}" is not a source`);if(typeof v!=='number')e.push(`x-merge.${k}.priority.${n}: must be a number`)}
     if(r.maxAgeDays!=null&&typeof r.maxAgeDays!=='number')e.push(`x-merge.${k}: maxAgeDays must be a number`);
+    if(r.trust!=null)for(const[n,v]of Object.entries(r.trust)){if(!src.has(n))e.push(`x-merge.${k}.trust: "${n}" is not a source`);if(!(typeof v==='number'&&v>=0&&v<=1))e.push(`x-merge.${k}.trust.${n}: must be a number from 0 to 1`)}
+    if(r.decay!=null&&!(r.decay&&typeof r.decay.halfLifeDays==='number'&&r.decay.halfLifeDays>0&&(r.decay.min==null||(typeof r.decay.min==='number'&&r.decay.min>=0&&r.decay.min<=1))))e.push(`x-merge.${k}: decay needs halfLifeDays (> 0) and an optional min from 0 to 1`);
   }
   for(const[i,d]of(X.deprecated||[]).entries()){
     if(!d||!src.has(d.source))e.push(`x-merge.deprecated[${i}]: source must be one of the sources`);
@@ -303,6 +306,11 @@ function merge(pkg,opts={}){
       // source's x-priority (lower wins); sources left out of a map rank after those in it. Stale: older than maxAgeDays or x-staleDays.
       const pr=n=>fr.priority?(n in fr.priority?fr.priority[n]:1e9+srcRank(n)):base.priority?(n in base.priority?base.priority[n]:1e9+srcRank(n)):srcRank(n);
       const stale=n=>{const a=fr.maxAgeDays??SRC[n]['x-staleDays']??base.maxAgeDays;return a!=null&&days(asOf,at(n))>a};
+      // Trust that decays with age (as in Informatica MDM): the source's trust (the field's, class's or package-wide trust map, else
+      // x-trust, default 1) times 0.5^(age / halfLifeDays), never below min × its trust. Without decay, trust doesn't fade.
+      const dc=fr.decay??base.decay,tm=fr.trust??base.trust;
+      const trust=n=>{const t=tm&&n in tm?tm[n]:SRC[n]['x-trust']??1;if(!dc||!dc.halfLifeDays)return t;
+        return t*Math.max(dc.min??0,0.5**(Math.max(0,days(asOf,at(n)))/dc.halfLifeDays))};
       const refCmp=(a,b)=>stale(a.source)-stale(b.source)||pr(a.source)-pr(b.source)||at(b.source).localeCompare(at(a.source))||order.indexOf(a.source)-order.indexOf(b.source);
       // Statements: references giving the same value share one statement; deprecated values stand alone
       const C=[];
@@ -314,7 +322,7 @@ function merge(pkg,opts={}){
       const live=C.filter(c=>c.rank!=='deprecated'),rules=rule.rules||['fresh','priority','recency'];
       const score={fresh:c=>c.refs.some(r=>!stale(r.source))?0:1,priority:c=>Math.min(...c.refs.map(r=>pr(r.source))),
         recency:c=>-Math.max(...c.refs.map(r=>Date.parse(at(r.source)))),majority:c=>-c.refs.length,
-        completeness:c=>-Math.max(...c.refs.map(r=>e.count[r.source]||0))};
+        completeness:c=>-Math.max(...c.refs.map(r=>e.count[r.source]||0)),trust:c=>-Math.max(...c.refs.map(r=>trust(r.source)))};
       live.sort((a,b)=>{for(const x of rules){const d=score[x](a)-score[x](b);if(d)return d}return refCmp(a.refs[0],b.refs[0])});
       if(live.length){live[0].rank='preferred';row[f.name]=live[0].value}else row[f.name]=blankOf(f);
       if(f.name!==K)claims[f.name]=[...live,...C.filter(c=>c.rank==='deprecated')].map(c=>({value:c.value,rank:c.rank,

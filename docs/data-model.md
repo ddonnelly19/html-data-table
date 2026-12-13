@@ -33,7 +33,7 @@ What no standard covers is an extension property with an `x-` prefix, which the 
 | Data fusion strategies (Bleiholder & Naumann, *Data Fusion*, ACM Computing Surveys 2008) | The common names for conflict resolution: "trust your friends", "keep up to date", "cry with the wolves", "meet in the middle" | A taxonomy, not a format | **Used** as the vocabulary for the rules (see Survivorship) |
 | LDIF Sieve fusion config | Declarative per-property fusion functions (KeepFirst by quality score, Voting, Average) | Tied to a Linked Data framework | Not used; `x-merge.survivorship` covers the same choices |
 | W3C Data Quality Vocabulary (DQV) | Publishes quality and trust measurements of a dataset | Describes quality, does not resolve conflicts | A way to publish source priorities later |
-| MDM products (Informatica trust with decay, Reltio per-attribute strategies, BMC reconciliation precedence) | Proven survivorship rule sets | Proprietary | Rules follow them; trust that decays over time is a follow-up |
+| MDM products (Informatica trust with decay, Reltio per-attribute strategies, BMC reconciliation precedence) | Proven survivorship rule sets | Proprietary | Rules follow them, including trust that decays over time (`trust` rule) |
 
 ## `datapackage.json`
 
@@ -67,6 +67,7 @@ What no standard covers is an extension property with an `x-` prefix, which the 
 - `path` (JSON, NDJSON or CSV, or a list of files) or inline `data`; `format`. `sources[0].path` is the row's link when the mapping has no `link`. `licenses` as in the standard.
 - `x-retrieved` (required): the real fetch date, `YYYY-MM-DD`.
 - `x-fetch` (optional): how the source was fetched, so a value can be traced back to the call that produced it: `agent` (`{name, version, url}`, the client or tool), `method` (what was called), `arguments`, `endpoints` (URLs read), `startedAt`/`endedAt` (ISO 8601), `commit` (of the fetching code), `records`, and a `note` (for example, "saved snapshot, not a live call"). Write it from the fetch script, not by hand.
+- `x-trust`: from 0 to 1 (default 1), for the `trust` rule.
 - `x-priority`: lower wins. `x-staleDays`: values older than this before the as-of date lose to fresh ones.
 - `x-records`: JSON Pointer to the records in the file; when it points at an object, each property name is the record's `@key`.
 - `x-missingValues`: extra strings that mean "no value" (added to the table's `missingValues`).
@@ -114,10 +115,11 @@ Values that are the same (see `tolerance`) share one statement with several refe
 
 ### Survivorship
 `x-merge.survivorship` and `survivorship.fields[name]`:
-- `rules`: tie-breakers in order, from `fresh` (not stale), `priority`, `recency` (latest retrieved), `majority` (most references), `completeness` (the source that gave the most values for the row). Default `["fresh", "priority", "recency"]`, which is IRE reconciliation: source priority, with stale data losing.
-- In data fusion terms (Bleiholder & Naumann): `priority` is "trust your friends", `recency` is "keep up to date", `majority` is "cry with the wolves" (vote), `completeness` prefers the most complete source, and `fresh` drops stale values first. Averaging ("meet in the middle") is not offered: a shown value always comes from a source.
+- `rules`: tie-breakers in order, from `fresh` (not stale), `priority`, `recency` (latest retrieved), `majority` (most references), `completeness` (the source that gave the most values for the row), `trust` (the highest decayed trust). Default `["fresh", "priority", "recency"]`, which is IRE reconciliation: source priority, with stale data losing.
+- In data fusion terms (Bleiholder & Naumann): `priority` is "trust your friends", `recency` is "keep up to date", `majority` is "cry with the wolves" (vote), `completeness` prefers the most complete source, `fresh` drops stale values first, and `trust` with `decay` blends "trust your friends" with "keep up to date". Averaging ("meet in the middle") is not offered: a shown value always comes from a source.
 - `priority`: `{sourceId: number}`, lower wins; per field it overrides the sources' `x-priority` (for example: prefer the inventory system for serial numbers but the monitoring tool for IP address). Sources not in the map rank after those in it.
 - `classes`: rules per class when one table mixes classes, as IRE reconciliation rules are set per CI class: `{"field": "kind", "values": {"Manual": {"priority": {"network-b": 1}, "fields": {"temp": {...}}}}}`. The class field is resolved first with the table-wide rules; its shown value picks the rule set for the rest of the row. Most specific wins: table-wide, then the class, then `fields[name]`, then the class's `fields[name]`. A class without an entry uses the table-wide rules.
+- `trust` and `decay`, for the `trust` rule (trust that decays with age, as in Informatica MDM): a source's trust is the field's or package-wide `trust` map (`{sourceId: 0..1}`), else its `x-trust`, else 1. With `decay: {halfLifeDays, min}` it falls to trust × 0.5^(age / halfLifeDays), never below `min` × trust, where age is days before the as-of date. So an old value from a trusted source still wins over a fresh one from a weak source until its trust has decayed below the other's, instead of the all-or-nothing cut-off of `fresh`/`maxAgeDays`. Example: `"rules": ["trust", "priority"], "decay": {"halfLifeDays": 180, "min": 0.25}`.
 - `maxAgeDays` (overrides `x-staleDays`), `tolerance` (a number, or `"2%"`; default: the same at display precision), `compare: "ci"`, `flag: false` (never mark a disagreement).
 
 ### PROV-O export
