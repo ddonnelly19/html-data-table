@@ -98,6 +98,15 @@ ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.er
  ok('details show each statement with its references',/✓ 1,200\s+Network A #ST-001 elev_m = 1200 \(2026-12-01\)/.test(t)&&/· 1,219\s+Network B #st-001 elevation_ft = 4000 \(2026-12-03\)/.test(t),t.slice(0,300));
  await page.evaluate(()=>openDetail('ST-004'));t=await page.locator('#detail').innerText();
  ok('deprecated values show struck through with the reason',/✗ 16\.4 \(deprecated: Sensor sat in direct sun/.test(t)&&await page.evaluate(()=>!!document.querySelector('#detail .cl.deprecated s')),t.slice(0,300));
+ await page.evaluate(()=>{closeDetail();toggleCmp('ST-001',true);toggleCmp('ST-002',true);document.getElementById('cmpgo').click()});
+ t=await page.locator('#cmpm .cbox').innerText();
+ ok('compare shows statements under each value',/✓ 1,200\s+Network A #ST-001 elev_m = 1200/.test(t)&&await page.locator('#cmpst').isChecked(),t.slice(0,200));
+ await page.locator('#cmpst').uncheck();t=await page.locator('#cmpm .cbox').innerText();
+ ok('compare statements can be turned off',!/elev_m = 1200/.test(t)&&/1,200/.test(t));
+ await page.evaluate(()=>document.getElementById('cmpm').classList.remove('open'));
+ {const[dl]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>document.getElementById('json').click())]);
+  const j=JSON.parse(fs.readFileSync(await dl.path(),'utf8')),r1=j.find(r=>r.Station==='ST-001'),st=r1&&r1.Statements&&r1.Statements['Elevation (m)'];
+  ok('JSON export includes statements with source titles',!!st&&st[0].rank==='preferred'&&st[0].refs[0].sourceTitle==='Network A'&&st[1].refs[0].field==='/elevation_ft',JSON.stringify(r1).slice(0,300))}
  await browser.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
