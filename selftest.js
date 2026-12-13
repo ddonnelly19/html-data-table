@@ -274,7 +274,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   const before=await p.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,vis:COLS.filter(c=>!hidden.has(c.k)).length}));
   await p.check(sel);await p.waitForTimeout(150);
   const on=await p.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,vis:COLS.filter(c=>!hidden.has(c.k)).length}));
-  const t=await p.evaluate(i=>Object.assign({pn:(CONFIG.presets||{})[CONFIG.toggles[i].preset]?.length},CONFIG.toggles[i]),i);
+  const t=await p.evaluate(i=>{const g=CONFIG.toggles[i],n=g.tag??g.preset;return Object.assign({pn:n==null?0:new Set([...ID,...tagCols(n)]).size},g)},i);
   const changed=t.filter?on.rows>0&&on.rows<=before.rows:on.vis===t.pn;
   const href=await p.evaluate(()=>location.href);const p3=await ctx.newPage();await p3.goto(href);await p3.waitForTimeout(150);const kept=await p3.evaluate(s=>document.querySelector(s).checked,sel);await p3.close();
   await p.uncheck(sel);await p.waitForTimeout(150);const off=await p.evaluate(s=>!document.querySelector(s).checked,sel);

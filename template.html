@@ -253,7 +253,9 @@ const heat=f=>f<0.3?"#e03131":f<0.5?"#f08c00":f<0.65?"#fab005":f<0.8?"#74b816":"
 const DEFAULT_ORDER=COLS.map(c=>c.k);
 // Column tags. Spec tags: COLS[i].tags (+ optional CONFIG.tags {name: {tip, color}}). User tags: {name: [keys]}, saved per table and carried in views and the URL.
 const CK=new Set(DEFAULT_ORDER);
-const SPEC_TAGS=(()=>{const o={};Object.keys(CONFIG.tags||{}).forEach(t=>o[t]=[]);COLS.forEach(c=>(c.tags||[]).forEach(t=>(o[t]=o[t]||[]).push(c.k)));return o})();
+// spec tags: CONFIG.tags (order, tip, color) + column tags; CONFIG.presets (deprecated) are read as tags of the same name
+const SPEC_TAGS=(()=>{const o={};Object.keys(CONFIG.tags||{}).forEach(t=>o[t]=[]);COLS.forEach(c=>(c.tags||[]).forEach(t=>(o[t]=o[t]||[]).push(c.k)));
+ Object.entries(CONFIG.presets||{}).forEach(([t,ks])=>{if(!Array.isArray(ks))return;const on=new Set([...(o[t]||[]),...ks]);o[t]=COLS.map(c=>c.k).filter(k=>on.has(k))});return o})();
 const cleanTags=o=>{const r={};if(o&&typeof o==="object"&&!Array.isArray(o))for(const [t,ks] of Object.entries(o)){const n=String(t).trim().slice(0,40);if(n&&!SPEC_TAGS[n]&&Array.isArray(ks))r[n]=DEFAULT_ORDER.filter(k=>ks.includes(k))}return r};
 let utags=cleanTags((()=>{try{return JSON.parse(localStorage.getItem(K("tags"))||"{}")}catch(e){return {}}})());
 const saveTags=()=>localStorage.setItem(K("tags"),JSON.stringify(utags));
@@ -398,7 +400,7 @@ document.getElementById("q").oninput=render;
 document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
 var hidden=new Set(JSON.parse(localStorage.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
 function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>off(c)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
-// ---- Columns picker: All, presets, tags (click: show only; Shift+click: add or remove), user tags ----
+// ---- Columns picker: All, tags (presets show as tags) (click: show only; Shift+click: add or remove), user tags ----
 const colsDiv=document.getElementById("cols");let editTag=null;
 const saveHidden=()=>localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));
 function setAll(keep){hidden.clear();COLS.forEach(c=>{if(keep&&!keep.includes(c.k))hidden.add(c.k)});saveHidden();drawCols();applyCols()}
@@ -411,7 +413,7 @@ function drawCols(){if(!colsDiv)return;
   const tip=(m.tip?m.tip+" · ":"")+(user?"Your tag · ":"")+ks.length+" column"+(ks.length===1?"":"s")+" · click: show only these · Shift+click: add or remove them";
   return `<span class="tagb${cls}"${m.color?` style="border-color:${esc(m.color)};color:color-mix(in srgb,${esc(m.color)} 60%,var(--ink))"`:""}><button data-t="${esc(t)}" title="${esc(tip)}">${user?"✱ ":""}${esc(t)} <span class="cnt">${ks.length}</span></button>`+
    (user?`<button data-e="${esc(t)}" title="Edit which columns this tag holds">✎</button><button data-x="${esc(t)}" title="Delete this tag">×</button>`:"")+`</span>`};
- colsDiv.innerHTML=`<div class="cphead"><a href="#" id="call">All</a> · `+Object.keys(CONFIG.presets||{}).map(p=>`<a href="#" data-p="${esc(p)}">${esc(p)}</a> · `).join("")+`<a href="#" id="corder">Reset column order</a></div>`
+ colsDiv.innerHTML=`<div class="cphead"><a href="#" id="call">All</a> · <a href="#" id="corder">Reset column order</a></div>`
   +`<div class="cptags"><span class="lbl">Tags:</span>${Object.keys(SPEC_TAGS).map(t=>tagBtn(t,0)).join("")}${Object.keys(utags).map(t=>tagBtn(t,1)).join("")}<span class="tnew"><input id="tnew" placeholder="New tag" maxlength="40" aria-label="New tag name"><button id="tadd" title="Make a tag from the columns shown now, then tick or untick columns">+ Tag</button></span></div>`
   +(editTag?`<div class="cpedit">Editing <b>✱ ${esc(editTag)}</b>: tick the columns it holds. <button id="tdone">Done</button></div>`:"")
   +DEFAULT_ORDER.map(k=>{const c=COLS.find(x=>x.k===k),tg=tagsOf(k),on=editTag?utags[editTag].includes(k):!hidden.has(k);
@@ -427,7 +429,6 @@ if(colsDiv){drawCols();
  colsDiv.addEventListener("click",e=>{const t=e.target.closest("a,button");if(!t)return;e.preventDefault();const d=t.dataset;
   if(t.id==="call")setAll(null);
   else if(t.id==="corder"){localStorage.removeItem(K("order"));COLS.sort((x,y)=>DEFAULT_ORDER.indexOf(x.k)-DEFAULT_ORDER.indexOf(y.k));buildHeader();render()}
-  else if(d.p!==undefined)setAll(CONFIG.presets[d.p]);
   else if(d.t!==undefined)showTag(d.t,e.shiftKey);
   else if(d.e!==undefined){editTag=editTag===d.e?null:d.e;drawCols()}
   else if(d.x!==undefined){delete utags[d.x];if(editTag===d.x)editTag=null;saveTags();drawCols();render()}
@@ -739,17 +740,17 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
  el.className="fresh"+(age>90?" old":age>30?" aging":"");
  el.innerHTML=`Data as of <b>${fd(META.asOf)}</b> (${ago})${age>30?" · may be out of date":""} · fetched: `+Object.entries(META.sources).map(([k,v])=>`${esc(k)} ${fd(v)}`).join(" · ");
  el.title="Last Checked (column, details panel) = the latest fetch date among the sources that row cites."})();
-// ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match}} or {label, tip, preset}; optional id = legacy view-link key ----
-const TOGGLES=(CONFIG.toggles||[]).filter(t=>t.filter||(CONFIG.presets||{})[t.preset]).map((t,i)=>{const o=Object.assign({},t,{i});
+// ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match}} or {label, tip, tag} (only that tag's columns; `preset` is the old name); optional id = legacy view-link key ----
+const TOGGLES=(CONFIG.toggles||[]).map(t=>t.tag==null&&t.preset!=null?Object.assign({},t,{tag:t.preset}):t).filter(t=>t.filter||SPEC_TAGS[t.tag]).map((t,i)=>{const o=Object.assign({},t,{i});
  if(t.filter){const re=new RegExp(t.filter.match);o.vals=[...new Set(DATA.map(d=>d[t.filter.col]).filter(v=>v!=null&&re.test(String(v))).map(String))].sort()}return o});
 function toggleOn(t){if(t.filter){const v=filt[t.filter.col]||[];return Array.isArray(v)&&v.length===t.vals.length&&t.vals.every(x=>v.includes(x))}
- const keep=CONFIG.presets&&CONFIG.presets[t.preset]||[];return COLS.every(c=>keep.includes(c.k)?!hidden.has(c.k):hidden.has(c.k))}
+ const keep=[...ID,...tagCols(t.tag)];return COLS.every(c=>keep.includes(c.k)?!hidden.has(c.k):hidden.has(c.k))}
 function syncToggles(){document.querySelectorAll("#toggles input[data-t]").forEach(b=>b.checked=toggleOn(TOGGLES[+b.dataset.t]))}
 (function(){const box=document.getElementById("toggles");if(!box||!TOGGLES.length)return;
  box.innerHTML=TOGGLES.map(t=>`<label${t.tip?` title="${esc(t.tip)}"`:""}><input type="checkbox" data-t="${t.i}"> ${esc(t.label)}</label>`).join("");
  box.addEventListener("change",e=>{const t=TOGGLES[+e.target.dataset.t];if(!t)return;const on=e.target.checked;
   if(t.filter){if(on)filt[t.filter.col]=[...t.vals];else delete filt[t.filter.col];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()}
-  else setAll(on?CONFIG.presets[t.preset]:null)});
+  else on?showTag(t.tag):setAll(null)});
  const _ar=afterRender;afterRender=function(){_ar();syncToggles()};
  const _as=applyState;applyState=function(st){st=st||{};const add={};TOGGLES.forEach(t=>{if(t.id&&st[t.id]&&t.filter&&!(st.f&&st.f[t.filter.col]))add[t.filter.col]=[...t.vals]});
   if(Object.keys(add).length)st=Object.assign({},st,{f:Object.assign({},st.f,add)});_as(st)};
