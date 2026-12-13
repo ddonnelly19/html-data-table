@@ -18,6 +18,7 @@
      "commit": {"type": "string"}, "records": {"type": "integer"}, "note": {"type": "string"}}},
     "x-priority": {"type": "number", "description": "Source priority, lower wins (as in IRE reconciliation)"},
     "x-staleDays": {"type": "number", "description": "Values older than this before the as-of date lose to fresh ones"},
+    "x-trust": {"type": "number", "minimum": 0, "maximum": 1, "description": "How much the source is trusted (the trust rule); decays with age when survivorship.decay is set"},
     "x-records": {"type": "string", "description": "JSON Pointer to the records in the file"},
     "x-missingValues": {"type": "array", "items": {"type": "string"}},
     "x-map": {"type": "object", "required": ["key"], "properties": {
@@ -37,6 +38,7 @@
      "properties": {"subtitle": {"type": "string"}, "notes": {"type": "string"}, "config": {"type": "object"}, "srcTags": {"type": "array"}}},
     "schema": {"type": "object", "properties": {"fields": {"type": "array", "items": {"type": "object", "properties": {
      "unit": {"type": "string", "description": "UCUM code, e.g. kg, [lb_av], km/h, Cel"},
+     "x-formula": {"type": "string", "description": "Computed after the merge from earlier fields: numbers, {field}, + - * / ^, ( ), min, max, round(x, d), abs, sqrt"},
      "x-table": {"type": "object", "description": "Column flags for build.js; column: false leaves the field out of the table"}}}}}}
    }}}
  },
@@ -50,11 +52,15 @@
     "map": {"type": "object"}, "lookup": {"type": "string"}, "case": {"enum": ["upper", "lower"]},
     "scale": {"type": "number"}, "offset": {"type": "number"}, "unit": {"type": "string"}, "round": {"type": "integer"}, "split": {"type": "string"}}}]},
   "survivorship": {"type": "object", "properties": {
-   "rules": {"type": "array", "items": {"enum": ["fresh", "priority", "recency", "majority", "completeness"]}},
+   "rules": {"type": "array", "items": {"enum": ["fresh", "priority", "recency", "majority", "completeness", "trust"]}},
+   "trust": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}},
+   "decay": {"type": "object", "required": ["halfLifeDays"], "properties": {"halfLifeDays": {"type": "number", "exclusiveMinimum": 0}, "min": {"type": "number", "minimum": 0, "maximum": 1}}},
    "priority": {"type": "object", "additionalProperties": {"type": "number"}},
    "maxAgeDays": {"type": "number"},
    "tolerance": {"oneOf": [{"type": "number"}, {"type": "string", "pattern": "^[0-9.]+%$"}]},
    "compare": {"enum": ["ci"]}, "flag": {"type": "boolean"},
-   "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/survivorship"}}}}
+   "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/survivorship"}},
+   "classes": {"type": "object", "required": ["field", "values"], "description": "Rules per class: the row's value of field picks a rule set",
+    "properties": {"field": {"type": "string"}, "values": {"type": "object", "additionalProperties": {"$ref": "#/$defs/survivorship"}}}}}}
  }
 }
