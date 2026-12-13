@@ -5,7 +5,10 @@ When the template or skill changes in a release, raise the version in `.claude-p
 ## Unreleased
 
 ### Added
-- Card view: a **Hide provenance** / **Show provenance** button hides each card's data status, source links, last-checked date and disagreement marks, and remembers the choice per table. Columns with `prov: 1` count as provenance too (#91).
+- **Hide provenance** / **Show provenance** button: hides the data status, source links and last-checked columns, the disagreement marks and lists, and the per-value statements in the table, the cards, the details panel and the compare view; remembered per table. Columns with `prov: 1` count as provenance too (#91).
+
+### Fixed
+- Card view: a source-links column hidden from the column picker still showed on each card.
 
 ## 1.5.0 (2026-12-13)
 
