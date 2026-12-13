@@ -34,6 +34,10 @@ const ALIAS={lb:'[lb_av]',lbs:'[lb_av]',oz:'[oz_av]',mi:'[mi_i]',yd:'[yd_i]',ft:
   'lb·ft':'[lbf_av].[ft_i]','lb-ft':'[lbf_av].[ft_i]','lb ft':'[lbf_av].[ft_i]',lbft:'[lbf_av].[ft_i]','ft·lb':'[lbf_av].[ft_i]','ft-lb':'[lbf_av].[ft_i]',
   sec:'s','m³':'m3',l:'L',cc:'cm3',gal:'[gal_us]',psi:'[psi]','°C':'Cel',C:'Cel',degC:'Cel','°F':'[degF]',F:'[degF]',degF:'[degF]',ratio:'1'};
 const unit=u=>u==null?null:UNITS[u]?u:ALIAS[u]||null;
+// How a UCUM code is shown in the page ('' shows no unit); codes not listed show as written
+const SYMBOL={'[lb_av]':'lb','[oz_av]':'oz','[mi_i]':'mi','[yd_i]':'yd','[ft_i]':'ft','[in_i]':'in','[mi_i]/h':'mph','[kn_i]':'kn','m/s2':'m/s²',
+  '[g]':'g','[HP]':'hp','N.m':'N·m','[lbf_av].[ft_i]':'lb·ft',m3:'m³',cm3:'cm³','[gal_us]':'gal','[psi]':'psi',Cel:'°C','[degF]':'°F','1':''};
+const symbol=u=>{const c=unit(u)||u;return c in SYMBOL?SYMBOL[c]:c};
 function convert(v,from,to){
   const a=unit(from),b=unit(to);if(a===b)return v;
   if(UNITS[a].d==='temperature'){const[fa,oa]=TEMP[a],[fb,ob]=TEMP[b];return(v*fa+oa-ob)/fb}
@@ -294,7 +298,8 @@ function toSpec(pkg,T,X,asOf){
     const c={k:f.name,l:f.title||f.name};
     if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;
     if(f.description)c.tip=f.description;
-    const{column,...rest}=x;cols.push(Object.assign(c,rest))}
+    if(f.unit&&symbol(f.unit))c.unit=symbol(f.unit);  // x-table.unit overrides; false hides it
+    const{column,...rest}=x;Object.assign(c,rest);if(c.unit===false)delete c.unit;cols.push(c)}
   const st=X.status;
   if(st&&!cols.some(c=>c.k===(st.field||'status')))cols.splice(st.at??Math.min(2,cols.length),0,{k:st.field||'status',l:st.title||'Data Status',sel:1,...(st.tags?{tags:st.tags}:{})});
   if(!cols.some(c=>c.src))cols.push({k:'src',l:'Sources',src:1,...(D.srcTags?{tags:D.srcTags}:{})});
@@ -346,7 +351,7 @@ function toProv(pkg,T,X,rows,run){
     hdt:'https://github.com/ddonnelly19/html-data-table/ns#'},'@graph':g};
 }
 
-module.exports={merge,convert,unit,parseCSV,checkPackage,UNITS};
+module.exports={merge,convert,unit,symbol,parseCSV,checkPackage,UNITS};
 
 if(require.main===module){
   const a=process.argv.slice(2),flag=n=>{const i=a.indexOf(n);if(i<0)return null;const v=a[i+1];a.splice(i,2);return v};
