@@ -76,6 +76,15 @@ m=base();out(m).from=['new','old','third'];out(m).survivorship={rules:['majority
 ok('majority rule: the value two sources agree on wins',r.rows[0].w===1000&&r.rows[0].claims.w[0].refs.length===2);
 m=base();out(m).from=['third','old'];out(m).survivorship={rules:['completeness']};m.resources[2].data[0].w=999;r=merge(m);
 ok('completeness rule: the source with more values for the row wins',r.rows[0].disShown.w==='Old');
+m=base();m.resources[0]['x-trust']=0.9;m.resources[1]['x-trust']=0.6;out(m).survivorship={rules:['trust']};r=merge(m);
+ok('trust rule without decay: the most trusted source wins',r.rows[0].disShown.w==='Old');
+m=base();m.resources[0]['x-trust']=0.9;m.resources[1]['x-trust']=0.6;out(m).survivorship={rules:['trust'],decay:{halfLifeDays:365}};r=merge(m);
+ok('trust decay: an old, trusted value loses to a newer, less trusted one once its trust has decayed',r.rows[0].disShown.w==='New');
+m=base();m.resources[0]['x-trust']=0.9;m.resources[1]['x-trust']=0.6;out(m).survivorship={rules:['trust'],decay:{halfLifeDays:365,min:0.8}};r=merge(m);
+ok('trust decay: min keeps a floor under the decayed trust',r.rows[0].disShown.w==='Old');
+m=base();out(m).survivorship={rules:['trust'],decay:{halfLifeDays:3650},fields:{w:{trust:{old:0.9,new:0.6}}}};r=merge(m);
+ok('trust decay: a field trust map overrides x-trust; a slow half-life keeps the trusted source',r.rows[0].disShown.w==='Old');
+ok('trust settings are checked',throws(()=>{const m=base();m.resources[0]['x-trust']=2;out(m).survivorship={decay:{},trust:{zz:0.5}};merge(m)},/x-trust must be a number from 0 to 1.*\n.*trust: "zz" is not a source.*\n.*decay needs halfLifeDays/s));
 ok('package errors are listed',throws(()=>{const m=base();m.resources[0]['x-retrieved']='today';out(m).survivorship={rules:['vote']};merge(m)},/x-retrieved must be.*\n.*unknown rule "vote"/s));
 ok('every source needs a unique name (its id)',throws(()=>{const m=base();m.resources[1].name='old';merge(m)},/duplicate name/)&&throws(()=>{const m=base();m.resources[1].name='New Source';merge(m)},/name is required/));
 ok('mapping errors are listed',throws(()=>{const m=base();m.resources[0]['x-map'].fields.w={from:'w',unit:'kg'};m.resources[0]['x-map'].fields.z='/z';out(m).deprecated=[{source:'old',field:'w'}];merge(m)},/not a JSON Pointer.*\n.*"z", which is not a field.*\n.*give a reason/s));
