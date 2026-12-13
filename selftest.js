@@ -192,7 +192,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   const want=await p.evaluate(()=>+document.querySelector('.histpop .hn').textContent);
   await p.click('.histpop .hrow');ok('breakdown: bar filters to that value',await p.evaluate(([i,n])=>(filt[COLS[i].k]||[]).length===1&&window._shown.length===n,[bi,want]));
   await open();await p.click('.histpop .hrow');ok('breakdown: same bar clears the filter',await p.evaluate(i=>!filt[COLS[i].k]&&window._shown.length===DATA.length,bi));
-  ok('breakdown: blank values can be filtered',await p.evaluate(i=>{const k=COLS[i].k,d=DATA[0],old=d[k];d[k]=null;filt[k]=['—'];render();const r=window._shown.length===1;d[k]=old;delete filt[k];render();return r},bi))}
+  ok('breakdown: blank values can be filtered',await p.evaluate(i=>{const k=COLS[i].k,blank=v=>v==null||v===''||v==='—',d=DATA.find(x=>!blank(x[k]));if(!d)return true;const old=d[k],before=DATA.filter(x=>blank(x[k])).length;d[k]=null;filt[k]=['—'];render();const r=window._shown.length===before+1;d[k]=old;delete filt[k];render();return r},bi))}
  await p.click('#reset');await p.mouse.move(5,5);
  // shortcuts
  await p.keyboard.press('/');ok('shortcut /',await p.evaluate(()=>document.activeElement.id==='q'));await p.keyboard.press('Escape');
