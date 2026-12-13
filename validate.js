@@ -2,7 +2,7 @@
 // The shapes are documented in SKILL.md and docs/data-model.md.
 const isObj=v=>v!=null&&typeof v==='object'&&!Array.isArray(v);
 const isStr=v=>typeof v==='string';
-const DATE=/^\d{4}-\d{2}-\d{2}/;
+const DATE=/^\d{4}-\d{2}-\d{2}/,RANKS=['preferred','normal','deprecated'];
 
 function validate(spec,rows){
   const E=[],W=[];
@@ -58,7 +58,8 @@ function validate(spec,rows){
       if(r.dis!=null){if(!isObj(r.dis)||!Object.values(r.dis).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&'s' in x)))err(at+': dis must be {column: [{s, v}]}');
         else for(const k in r.dis)if(keys.size&&!keys.has(k))W.push(`${at}: dis.${k} is not a column`)}
       if(r.disShown!=null&&!isStr(r.disShown)&&!isObj(r.disShown))err(at+': disShown must be a source name or {column: source}');
-      if(r.prov!=null&&!(isObj(r.prov)&&Object.values(r.prov).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&isStr(x.s)))))err(at+': prov must be {column: [{s, f, v, at}]}');
+      if(r.claims!=null&&!(isObj(r.claims)&&Object.values(r.claims).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&RANKS.includes(x.rank)&&Array.isArray(x.refs)&&x.refs.every(f=>isObj(f)&&isStr(f.source))))))
+        err(at+': claims must be {column: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}]}]}');
     });
     if(shown>20)E.push(`… and ${shown-20} more row errors`);
   }

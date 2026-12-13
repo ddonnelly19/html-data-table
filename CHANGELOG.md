@@ -5,9 +5,9 @@ When the template or skill changes in a release, raise the version in `.claude-p
 ## Unreleased
 
 ### Added
-- `merge.js`: builds one table from several sources described in a `model.json` (Table Schema fields with units, a declarative mapping per source with renames, value maps, lookups and unit conversion, merge rules modelled on IRE reconciliation: numeric source priority, per-field priority overrides, per-source staleness, newest-wins and tolerances). Every source has a unique `id`. Rows get per-value provenance (`prov`: source name and id, the record's id in the source, original field and value, fetch date), `src`, `chk`, `dis`/`disShown` and a status; unmapped source fields are reported. Design note: `docs/data-model.md`; example: `examples/multisource/`; schema: `schema/model.schema.json`.
+- `merge.js`: builds one table from several sources described as a Frictionless Data Package v2 (one resource per source, named by its unique id; the merged table's Table Schema with UCUM units; `x-map` field mappings with renames, value maps, lookups and unit conversion; `x-merge` survivorship rules: priority, recency, majority, completeness, staleness, per-field priorities and deprecated values). Every value is kept as a Wikidata-style statement (`claims`) with references; `--prov` exports W3C PROV-O JSON-LD; unmapped source fields are reported. Design note: `docs/data-model.md`; example: `examples/multisource/`; schema: `schema/datapackage-merge.schema.json`.
 - `build.js` validates the spec and rows (`validate.js`) and lists every problem before building.
-- Details panel: each value shows its source, original field and value and fetch date when the row has `prov`.
+- Details panel: each value lists its statements and references when the row has `claims`.
 - `disShown` can name the shown source per column (`{col: source}`).
 
 ### Changed

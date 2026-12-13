@@ -1,69 +1,81 @@
 #!/usr/bin/env node
-// Self-test for merge.js (mapping, units, merge rules, report) and validate.js, then the merged example page in a browser.
+// Self-test for merge.js (Data Package input, mapping, UCUM units, survivorship, statements, PROV-O, report) and
+// validate.js, then the merged example page in a browser.
 // Usage: node selftest-merge.js   (needs Playwright, like selftest.js)
 const path=require('path'),fs=require('fs'),os=require('os'),url=require('url');
-const {merge,convert,parseCSV}=require('./merge.js');
+const {merge,convert,unit,parseCSV}=require('./merge.js');
 const {validate}=require('./validate.js');
 const {build}=require('./build.js');
 let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e;
 const throws=(f,re)=>{try{f();return false}catch(e){return re.test(e.message)}};
 
-// units
-ok('kg to lb',near(convert(997,'kg','lb'),2198.0088,1e-3));
-ok('°F to °C',near(convert(212,'°F','°C'),100)&&near(convert(-40,'C','F'),-40));
-ok('torque aliases (ft·lb, Nm)',near(convert(100,'ft·lb','Nm'),135.5818,1e-3));
+// units: UCUM codes and common spellings
+ok('kg to [lb_av]',near(convert(997,'kg','[lb_av]'),2198.0088,1e-3));
+ok('[degF] to Cel, and the °F/°C spellings',near(convert(212,'[degF]','Cel'),100)&&near(convert(-40,'°C','°F'),-40));
+ok('torque spellings map to UCUM',unit('ft·lb')==='[lbf_av].[ft_i]'&&near(convert(100,'lb·ft','Nm'),135.5818,1e-3));
 ok('mph to km/h',near(convert(60,'mph','km/h'),96.56064));
 ok('CSV with quotes, commas and newlines',JSON.stringify(parseCSV('a,b\n"x, ""y""",2\r\n"multi\nline",\n'))===JSON.stringify([{a:'x, "y"',b:'2'},{a:'multi\nline',b:''}]));
 
-// the example: two sources, different names and units
-const dir=path.join(__dirname,'examples','multisource'),model=JSON.parse(fs.readFileSync(path.join(dir,'model.json'),'utf8'));
-const {spec,rows,report}=merge(model,{baseDir:dir});
+// the example: two sources, different names, formats and units
+const dir=path.join(__dirname,'examples','multisource'),pkg=JSON.parse(fs.readFileSync(path.join(dir,'datapackage.json'),'utf8'));
+const res=merge(pkg,{baseDir:dir,now:'2026-12-13T00:00:00Z'}),{spec,rows,report}=res;
 const by=Object.fromEntries(rows.map(r=>[r.id,r]));
 ok('one row per station across both sources',rows.length===5&&by['ST-005']&&by['ST-003']);
 ok('renamed, value-mapped and converted fields',by['ST-002'].kind==='Automatic'&&by['ST-003'].kind==='Manual'&&near(by['ST-001'].wind,22.85,0.01)&&by['ST-005'].elev===466);
-ok('priority source wins, other value kept as a disagreement',by['ST-001'].elev===1200&&by['ST-001'].dis.elev.map(x=>x.v).join()==='1200,1219'&&by['ST-001'].disShown.elev==='Network A');
-ok('values within tolerance agree',!by['ST-002'].dis&&by['ST-002'].status==='Verified (2 sources)');
-ok('single source and disagreement status',by['ST-003'].status==='Single source'&&by['ST-001'].status==='Sources disagree'&&/Elevation/.test(by['ST-001'].note));
-const p=by['ST-001'].prov.elev;
-ok('per-value provenance: source, original field and value, fetch date',p[0].s==='Network A'&&p[0].id==='network-a'&&p[0].r==='ST-001'&&p[1].r==='st-001'&&p[0].f==='/elev_m'&&p[0].v===1200&&p[1].f==='/elevation_ft'&&p[1].v==='4000'&&p[1].at==='2026-12-03');
-ok('blank values: null for numbers, no provenance',by['ST-003'].wind===null&&!by['ST-003'].prov.wind);
-ok('row sources and Last Checked',by['ST-001'].src.length===2&&by['ST-001'].chk==='2026-12-03'&&by['ST-003'].chk==='2026-12-01');
+ok('higher-priority source wins; the other value is a normal-rank statement and a disagreement',
+  by['ST-001'].elev===1200&&by['ST-001'].claims.elev.map(c=>c.rank+':'+c.value).join()==='preferred:1200,normal:1219'&&by['ST-001'].dis.elev.length===2&&by['ST-001'].disShown.elev==='Network A');
+ok('values within tolerance share one statement with two references',by['ST-002'].claims.temp.length===1&&by['ST-002'].claims.temp[0].refs.length===2&&!by['ST-002'].dis);
+const r0=by['ST-001'].claims.elev[1].refs[0];
+ok('references: source id, record id, original field and value, retrieved date',r0.source==='network-b'&&r0.record==='st-001'&&r0.field==='/elevation_ft'&&r0.original==='4000'&&r0.retrieved==='2026-12-03');
+const t4=by['ST-004'].claims.temp;
+ok('deprecated values keep their reason, never win and never count as a disagreement',t4.length===2&&t4[1].rank==='deprecated'&&/direct sun/.test(t4[1].reason)&&by['ST-004'].temp===13.4&&!by['ST-004'].dis&&report.deprecated===1);
+ok('per-field priority overrides the source priority',by['ST-001'].claims.wind[0].refs[0].source==='network-b');
+ok('status: verified, disagree, single source',by['ST-002'].status==='Verified (2 sources)'&&by['ST-001'].status==='Sources disagree'&&by['ST-003'].status==='Single source'&&/Elevation/.test(by['ST-001'].note));
+ok('blank values: null for numbers, no statements',by['ST-003'].wind===null&&!by['ST-003'].claims.wind);
+ok('row sources and Last Checked',by['ST-001'].src.map(s=>s.id).join()==='network-a,network-b'&&by['ST-001'].chk==='2026-12-03'&&by['ST-003'].chk==='2026-12-01');
 ok('unmapped source fields are reported, ignored ones are not',report.sources['network-a'].unmapped.map(u=>u.field).join()==='/owner'&&!report.sources['network-b'].unmapped.length);
-ok('spec: columns from the fields, status and sources added',spec.cols.map(c=>c.k).join()==='id,name,status,kind,elev,temp,wind,src'&&spec.cols[4].int===1&&spec.meta.sources['Network B']==='2026-12-03');
+ok('spec: columns from the schema, status and sources added, source ids in meta',spec.cols.map(c=>c.k).join()==='id,name,status,kind,elev,temp,wind,src'&&spec.cols[4].int===1&&spec.meta.sources['Network B']==='2026-12-03'&&spec.meta.sourceIds['network-b']==='Network B');
 ok('merged output passes validation',validate(spec,rows).errors.length===0,validate(spec,rows).errors.join('; '));
+const P=res.prov(),G=P['@graph'],byId=Object.fromEntries(G.map(x=>[x['@id'],x]));
+const cell=byId['urn:hdt:cell:stations:ST-001:elev'],val=byId['urn:hdt:value:network-a:ST-001:elev'];
+ok('PROV-O: run used both sources; cell generated by the run and derived from the preferred value',
+  P['@context'].prov==='http://www.w3.org/ns/prov#'&&G.some(x=>x['@type']==='prov:Activity'&&x['prov:used'].length===2)&&cell['prov:value']===1200&&cell['prov:wasDerivedFrom'][0]['@id']===val['@id']);
+ok('PROV-O: value derived from its record, which had the source as primary source; deprecated value invalidated',
+  byId[val['prov:wasDerivedFrom']['@id']]['prov:hadPrimarySource']['@id']==='urn:hdt:source:network-a'&&!!byId['urn:hdt:value:network-b:st-004:temp']['prov:invalidatedAtTime']);
 
-// rules and mapping options on inline sources
-const base=()=>({key:'id',fields:[{name:'id',type:'integer'},{name:'w',type:'number',unit:'kg'},{name:'c',type:'string'}],
-  sources:[{id:'old',name:'Old',fetched:'2025-01-01',inline:[{k:'1',w:'1,000 kg',c:'R'},{k:'x'}],key:'/k',fields:{w:{from:'/w',unit:'kg'},c:{from:'/c',map:{R:'Red'}}}},
-           {id:'new',name:'New',fetched:'2026-06-01',inline:{'A':{w:2205,c:'B'}},key:{from:'@key',lookup:'ids'},fields:{w:{from:'/w',unit:'lb'},c:{from:'/c',map:{R:'Red'}}}}],
-  lookups:{ids:{A:1}}});
+// rules on inline resources
+const base=()=>({resources:[
+  {name:'old',title:'Old',data:[{k:'1',w:'1,000 kg',c:'R'},{k:'x'}],'x-retrieved':'2025-01-01','x-map':{key:'/k',fields:{w:{from:'/w',unit:'kg'},c:{from:'/c',map:{R:'Red'}}}}},
+  {name:'new',title:'New',data:{A:{w:2205,c:'B'}},'x-retrieved':'2026-06-01','x-map':{key:{from:'@key',lookup:'ids'},fields:{w:{from:'/w',unit:'lb'},c:{from:'/c',map:{R:'Red'}}}}},
+  {name:'third',title:'Third',data:[{k:1,w:1000}],'x-retrieved':'2026-01-01','x-map':{key:'/k',fields:{w:{from:'/w',unit:'kg'}}}},
+  {name:'ids',data:{A:1},'x-lookup':{}},
+  {name:'out',path:'out.json',schema:{fields:[{name:'id',type:'integer'},{name:'w',type:'number',unit:'kg'},{name:'c',type:'string'}],primaryKey:['id']},'x-merge':{from:['old','new']}}]});
+const out=m=>m.resources.find(r=>r.name==='out')['x-merge'];
 let r=merge(base());
-ok('string numbers with commas and units parse; lookups and @key join',r.rows.length===1&&r.rows[0].w===1000&&r.rows[0].dis.w);
+ok('numbers in text parse; lookup resources and @key join',r.rows.length===1&&r.rows[0].w===1000&&!!r.rows[0].dis.w);
 ok('unmatched keys and unmapped values are reported',r.report.sources.old.unmatchedCount===1&&r.report.sources.new.issues['c: value not in map'].count===1);
-const m2=base();m2.merge={rule:'newest'};r=merge(m2);
-ok('newest rule picks the latest fetch',near(r.rows[0].w,1000.17,0.01)&&r.rows[0].disShown.w==='New');
-const m3=base();m3.merge={fields:{w:{tolerance:'1%'}}};r=merge(m3);
-ok('relative tolerance',!r.rows[0].dis);
-const m4=base();m4.merge={maxAgeDays:365};r=merge(m4);
-ok('stale values lose to fresh ones',r.rows[0].disShown.w==='New');
-let m5=base();m5.sources[0].priority=20;m5.sources[1].priority=10;r=merge(m5);
+let m=base();out(m).survivorship={rules:['recency']};r=merge(m);
+ok('recency rule picks the latest fetch',near(r.rows[0].w,1000.17,0.01)&&r.rows[0].disShown.w==='New');
+m=base();m.resources[0]['x-priority']=20;m.resources[1]['x-priority']=10;r=merge(m);
 ok('source priority: lower number wins',r.rows[0].disShown.w==='New');
-m5=base();m5.sources[0].priority=20;m5.sources[1].priority=10;m5.merge={fields:{w:{priority:{old:1}}}};r=merge(m5);
-ok('per-field priority overrides the source priority',r.rows[0].disShown.w==='Old'&&r.rows[0].c==='Red');
-m5=base();m5.sources[0].staleDays=30;r=merge(m5);
+m=base();m.resources[1]['x-priority']=10;out(m).survivorship={fields:{w:{priority:{old:1}}}};r=merge(m);
+ok('per-field priority overrides the source priority',r.rows[0].disShown.w==='Old');
+m=base();m.resources[0]['x-staleDays']=30;r=merge(m);
 ok('per-source staleness: a stale value loses to a fresh one',r.rows[0].disShown.w==='New');
-ok('priority errors are listed',throws(()=>{const m=base();m.sources[0].priority='high';m.merge={fields:{w:{priority:{nope:1}}}};merge(m)},/"nope", which is not a source id/)&&throws(()=>{const m=base();m.sources[0].priority='high';merge(m)},/priority must be a number/));
-ok('every source needs a unique id',throws(()=>{const m=base();m.sources[1].id='old';merge(m)},/duplicate source id "old"/)&&throws(()=>{const m=base();delete m.sources[0].id;merge(m)},/id is required/));
-ok('merge order refers to source ids',throws(()=>{const m=base();m.merge={order:['Old']};merge(m)},/"Old", which is not a source id/));
-ok('rows carry source ids in src, prov and dis',(()=>{const x=merge(base()).rows[0];return x.src.map(s=>s.id).join()==='old,new'&&x.prov.w[1].id==='new'&&x.prov.w[1].r==='A'&&x.dis.w[0].id==='old'})());
-ok('model errors are listed',throws(()=>merge({key:'id',fields:[{name:'id'},{name:'w',type:'number'}],sources:[{id:'s',name:'S',fetched:'today',inline:[],key:'id',fields:{w:{from:'/w',unit:'kg'},z:'/z'}}]}),/fetched must be.*\n.*not a JSON Pointer.*\n.*field w has no unit.*\n.*"z", which is not a model field/s));
+m=base();out(m).from=['new','old','third'];out(m).survivorship={rules:['majority','priority']};r=merge(m);
+ok('majority rule: the value two sources agree on wins',r.rows[0].w===1000&&r.rows[0].claims.w[0].refs.length===2);
+m=base();out(m).from=['third','old'];out(m).survivorship={rules:['completeness']};m.resources[2].data[0].w=999;r=merge(m);
+ok('completeness rule: the source with more values for the row wins',r.rows[0].disShown.w==='Old');
+ok('package errors are listed',throws(()=>{const m=base();m.resources[0]['x-retrieved']='today';out(m).survivorship={rules:['vote']};merge(m)},/x-retrieved must be.*\n.*unknown rule "vote"/s));
+ok('every source needs a unique name (its id)',throws(()=>{const m=base();m.resources[1].name='old';merge(m)},/duplicate name/)&&throws(()=>{const m=base();m.resources[1].name='New Source';merge(m)},/name is required/));
+ok('mapping errors are listed',throws(()=>{const m=base();m.resources[0]['x-map'].fields.w={from:'w',unit:'kg'};m.resources[0]['x-map'].fields.z='/z';out(m).deprecated=[{source:'old',field:'w'}];merge(m)},/not a JSON Pointer.*\n.*"z", which is not a field.*\n.*give a reason/s));
 
 // validate.js
-const v=validate({title:'t',config:{idCols:['a','zz']},cols:[{k:'a',l:'A',n:1},{k:'a',l:'B'}]},[{a:'5'},{a:null,prov:{a:'x'}}]);
-ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.errors.some(e=>/"zz" is not a column/.test(e))&&v.errors.some(e=>/row 0.*a must be a number/.test(e))&&v.errors.some(e=>/row 1.*prov/.test(e)),v.errors.join('; '));
+const v=validate({title:'t',config:{idCols:['a','zz']},cols:[{k:'a',l:'A',n:1},{k:'a',l:'B'}]},[{a:'5'},{a:null,claims:{a:[{value:1,rank:'best',refs:[]}]}}]);
+ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.errors.some(e=>/"zz" is not a column/.test(e))&&v.errors.some(e=>/row 0.*a must be a number/.test(e))&&v.errors.some(e=>/row 1.*claims/.test(e)),v.errors.join('; '));
 
-// in the page: provenance in the details panel, per-column shown source in the tooltip
+// in the page: statements in the details panel, per-column shown source in the tooltip
 (async()=>{
  const pw=require('playwright');
  const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'hdt-merge-')),'stations.html');fs.writeFileSync(file,build(spec,rows));
@@ -73,8 +85,10 @@ ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.er
  ok('page loads without errors',!errors.length,errors.join('; '));
  ok('disagreement tooltip names the shown source',await page.evaluate(()=>/Shown: Network A 1,?200/.test(document.querySelector('#t td.dis').title)));
  await page.evaluate(()=>openDetail('ST-001'));
- const t=await page.locator('#detail').innerText();
- ok('details show each value\'s source field, original value and date',/from Network A #ST-001 elev_m = 1200 \(2026-12-01\)/.test(t)&&/also Network B #st-001 elevation_ft = 4000 \(2026-12-03\)/.test(t),t.slice(0,200));
+ let t=await page.locator('#detail').innerText();
+ ok('details show each statement with its references',/✓ 1,200\s+Network A #ST-001 elev_m = 1200 \(2026-12-01\)/.test(t)&&/· 1,219\s+Network B #st-001 elevation_ft = 4000 \(2026-12-03\)/.test(t),t.slice(0,300));
+ await page.evaluate(()=>openDetail('ST-004'));t=await page.locator('#detail').innerText();
+ ok('deprecated values show struck through with the reason',/✗ 16\.4 \(deprecated: Sensor sat in direct sun/.test(t)&&await page.evaluate(()=>!!document.querySelector('#detail .cl.deprecated s')),t.slice(0,300));
  await browser.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

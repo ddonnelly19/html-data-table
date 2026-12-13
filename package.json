@@ -5,7 +5,7 @@
   "description": "Single-file HTML data table template, build script and self-test",
   "scripts": {
     "example": "node build.js examples/planets/spec.json examples/planets/data.json examples/planets/planets.html",
-    "example:multisource": "node merge.js examples/multisource/model.json examples/multisource/stations.html",
+    "example:multisource": "node merge.js examples/multisource/datapackage.json examples/multisource/stations.html",
     "example:orders": "node examples/orders/gen.js && node build.js examples/orders/spec.json examples/orders/data.json examples/orders/orders.html",
     "test": "npm run example && node selftest.js examples/planets/planets.html && node selftest-build.js && node selftest-merge.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
     "test:ci": "npm run example && node selftest.js examples/planets/planets.html --shots shots && node selftest-build.js && node selftest-merge.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",

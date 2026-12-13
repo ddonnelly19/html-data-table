@@ -1,0 +1,85 @@
+{
+ "$schema": "https://datapackage.org/profiles/2.0/datapackage.json",
+ "name": "stations",
+ "title": "Weather stations (two networks merged)",
+ "description": "Synthetic example for merge.js: two station networks with different field names, formats and units.",
+ "resources": [
+  {
+   "name": "network-a",
+   "title": "Network A",
+   "path": "network-a.json",
+   "format": "json",
+   "sources": [{"title": "Network A", "path": "https://example.org/network-a"}],
+   "x-retrieved": "2026-12-01",
+   "x-priority": 10,
+   "x-records": "/stations",
+   "x-map": {
+    "key": "/id",
+    "fields": {
+     "name": "/name",
+     "kind": {"from": "/type", "map": {"AWS": "Automatic", "MAN": "Manual"}},
+     "elev": {"from": "/elev_m", "unit": "m"},
+     "temp": {"from": "/temp_c", "unit": "Cel"}
+    }
+   }
+  },
+  {
+   "name": "network-b",
+   "title": "Network B",
+   "path": "network-b.csv",
+   "format": "csv",
+   "sources": [{"title": "Network B", "path": "https://example.org/network-b"}],
+   "x-retrieved": "2026-12-03",
+   "x-priority": 20,
+   "x-map": {
+    "key": {"from": "/station_code", "case": "upper"},
+    "ignore": ["/last_service"],
+    "fields": {
+     "name": "/station_name",
+     "kind": {"from": "/kind", "map": {"auto": "Automatic", "manual": "Manual"}},
+     "elev": {"from": "/elevation_ft", "unit": "[ft_i]"},
+     "temp": {"from": "/mean_temp_f", "unit": "[degF]"},
+     "wind": {"from": "/wind_mph", "unit": "[mi_i]/h"}
+    }
+   }
+  },
+  {
+   "name": "stations",
+   "title": "Weather stations (two networks merged)",
+   "type": "table",
+   "path": "stations.json",
+   "schema": {
+    "fields": [
+     {"name": "id", "title": "Station", "type": "string"},
+     {"name": "name", "title": "Name", "type": "string"},
+     {"name": "kind", "title": "Kind", "type": "string", "x-table": {"sel": 1}},
+     {"name": "elev", "title": "Elevation (m)", "type": "integer", "unit": "m"},
+     {"name": "temp", "title": "Mean Temperature (°C)", "type": "number", "unit": "Cel", "x-table": {"dec": 1}},
+     {"name": "wind", "title": "Mean Wind (km/h)", "type": "number", "unit": "km/h", "x-table": {"dec": 1}}
+    ],
+    "primaryKey": ["id"],
+    "missingValues": ["", "—"]
+   },
+   "x-merge": {
+    "from": ["network-a", "network-b"],
+    "survivorship": {
+     "rules": ["fresh", "priority", "recency"],
+     "fields": {
+      "elev": {"tolerance": "1%"},
+      "temp": {"tolerance": 0.1},
+      "wind": {"priority": {"network-b": 1}}
+     }
+    },
+    "deprecated": [
+     {"source": "network-b", "field": "temp", "key": "ST-004", "reason": "Sensor sat in direct sun until its 2026-11-02 service"}
+    ],
+    "status": {"field": "status", "at": 2}
+   },
+   "x-table": {
+    "subtitle": "{count} stations from two synthetic station networks with different field names and units (example for merge.js).",
+    "notes": "Synthetic example data. <b>Data Status</b>: green = both networks agree, purple = they disagree (the cell shows the preferred value, ≠ lists both), grey = only one network lists the station. Open a row for every value's statements: the preferred one, the others, any deprecated value with its reason, and for each the network, record, original field and value and fetch date.",
+    "config": {"rowNoun": "stations", "freeze": 1}
+   }
+  }
+ ]
+}

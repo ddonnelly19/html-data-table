@@ -1,0 +1,55 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/ddonnelly19/html-data-table/schema/datapackage-merge.schema.json",
+ "title": "Data Package extensions read by merge.js",
+ "description": "A Frictionless Data Package v2 (https://datapackage.org/profiles/2.0/datapackage.json) whose resources may carry these x- properties. See docs/data-model.md.",
+ "type": "object",
+ "required": ["resources"],
+ "properties": {
+  "resources": {"type": "array", "items": {
+   "type": "object", "required": ["name"],
+   "properties": {
+    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$", "description": "Unique; for a source, its id"},
+    "x-retrieved": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The real fetch date of a source"},
+    "x-priority": {"type": "number", "description": "Source priority, lower wins (as in IRE reconciliation)"},
+    "x-staleDays": {"type": "number", "description": "Values older than this before the as-of date lose to fresh ones"},
+    "x-records": {"type": "string", "description": "JSON Pointer to the records in the file"},
+    "x-missingValues": {"type": "array", "items": {"type": "string"}},
+    "x-map": {"type": "object", "required": ["key"], "properties": {
+     "key": {"$ref": "#/$defs/mapping"}, "recordId": {"$ref": "#/$defs/mapping"}, "link": {"$ref": "#/$defs/mapping"},
+     "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/mapping"}},
+     "ignore": {"type": "array", "items": {"type": "string"}}}},
+    "x-lookup": {"type": "object", "properties": {"records": {"type": "string"}, "key": {"type": "string"}, "value": {"type": "string"}}},
+    "x-merge": {"type": "object", "required": ["from"], "properties": {
+     "from": {"type": "array", "items": {"type": "string"}, "description": "Source resource names, in default priority order"},
+     "asOf": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+     "survivorship": {"$ref": "#/$defs/survivorship"},
+     "deprecated": {"type": "array", "items": {"type": "object", "required": ["source", "field", "reason"],
+      "properties": {"source": {"type": "string"}, "field": {"type": "string"}, "key": {}, "value": {}, "reason": {"type": "string"}}}},
+     "status": {"type": "object", "properties": {"field": {"type": "string"}, "title": {"type": "string"}, "at": {"type": "integer"},
+      "verified": {"type": "string"}, "disagree": {"type": "string"}, "single": {"type": "string"}, "tags": {"type": "array"}}}}},
+    "x-table": {"type": "object", "description": "Page text and template CONFIG",
+     "properties": {"subtitle": {"type": "string"}, "notes": {"type": "string"}, "config": {"type": "object"}, "srcTags": {"type": "array"}}},
+    "schema": {"type": "object", "properties": {"fields": {"type": "array", "items": {"type": "object", "properties": {
+     "unit": {"type": "string", "description": "UCUM code, e.g. kg, [lb_av], km/h, Cel"},
+     "x-table": {"type": "object", "description": "Column flags for build.js; column: false leaves the field out of the table"}}}}}}
+   }}}
+ },
+ "$defs": {
+  "pointer": {"type": "string", "pattern": "^(/.*|@key|)$"},
+  "mapping": {"oneOf": [
+   {"$ref": "#/$defs/pointer"},
+   {"type": "object", "properties": {
+    "from": {"oneOf": [{"$ref": "#/$defs/pointer"}, {"type": "array", "items": {"$ref": "#/$defs/pointer"}}]},
+    "template": {"type": "string"}, "const": {}, "missing": {"type": "array"}, "match": {"type": "string"}, "flags": {"type": "string"},
+    "map": {"type": "object"}, "lookup": {"type": "string"}, "case": {"enum": ["upper", "lower"]},
+    "scale": {"type": "number"}, "offset": {"type": "number"}, "unit": {"type": "string"}, "round": {"type": "integer"}, "split": {"type": "string"}}}]},
+  "survivorship": {"type": "object", "properties": {
+   "rules": {"type": "array", "items": {"enum": ["fresh", "priority", "recency", "majority", "completeness"]}},
+   "priority": {"type": "object", "additionalProperties": {"type": "number"}},
+   "maxAgeDays": {"type": "number"},
+   "tolerance": {"oneOf": [{"type": "number"}, {"type": "string", "pattern": "^[0-9.]+%$"}]},
+   "compare": {"enum": ["ci"]}, "flag": {"type": "boolean"},
+   "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/survivorship"}}}}
+ }
+}

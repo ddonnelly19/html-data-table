@@ -1,5 +1,5 @@
 station_code,station_name,elevation_ft,mean_temp_f,kind,wind_mph,last_service
 st-001,North Ridge,4000,43.7,auto,14.2,2026-09-30
 st-002,Lake Shore,689,53.8,auto,9.1,2026-10-12
-st-004,Airfield,312,56.1,auto,11.8,2026-11-02
+st-004,Airfield,312,61.5,auto,11.8,2026-11-02
 st-005,Hill Farm,1530,50.0,manual,,2026-08-15
