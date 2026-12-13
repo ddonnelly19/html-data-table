@@ -97,6 +97,9 @@ A resource with `x-lookup: {records, key, value}` (pointers) is a cross-referenc
 ### Units in the page
 A field's UCUM `unit` becomes the column's `unit`, shown as a symbol (`[lb_av]` → lb, `[mi_i]/h` → mph, `Cel` → °C, `1` → none): after the header label (unless the title already has it, e.g. "Weight (lb)"), in the header tooltip, and after values in the details panel and compare view. Exports use the same label. Set `x-table.unit` on the field to show another symbol, or `false` for none.
 
+### Formula fields
+A field of the merged table with `x-formula` is computed after survivorship from the shown values of fields listed before it, for example `"x-formula": "round({weight} / {powerHp}, 2)"`. The expression has numbers, `{field}`, `+ - * / ^` and parentheses, and the functions `min`, `max`, `round(x, decimals)`, `abs` and `sqrt`; nothing else runs. A blank input, or a result that isn't a finite number, gives a blank; an `integer` field is rounded. The cell's statement has the `formula` and its `inputs` instead of references, the details panel shows "computed: …" with column labels, the header tooltip shows the formula, and in PROV-O the cell is derived from its input cells. `checkPackage` reports syntax errors, unknown or later fields, and a formula field that a source also maps.
+
 ### Statements (`claims`)
 For each field of each row, every source value becomes part of a statement:
 
@@ -162,4 +165,3 @@ A table of one CI's per-source values and the reconciled value can be built from
 - Read OData `$metadata` or CDS into Table Schema fields.
 - Build a table from `cmdb_multisource_data` in the ServiceNow PoC.
 - Survivorship per class when one table mixes classes.
-- Formula fields computed after the merge.
