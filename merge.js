@@ -420,9 +420,9 @@ module.exports={merge,convert,unit,symbol,parseCSV,checkPackage,parseFormula,eva
 
 if(require.main===module){
   const a=process.argv.slice(2),flag=n=>{const i=a.indexOf(n);if(i<0)return null;const v=a[i+1];a.splice(i,2);return v};
-  const specOut=flag('--spec'),dataOut=flag('--data'),repOut=flag('--report'),provOut=flag('--prov');
+  const specOut=flag('--spec'),dataOut=flag('--data'),repOut=flag('--report'),provOut=flag('--prov'),manOut=flag('--manage');
   const[pkgFile,out]=a;
-  if(!pkgFile||a.length>2){console.error('Usage: node merge.js datapackage.json [out.html] [--spec spec.json] [--data data.json] [--report report.json] [--prov prov.jsonld]');process.exit(1)}
+  if(!pkgFile||a.length>2){console.error('Usage: node merge.js datapackage.json [out.html] [--spec spec.json] [--data data.json] [--report report.json] [--prov prov.jsonld] [--manage manage.html]');process.exit(1)}
   let res;
   try{res=merge(JSON.parse(fs.readFileSync(pkgFile,'utf8')),{baseDir:path.dirname(path.resolve(pkgFile))})}
   catch(e){console.error(e.message);process.exit(1)}
@@ -435,5 +435,9 @@ if(require.main===module){
   }
   const d=Object.entries(report.disagreements);
   console.log(`${report.entities} rows; disagreements: `+(d.length?d.map(([k,n])=>k+' '+n).join(', '):'none')+(report.deprecated?`; ${report.deprecated} deprecated values`:''));
+  // data management page, linked both ways with the table page
+  const rel=(from,to)=>path.relative(path.dirname(path.resolve(from)),path.resolve(to)).split(path.sep).join('/');
+  if(manOut){fs.writeFileSync(manOut,require('./manage.js').manage(JSON.parse(fs.readFileSync(pkgFile,'utf8')),res,{tableHref:out&&rel(manOut,out)}));console.log('wrote '+manOut)
+    if(out)spec.notes=(spec.notes?spec.notes+' ':'')+`<a href="${rel(out,manOut).replace(/"/g,'&quot;')}">Data management</a>: sources, field mapping, conflicts and deprecated values.`}
   if(out){fs.writeFileSync(out,require('./build.js').build(spec,rows));console.log('wrote '+out)}
 }
