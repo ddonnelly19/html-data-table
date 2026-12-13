@@ -86,7 +86,7 @@ A string is short for `{"from": pointer}`. Steps run in this order:
 Text such as `"2,198lb"` or `"997 kg"` parses as a number.
 
 ### Lookups
-A resource with `x-lookup: {records, key, value}` (pointers) is a cross-reference table, for example an ID map between two systems; with `x-lookup: {}` its `data` is used as `{from: to}` directly.
+A resource with `x-lookup: {records, key, value}` (pointers) is a cross-reference table, for example an ID map between two systems; with no `key`, the object at `records` (or the whole file or `data`) is used as `{from: to}` directly.
 
 ### Statements (`claims`)
 For each field of each row, every source value becomes part of a statement:

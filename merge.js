@@ -198,7 +198,7 @@ function merge(pkg,opts={}){
   const pkgMissing=[].concat((T.schema&&T.schema.missingValues)||['','—']);
   const lookups={};
   for(const r of pkg.resources.filter(r=>r['x-lookup'])){const l=r['x-lookup'],out=lookups[r.name]={};
-    if(l.key==null){Object.assign(out,load(r));continue}
+    if(l.key==null){Object.assign(out,l.records?get({v:load(r)},l.records):load(r));continue}
     for(const x of records(load(r),l.records)){const k=get(x,l.key),v=get(x,l.value);if(k!=null&&v!=null)out[String(k)]=v}}
   const order=X.from,SRC=Object.fromEntries(order.map(n=>[n,R.get(n)]));
   const at=n=>SRC[n]['x-retrieved'],title=n=>SRC[n].title||n;
