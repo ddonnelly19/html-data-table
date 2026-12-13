@@ -16,6 +16,8 @@
 body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 header{padding:20px 24px 8px}
 h1{margin:0 0 4px;font-size:20px}
+.hrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.hrow h1{margin-right:auto}
+.hlinks{display:flex;flex-wrap:wrap;gap:8px}.hlinks a{padding:6px 12px;border:1px solid var(--acc);border-radius:6px;color:var(--acc);font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}.hlinks a:hover,.hlinks a:focus-visible{background:var(--acc);color:#fff}
 .sub{color:var(--mute);font-size:13px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 24px 12px}
 .bar input,.bar select,.bar button{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
@@ -169,6 +171,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #t tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;align-items:start}:root.cards #t tbody tr{margin-bottom:0}
 }
 @media print{
+.hlinks{display:none}
 :root:root:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#000;--mute:#444;--line:#bbb;--acc:#a61e4d;--head:#eee;--dis:#6a1b9a;--good:#1b5e20;--warn:#a33a00;--bad:#8e1b1b}
 @page{size:landscape;margin:12mm}
 body{background:#fff;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -190,7 +193,7 @@ a.ref{color:var(--acc)}
 </head>
 <body>
 <header>
-<h1>__TITLE__</h1>
+<div class="hrow"><h1>__TITLE__</h1>__LINKS__</div>
 <div class="sub">__SUBTITLE__</div>
 <div id="fresh"></div>
 </header>

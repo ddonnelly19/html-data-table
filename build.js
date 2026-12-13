@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fill template.html with a spec and data.  node build.js spec.json data.json out.html
-// spec.json: {title, subtitle, notes (HTML), config: {key, idCols, fileName, presets, tags: {name: {tip, color}}, status: {col, colors: [[regex, color]]}, freeze, compareMax, rowNoun},
+// spec.json: {title, subtitle, notes (HTML), links: [{href, text, tip, newTab}] (buttons beside the title), config: {key, idCols, fileName, presets, tags: {name: {tip, color}}, status: {col, colors: [[regex, color]]}, freeze, compareMax, rowNoun},
 //             cols: [...], meta: {asOf, sources: {name: date}}}   data.json: list of row objects.
 // Both are checked first (validate.js); problems are listed and the build stops. merge.js makes both from several sources.
 const fs=require('fs'),path=require('path');
@@ -29,9 +29,10 @@ function build(spec,rows,tpl=path.join(__dirname,'template.html')){
     cols=[...cols.slice(0,at),{k:'chk',l:'Last Checked',sel:1,dh:1},...cols.slice(at)];
   }
   const sub={__CONFIG__:json(spec.config),__COLS__:json(cols),__META__:json(meta),__DATA__:json(rows),
-    __TITLE__:esc(spec.title),__SUBTITLE__:(spec.subtitle||'').replaceAll('{count}',()=>rows.length),__NOTES__:spec.notes||''};
+    __TITLE__:esc(spec.title),__SUBTITLE__:(spec.subtitle||'').replaceAll('{count}',()=>rows.length),__NOTES__:spec.notes||'',
+    __LINKS__:(spec.links||[]).length?`<nav class="hlinks" aria-label="Related pages">${spec.links.map(l=>`<a href="${esc(l.href)}"${l.tip?` title="${esc(l.tip)}"`:''}${l.newTab?' target="_blank" rel="noopener"':''}>${esc(l.text)}</a>`).join('')}</nav>`:''};
   const s=fs.readFileSync(tpl,'utf8').replace(/\r\n/g,'\n');
-  for(const k in sub)if(!s.includes(k))die('template is missing '+k);
+  for(const k in sub)if(!s.includes(k)&&(k!=='__LINKS__'||sub[k]))die('template is missing '+k);  // __LINKS__ is optional for older templates
   // One pass over the template, so placeholder text or "$" inside a value is left alone.
   return s.replace(new RegExp(Object.keys(sub).join('|'),'g'),k=>sub[k]);
 }

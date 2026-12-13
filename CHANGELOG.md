@@ -2,11 +2,12 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
-## Unreleased
+## 1.5.0 (2026-12-13)
 
 ### Added
 - Source values view: the details panel's **Source values** button shows every source's value for each field of the row side by side, with the shown value and why it won; statements carry `why` and stale references `stale` (#83).
 - Data management page: `merge.js --manage manage.html` writes a page with the sources (priority, trust, staleness, fetch info, records matched), survivorship rules, field mapping (fields × sources, with each column's label, tags and whether it is hidden), unmapped fields, value and key problems, conflicts and deprecated values; the table links to it (#84).
+- Header links: a spec's `links` ([{href, text, tip, newTab}]) show as buttons beside the title; `merge.js --manage` puts a **Data management** button there. Templates without `__LINKS__` still build when no links are given.
 
 ## 1.4.0 (2026-12-13)
 
