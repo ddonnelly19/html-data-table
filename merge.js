@@ -4,7 +4,8 @@
 // model.json declares the fields (Table Schema style, plus "unit"), each source's file, its key and a
 // mapping from its own fields to the model's (rename, cast, value map, lookup, unit conversion), and the
 // merge rules. The output is a normal spec + rows for build.js: per-row src, chk, dis/disShown, and
-// prov = {field: [{s: source, f: original field, v: original value, at: fetch date}]}, winner first.
+// prov = {field: [{s: source name, id: source id, r: the record's id in that source, f: original field, v: original value,
+// at: fetch date}]}, winner first. Each source has a unique id; merge rules and opts.records refer to sources by it.
 // See docs/data-model.md; schema/model.schema.json describes model.json for editors.
 const fs=require('fs'),path=require('path');
 
@@ -67,6 +68,7 @@ function records(data,p){
 }
 
 // ---- Mapping one value ----
+const ID=/^[a-z0-9][a-z0-9_.-]*$/;
 const DEFAULT_MISSING=['','—'];
 const isBlank=(v,missing)=>v==null||(typeof v==='string'&&missing.includes(v.trim()))||(typeof v==='number'&&!isFinite(v));
 function num(v){
@@ -111,16 +113,18 @@ function checkModel(model){
     if(f.unit&&!unit(f.unit))e.push(`field ${f.name}: unknown unit "${f.unit}"`);
   }
   if(!model.key||!F.has(model.key))e.push(`key: must name one of the fields (got ${JSON.stringify(model.key)})`);
-  const names=new Set(),lk=model.lookups||{};
+  const names=new Set(),labels=new Set(),lk=model.lookups||{};
   if(!Array.isArray(model.sources)||!model.sources.length)e.push('sources: at least one source is required');
   for(const[i,s]of(model.sources||[]).entries()){
-    const at=`sources[${i}]${s&&s.name?' ('+s.name+')':''}`;
+    const at=`sources[${i}]${s&&(s.id||s.name)?' ('+(s.id||s.name)+')':''}`;
     if(!s||!s.name){e.push(at+': name is required');continue}
-    if(names.has(s.name))e.push(at+': duplicate source name');names.add(s.name);
+    if(typeof s.id!=='string'||!ID.test(s.id))e.push(at+': id is required: a short unique id such as "network-a" (lower case letters, digits, - _ .)');
+    else if(names.has(s.id))e.push(at+': duplicate source id "'+s.id+'"');else names.add(s.id);
+    if(labels.has(s.name))e.push(at+': duplicate source name');labels.add(s.name);
     if(!/^\d{4}-\d{2}-\d{2}$/.test(s.fetched||''))e.push(at+': fetched must be the real fetch date, YYYY-MM-DD');
     if(!s.file&&!s.inline)e.push(at+': file is required');
     if(!s.key)e.push(at+': key mapping is required');
-    const all=[['key',s.key,F.get(model.key)],...(s.link?[['link',s.link,{type:'string'}]]:[]),...Object.entries(s.fields||{}).map(([k,m])=>[k,m,F.get(k)])];
+    const all=[['key',s.key,F.get(model.key)],...(s.link?[['link',s.link,{type:'string'}]]:[]),...(s.recordId?[['recordId',s.recordId,{type:'string'}]]:[]),...Object.entries(s.fields||{}).map(([k,m])=>[k,m,F.get(k)])];
     for(const[k,m0,f]of all){
       if(!f){e.push(`${at}: maps to "${k}", which is not a model field`);continue}
       const m=typeof m0==='string'?{from:m0}:m0;
@@ -137,7 +141,7 @@ function checkModel(model){
   for(const[k,r]of[['merge',mg],...Object.entries(mg.fields||{}).map(([k,r])=>['merge.fields.'+k,r])]){
     if(k!=='merge'&&!F.has(k.slice(13)))e.push(`${k}: not a model field`);
     if(r.rule&&!['priority','newest'].includes(r.rule))e.push(`${k}: rule must be priority or newest`);
-    for(const n of r.order||[])if(!names.has(n))e.push(`${k}: order names unknown source "${n}"`);
+    for(const n of r.order||[])if(!names.has(n))e.push(`${k}: order lists "${n}", which is not a source id`);
   }
   if(e.length)throw new Error('model.json has '+e.length+' problem'+(e.length>1?'s':'')+':\n  '+e.join('\n  '));
   return F;
@@ -158,7 +162,7 @@ function sameFn(field,rule){
 const days=(a,b)=>(Date.parse(a)-Date.parse(b))/864e5;
 
 // ---- Merge ----
-// opts: {baseDir, records: {sourceName: data}} (data overrides the source's file)
+// opts: {baseDir, records: {sourceId: data}} (data overrides the source's file)
 function merge(model,opts={}){
   const F=checkModel(model),base=opts.baseDir||'.',K=model.key;
   const missing=(s)=>DEFAULT_MISSING.concat(model.missing||[],s.missing||[]);
@@ -168,14 +172,14 @@ function merge(model,opts={}){
     const out=lookups[n]={};
     for(const r of records(readFile(l.file,l.format,base),l.records)){const k=get(r,l.key),v=get(r,l.value);if(k!=null&&v!=null)out[String(k)]=v}
   }
-  const order=model.sources.map(s=>s.name),fetched=Object.fromEntries(model.sources.map(s=>[s.name,s.fetched]));
+  const order=model.sources.map(s=>s.id),fetched=Object.fromEntries(model.sources.map(s=>[s.id,s.fetched])),label=Object.fromEntries(model.sources.map(s=>[s.id,s.name]));
   const ents=new Map(),report={sources:{},disagreements:{}};
   for(const s of model.sources){
-    const ctx={lookups,missing:missing(s)},R=report.sources[s.name]={records:0,matched:0,unmatched:[],duplicates:[],issues:{},unmapped:[]};
-    const data=opts.records&&opts.records[s.name]!==undefined?opts.records[s.name]:s.inline||readFile(s.file,s.format,base);
+    const ctx={lookups,missing:missing(s)},R=report.sources[s.id]={name:s.name,records:0,matched:0,unmatched:[],duplicates:[],issues:{},unmapped:[]};
+    const data=opts.records&&opts.records[s.id]!==undefined?opts.records[s.id]:s.inline||readFile(s.file,s.format,base);
     const recs=records(data,s.records),maps=Object.entries(s.fields||{}).map(([k,m])=>[k,typeof m==='string'?{from:m}:m]);
-    const keyMap=typeof s.key==='string'?{from:s.key}:s.key,linkMap=s.link&&(typeof s.link==='string'?{from:s.link}:s.link);
-    const used=new Set();for(const[,m]of[...maps,['',keyMap],...(linkMap?[['',linkMap]]:[])]){[].concat(m.from||[]).forEach(p=>used.add(p));(m.template||'').replace(/\{([^}]*)\}/g,(_,p)=>used.add(p))}
+    const keyMap=typeof s.key==='string'?{from:s.key}:s.key,ridMap=s.recordId&&(typeof s.recordId==='string'?{from:s.recordId}:s.recordId),linkMap=s.link&&(typeof s.link==='string'?{from:s.link}:s.link);
+    const used=new Set();for(const[,m]of[...maps,['',keyMap],...(linkMap?[['',linkMap]]:[]),...(ridMap?[['',ridMap]]:[])]){[].concat(m.from||[]).forEach(p=>used.add(p));(m.template||'').replace(/\{([^}]*)\}/g,(_,p)=>used.add(p))}
     const ign=(s.ignore||[]).map(glob),leaves=new Map(),seen=new Set();
     const issue=(k,why,raw)=>{const x=R.issues[k+': '+why]||(R.issues[k+': '+why]={count:0,samples:[]});x.count++;if(x.samples.length<3)x.samples.push(raw)};
     for(const rec of recs){
@@ -184,12 +188,12 @@ function merge(model,opts={}){
       const km=mapValue(keyMap,rec,F.get(K),ctx);
       if(km.blank){if(R.unmatched.length<10)R.unmatched.push(rec.key);R.unmatchedCount=(R.unmatchedCount||0)+1;if(km.issue)issue('key',km.issue,km.raw);continue}
       const key=km.v;if(seen.has(key)){R.duplicates.push(key);continue}seen.add(key);R.matched++;
-      let e=ents.get(key);if(!e)ents.set(key,e={key,vals:{},links:{}});
-      e.links[s.name]=linkMap?mapValue(linkMap,rec,{type:'string'},ctx).v||s.url:s.url;
-      e.vals[K]=e.vals[K]||[];e.vals[K].push({s:s.name,f:km.f,raw:km.raw,v:key});
+      let e=ents.get(key);if(!e)ents.set(key,e={key,vals:{},links:{},rid:{}});
+      e.links[s.id]=linkMap?mapValue(linkMap,rec,{type:'string'},ctx).v||s.url:s.url;
+      e.vals[K]=e.vals[K]||[];e.vals[K].push({s:s.id,f:km.f,raw:km.raw,v:key});e.rid[s.id]=ridMap?mapValue(ridMap,rec,{type:'string'},ctx).v??km.raw:km.raw;
       for(const[k,m]of maps){const r=mapValue(m,rec,F.get(k),ctx);
         if(r.issue)issue(k,r.issue,r.raw);if(r.blank)continue;
-        (e.vals[k]=e.vals[k]||[]).push({s:s.name,f:r.f,raw:r.raw,v:r.v})}
+        (e.vals[k]=e.vals[k]||[]).push({s:s.id,f:r.f,raw:r.raw,v:r.v})}
     }
     R.unmatchedCount=R.unmatchedCount||0;
     for(const[p,x]of leaves)if(!used.has(p)&&!ign.some(g=>g.test(p))&&![...used].some(u=>u.startsWith(p+'/')))R.unmapped.push({field:p,count:x.count,sample:x.sample});
@@ -207,18 +211,18 @@ function merge(model,opts={}){
       if(rule.maxAgeDays!=null){const fresh=c.filter(x=>days(asOf,fetched[x.s])<=rule.maxAgeDays);if(fresh.length)c=[...fresh,...c.filter(x=>!fresh.includes(x))]}
       if(!c.length){row[f.name]=f.type==='number'||f.type==='integer'?null:f.type==='array'?[]:'—';continue}
       row[f.name]=c[0].v;
-      if(f.name!==K)prov[f.name]=c.map(x=>({s:x.s,f:x.f,v:x.raw,at:fetched[x.s]}));
+      if(f.name!==K)prov[f.name]=c.map(x=>({s:label[x.s],id:x.s,r:e.rid[x.s],f:x.f,v:x.raw,at:fetched[x.s]}));
       const same=sameFn(f,rule);
-      if(rule.flag!==false&&c.some(x=>!same(x.v,c[0].v))){dis[f.name]=c.map(x=>({s:x.s,v:x.v}));shown[f.name]=c[0].s;report.disagreements[f.name]=(report.disagreements[f.name]||0)+1}
+      if(rule.flag!==false&&c.some(x=>!same(x.v,c[0].v))){dis[f.name]=c.map(x=>({s:label[x.s],id:x.s,v:x.v}));shown[f.name]=label[c[0].s];report.disagreements[f.name]=(report.disagreements[f.name]||0)+1}
     }
     const srcs=order.filter(n=>n in e.links);
-    row.src=srcs.map(n=>({n,u:e.links[n]}));
+    row.src=srcs.map(n=>({n:label[n],u:e.links[n],id:n}));
     row.chk=srcs.map(n=>fetched[n]).sort().pop();
     row.prov=prov;
     if(Object.keys(dis).length){row.dis=dis;row.disShown=shown}
     if(st){const df=Object.keys(dis).map(k=>F.get(k).title||k);
       row[st.field||'status']=df.length?(st.disagree||'Sources disagree'):srcs.length>1?(st.verified||'Verified ({n} sources)').replace('{n}',srcs.length):(st.single||'Single source');
-      row.note=df.length?'Disagree on: '+df.join(', '):srcs.length>1?'All values agree across '+srcs.join(', '):'Values from '+srcs[0]+' only'}
+      row.note=df.length?'Disagree on: '+df.join(', '):srcs.length>1?'All values agree across '+srcs.map(n=>label[n]).join(', '):'Values from '+label[srcs[0]]+' only'}
     rows.push(row);
   }
   report.entities=rows.length;
@@ -260,7 +264,7 @@ if(require.main===module){
   const{spec,rows,report}=res,w=(f,v)=>f&&fs.writeFileSync(f,JSON.stringify(v,null,1)+'\n');
   w(specOut,spec);w(dataOut,rows);w(repOut,report);
   for(const[n,r]of Object.entries(report.sources)){
-    console.log(`${n}: ${r.records} records, ${r.matched} matched, ${r.unmatchedCount} without a key${r.duplicates?', '+r.duplicates.length+' duplicate keys':''}`);
+    console.log(`${r.name} [${n}]: ${r.records} records, ${r.matched} matched, ${r.unmatchedCount} without a key${r.duplicates?', '+r.duplicates.length+' duplicate keys':''}`);
     for(const[k,x]of Object.entries(r.issues))console.log(`  ${x.count}× ${k} (e.g. ${x.samples.map(s=>JSON.stringify(s)).join(', ')})`);
     if(r.unmapped.length)console.log(`  ${r.unmapped.length} unmapped fields: `+r.unmapped.slice(0,8).map(u=>`${u.field} (${u.count})`).join(', ')+(r.unmapped.length>8?', …':''));
   }

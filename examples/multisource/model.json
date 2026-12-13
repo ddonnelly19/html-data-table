@@ -14,6 +14,7 @@
  ],
  "sources": [
   {
+   "id": "network-a",
    "name": "Network A",
    "url": "https://example.org/network-a",
    "fetched": "2026-12-01",
@@ -28,6 +29,7 @@
    }
   },
   {
+   "id": "network-b",
    "name": "Network B",
    "url": "https://example.org/network-b",
    "fetched": "2026-12-03",
@@ -44,7 +46,7 @@
   }
  ],
  "merge": {
-  "order": ["Network A", "Network B"],
+  "order": ["network-a", "network-b"],
   "fields": {
    "elev": {"tolerance": "1%"},
    "temp": {"tolerance": 0.1}

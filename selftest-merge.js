@@ -26,28 +26,31 @@ ok('priority source wins, other value kept as a disagreement',by['ST-001'].elev=
 ok('values within tolerance agree',!by['ST-002'].dis&&by['ST-002'].status==='Verified (2 sources)');
 ok('single source and disagreement status',by['ST-003'].status==='Single source'&&by['ST-001'].status==='Sources disagree'&&/Elevation/.test(by['ST-001'].note));
 const p=by['ST-001'].prov.elev;
-ok('per-value provenance: source, original field and value, fetch date',p[0].s==='Network A'&&p[0].f==='/elev_m'&&p[0].v===1200&&p[1].f==='/elevation_ft'&&p[1].v==='4000'&&p[1].at==='2026-12-03');
+ok('per-value provenance: source, original field and value, fetch date',p[0].s==='Network A'&&p[0].id==='network-a'&&p[0].r==='ST-001'&&p[1].r==='st-001'&&p[0].f==='/elev_m'&&p[0].v===1200&&p[1].f==='/elevation_ft'&&p[1].v==='4000'&&p[1].at==='2026-12-03');
 ok('blank values: null for numbers, no provenance',by['ST-003'].wind===null&&!by['ST-003'].prov.wind);
 ok('row sources and Last Checked',by['ST-001'].src.length===2&&by['ST-001'].chk==='2026-12-03'&&by['ST-003'].chk==='2026-12-01');
-ok('unmapped source fields are reported, ignored ones are not',report.sources['Network A'].unmapped.map(u=>u.field).join()==='/owner'&&!report.sources['Network B'].unmapped.length);
+ok('unmapped source fields are reported, ignored ones are not',report.sources['network-a'].unmapped.map(u=>u.field).join()==='/owner'&&!report.sources['network-b'].unmapped.length);
 ok('spec: columns from the fields, status and sources added',spec.cols.map(c=>c.k).join()==='id,name,status,kind,elev,temp,wind,src'&&spec.cols[4].int===1&&spec.meta.sources['Network B']==='2026-12-03');
 ok('merged output passes validation',validate(spec,rows).errors.length===0,validate(spec,rows).errors.join('; '));
 
 // rules and mapping options on inline sources
 const base=()=>({key:'id',fields:[{name:'id',type:'integer'},{name:'w',type:'number',unit:'kg'},{name:'c',type:'string'}],
-  sources:[{name:'Old',fetched:'2025-01-01',inline:[{k:'1',w:'1,000 kg',c:'R'},{k:'x'}],key:'/k',fields:{w:{from:'/w',unit:'kg'},c:{from:'/c',map:{R:'Red'}}}},
-           {name:'New',fetched:'2026-06-01',inline:{'A':{w:2205,c:'B'}},key:{from:'@key',lookup:'ids'},fields:{w:{from:'/w',unit:'lb'},c:{from:'/c',map:{R:'Red'}}}}],
+  sources:[{id:'old',name:'Old',fetched:'2025-01-01',inline:[{k:'1',w:'1,000 kg',c:'R'},{k:'x'}],key:'/k',fields:{w:{from:'/w',unit:'kg'},c:{from:'/c',map:{R:'Red'}}}},
+           {id:'new',name:'New',fetched:'2026-06-01',inline:{'A':{w:2205,c:'B'}},key:{from:'@key',lookup:'ids'},fields:{w:{from:'/w',unit:'lb'},c:{from:'/c',map:{R:'Red'}}}}],
   lookups:{ids:{A:1}}});
 let r=merge(base());
 ok('string numbers with commas and units parse; lookups and @key join',r.rows.length===1&&r.rows[0].w===1000&&r.rows[0].dis.w);
-ok('unmatched keys and unmapped values are reported',r.report.sources.Old.unmatchedCount===1&&r.report.sources.New.issues['c: value not in map'].count===1);
+ok('unmatched keys and unmapped values are reported',r.report.sources.old.unmatchedCount===1&&r.report.sources.new.issues['c: value not in map'].count===1);
 const m2=base();m2.merge={rule:'newest'};r=merge(m2);
 ok('newest rule picks the latest fetch',near(r.rows[0].w,1000.17,0.01)&&r.rows[0].disShown.w==='New');
 const m3=base();m3.merge={fields:{w:{tolerance:'1%'}}};r=merge(m3);
 ok('relative tolerance',!r.rows[0].dis);
 const m4=base();m4.merge={maxAgeDays:365};r=merge(m4);
 ok('stale values lose to fresh ones',r.rows[0].disShown.w==='New');
-ok('model errors are listed',throws(()=>merge({key:'id',fields:[{name:'id'},{name:'w',type:'number'}],sources:[{name:'S',fetched:'today',inline:[],key:'id',fields:{w:{from:'/w',unit:'kg'},z:'/z'}}]}),/fetched must be.*\n.*not a JSON Pointer.*\n.*field w has no unit.*\n.*"z", which is not a model field/s));
+ok('every source needs a unique id',throws(()=>{const m=base();m.sources[1].id='old';merge(m)},/duplicate source id "old"/)&&throws(()=>{const m=base();delete m.sources[0].id;merge(m)},/id is required/));
+ok('merge order refers to source ids',throws(()=>{const m=base();m.merge={order:['Old']};merge(m)},/"Old", which is not a source id/));
+ok('rows carry source ids in src, prov and dis',(()=>{const x=merge(base()).rows[0];return x.src.map(s=>s.id).join()==='old,new'&&x.prov.w[1].id==='new'&&x.prov.w[1].r==='A'&&x.dis.w[0].id==='old'})());
+ok('model errors are listed',throws(()=>merge({key:'id',fields:[{name:'id'},{name:'w',type:'number'}],sources:[{id:'s',name:'S',fetched:'today',inline:[],key:'id',fields:{w:{from:'/w',unit:'kg'},z:'/z'}}]}),/fetched must be.*\n.*not a JSON Pointer.*\n.*field w has no unit.*\n.*"z", which is not a model field/s));
 
 // validate.js
 const v=validate({title:'t',config:{idCols:['a','zz']},cols:[{k:'a',l:'A',n:1},{k:'a',l:'B'}]},[{a:'5'},{a:null,prov:{a:'x'}}]);
@@ -64,7 +67,7 @@ ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.er
  ok('disagreement tooltip names the shown source',await page.evaluate(()=>/Shown: Network A 1,?200/.test(document.querySelector('#t td.dis').title)));
  await page.evaluate(()=>openDetail('ST-001'));
  const t=await page.locator('#detail').innerText();
- ok('details show each value\'s source field, original value and date',/from Network A elev_m = 1200 \(2026-12-01\)/.test(t)&&/also Network B elevation_ft = 4000 \(2026-12-03\)/.test(t),t.slice(0,200));
+ ok('details show each value\'s source field, original value and date',/from Network A #ST-001 elev_m = 1200 \(2026-12-01\)/.test(t)&&/also Network B #st-001 elevation_ft = 4000 \(2026-12-03\)/.test(t),t.slice(0,200));
  await browser.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

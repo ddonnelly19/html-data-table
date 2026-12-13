@@ -14,7 +14,7 @@ Design note for issue #66. Status: prototype (`merge.js`, `validate.js`, `exampl
 | row | the column values, plus `src: [{n, u}]`, `chk`, `status`/`note`, `dis: {col: [{s, v}]}`, `disShown`, and new: `prov` |
 
 New in the row:
-- `prov: {col: [{s, f, v, at}]}`: for each value, every source that gave one, the shown value's source first. `s` source name, `f` the field in the source (a JSON Pointer), `v` the original value before any mapping, `at` the fetch date. The details panel shows it under each value.
+- `prov: {col: [{s, id, r, f, v, at}]}`: for each value, every source that gave one, the shown value's source first. `s` source name, `id` the source's unique id, `r` the record's own id in that source, `f` the field in the source (a JSON Pointer), `v` the original value before any mapping, `at` the fetch date. The details panel shows it under each value. `src` and `dis` entries also carry the source `id`.
 - `disShown` may be `{col: source}` when the shown source differs by column (it can still be one name for the row).
 
 `build.js` now checks the spec and rows first (`validate.js`) and stops with a list of problems: missing labels, duplicate column keys, `idCols` that are not columns, text in a number column, a malformed `src`, `dis` or `prov`. Old specs that were valid still build unchanged.
@@ -43,14 +43,14 @@ New in the row:
   {"name": "kind", "title": "Kind", "type": "string", "x-table": {"sel": 1}}
  ],
  "sources": [
-  {"name": "Network A", "url": "https://…", "fetched": "2026-12-01", "file": "network-a.json", "records": "/stations",
+  {"id": "network-a", "name": "Network A", "url": "https://…", "fetched": "2026-12-01", "file": "network-a.json", "records": "/stations",
    "key": "/id",
    "fields": {"elev": {"from": "/elev_m", "unit": "m"}, "kind": {"from": "/type", "map": {"AWS": "Automatic"}}}},
-  {"name": "Network B", "url": "https://…", "fetched": "2026-12-03", "file": "network-b.csv",
+  {"id": "network-b", "name": "Network B", "url": "https://…", "fetched": "2026-12-03", "file": "network-b.csv",
    "key": {"from": "/station_code", "case": "upper"}, "ignore": ["/last_service"],
    "fields": {"elev": {"from": "/elevation_ft", "unit": "ft"}}}
  ],
- "merge": {"order": ["Network A", "Network B"], "fields": {"elev": {"tolerance": "1%"}}},
+ "merge": {"order": ["network-a", "network-b"], "fields": {"elev": {"tolerance": "1%"}}},
  "status": {"field": "status"},
  "config": {"rowNoun": "stations"}
 }
@@ -62,9 +62,9 @@ New in the row:
 Table Schema fields: `name`, `title`, `type` (`string`, `number`, `integer`, `boolean`, `date`, `array`), `description` (becomes the header tip), plus `unit` (the model's unit, see below) and `x-table` (any column flag; `"column": false` keeps the field out of the table). `key` names the field that identifies an entity across sources.
 
 ### Sources
-- `name`, `url` (the row link when there is no `link`), `fetched` (the real fetch date, `YYYY-MM-DD`; required).
+- `id` (required, unique, lower case letters, digits, `-`, `_`, `.`): the stable id that merge rules, the report, `opts.records` and provenance use, so a source can be renamed without breaking them. `name` (the label shown in the page, also unique), `url` (the row link when there is no `link`), `fetched` (the real fetch date, `YYYY-MM-DD`; required).
 - `file` (relative to the model): JSON, NDJSON (`.ndjson`, `.jsonl`, or `"format": "ndjson"`) or CSV. `records` is a JSON Pointer to the list or object of records; when it is an object, each property name is the record's `@key`.
-- `key`: mapping for the model key. `link`: mapping for the row's source link.
+- `key`: mapping for the model key. `recordId`: mapping for the record's own id in the source (default: the raw key value), kept in `prov` as `r`. `link`: mapping for the row's source link.
 - `fields`: `{modelField: mapping}`. `ignore`: pointers (`*` one level, `**` any depth) left out of the unmapped report. `missing`: extra strings that mean "no value" (always: empty and `—`).
 
 ### Mappings
@@ -90,7 +90,7 @@ Text such as `"2,198lb"` or `"997 kg"` parses as a number. Units: mass (kg, g, t
 
 ### Merge rules
 Per model field, from `merge` and `merge.fields[name]`:
-- `order`: source precedence (default: the order of `sources`). `rule`: `priority` (default) or `newest` (latest `fetched` first).
+- `order`: source precedence as source ids (default: the order of `sources`). `rule`: `priority` (default) or `newest` (latest `fetched` first).
 - `maxAgeDays`: values fetched more than this many days before `asOf` lose to fresher ones.
 - `tolerance`: when two values count as the same: a number (absolute) or `"2%"`. Default: the same at the column's display precision (`dec`, default 1; whole numbers for integers). `compare: "ci"` compares text case-insensitively.
 - `flag: false`: pick a value but never mark a disagreement (e.g. names spelled differently).
@@ -104,9 +104,10 @@ For each source: records read, matched, records whose key could not be mapped, d
 
 | CMDB 360 | Here |
 |---|---|
+| A discovery source (`discovery_source` choice) | a source with its unique `id` |
 | A CI reported by several discovery sources | an entity (row) matched on `key` across sources |
 | `cmdb_multisource_data`: one record per CI and discovery source with the values that source proposed | `prov[field]`: one entry per source with its value, original field and fetch date |
-| `sys_object_source`: which source reported the CI, and when | `src` (with links) and `chk` |
+| `sys_object_source`: which source reported the CI, its id for the CI there (`id`), and when | `src` (source ids and links), `prov[…].r` and `chk` |
 | IRE reconciliation rules: source priority per class and attribute | `merge.order` and `merge.fields[name].order` |
 | Staleness rules | `merge.maxAgeDays`, `rule: "newest"` |
 | The value written to the CI | the shown value |
