@@ -34,6 +34,10 @@ const ALIAS={lb:'[lb_av]',lbs:'[lb_av]',oz:'[oz_av]',mi:'[mi_i]',yd:'[yd_i]',ft:
   'lb·ft':'[lbf_av].[ft_i]','lb-ft':'[lbf_av].[ft_i]','lb ft':'[lbf_av].[ft_i]',lbft:'[lbf_av].[ft_i]','ft·lb':'[lbf_av].[ft_i]','ft-lb':'[lbf_av].[ft_i]',
   sec:'s','m³':'m3',l:'L',cc:'cm3',gal:'[gal_us]',psi:'[psi]','°C':'Cel',C:'Cel',degC:'Cel','°F':'[degF]',F:'[degF]',degF:'[degF]',ratio:'1'};
 const unit=u=>u==null?null:UNITS[u]?u:ALIAS[u]||null;
+// How a UCUM code is shown in the page ('' shows no unit); codes not listed show as written
+const SYMBOL={'[lb_av]':'lb','[oz_av]':'oz','[mi_i]':'mi','[yd_i]':'yd','[ft_i]':'ft','[in_i]':'in','[mi_i]/h':'mph','[kn_i]':'kn','m/s2':'m/s²',
+  '[g]':'g','[HP]':'hp','N.m':'N·m','[lbf_av].[ft_i]':'lb·ft',m3:'m³',cm3:'cm³','[gal_us]':'gal','[psi]':'psi',Cel:'°C','[degF]':'°F','1':''};
+const symbol=u=>{const c=unit(u)||u;return c in SYMBOL?SYMBOL[c]:c};
 function convert(v,from,to){
   const a=unit(from),b=unit(to);if(a===b)return v;
   if(UNITS[a].d==='temperature'){const[fa,oa]=TEMP[a],[fb,ob]=TEMP[b];return(v*fa+oa-ob)/fb}
@@ -165,9 +169,18 @@ function checkPackage(pkg){
       if(m&&m.match)try{new RegExp(m.match)}catch(x){e.push(`${at} ${k}: bad regex ${m.match}`)}
     }
   }
+  // formula fields: parse, known fields only, earlier fields only (so no cycles), not also mapped from a source
+  const order=[...F.keys()];
+  for(const f of F.values()){if(f['x-formula']==null)continue;const at=`field ${f.name}: x-formula`;
+    if(f.type&&f.type!=='number'&&f.type!=='integer')e.push(`${at}: the field must be a number or integer`);
+    try{const{fields}=parseFormula(f['x-formula']);
+      for(const n of fields){if(!F.has(n))e.push(`${at}: {${n}} is not a field`);else if(order.indexOf(n)>=order.indexOf(f.name))e.push(`${at}: {${n}} must come before ${f.name} in schema.fields`)}}
+    catch(x){e.push(`${at}: ${x.message}`)}
+    for(const n of X.from||[]){const s=R.get(n);if(s&&s['x-map']&&s['x-map'].fields&&f.name in s['x-map'].fields)e.push(`source ${n}: x-map maps ${f.name}, which is a formula field`)}}
   const S=X.survivorship||{};
   const CL=S.classes;
   if(CL!=null&&!(CL&&typeof CL==='object'&&F.has(CL.field)&&CL.values&&typeof CL.values==='object'))e.push('x-merge.survivorship.classes: needs field (a field of the table) and values ({class: rules})');
+  else if(CL&&F.get(CL.field)['x-formula']!=null)e.push('x-merge.survivorship.classes: the class field can\'t be a formula field');
   const ruleSets=[['survivorship',S,null],...Object.entries(S.fields||{}).map(([k,r])=>['survivorship.fields.'+k,r,k])];
   if(CL&&CL.values)for(const[v,c]of Object.entries(CL.values)){ruleSets.push([`survivorship.classes.values.${v}`,c||{},null]);
     for(const[k,r]of Object.entries((c||{}).fields||{}))ruleSets.push([`survivorship.classes.values.${v}.fields.${k}`,r,k])}
@@ -197,6 +210,35 @@ function sameFn(field,rule){
   }
   if(rule.compare==='ci')return(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
   return(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+}
+// Formula fields (x-formula): arithmetic over other fields of the merged row, e.g. "{weight} / {powerHp}". Numbers, {field},
+// + - * / ^, parentheses and min, max, round(x, decimals), abs, sqrt. No other code runs. A blank input or a non-finite
+// result gives a blank.
+const FUNCS=Object.assign(Object.create(null),{min:Math.min,max:Math.max,abs:Math.abs,sqrt:Math.sqrt,round:(x,d=0)=>Math.round(x*10**d)/10**d});
+function parseFormula(src){
+  const toks=[];const re=/\s*(?:(\d+(?:\.\d*)?|\.\d+)|\{([^{}]+)\}|([A-Za-z_]\w*)|([-+*/^(),]))/y;let m,i=0;
+  const s=String(src).trim();while(i<s.length){re.lastIndex=i;m=re.exec(s);if(!m)throw new Error(`can't read "${s.slice(i)}"`);i=re.lastIndex;
+    toks.push(m[1]!=null?{n:+m[1]}:m[2]!=null?{f:m[2].trim()}:m[3]!=null?{id:m[3]}:{op:m[4]})}
+  let p=0;const peek=()=>toks[p],eat=o=>{if(peek()&&peek().op===o){p++;return true}return false};
+  const need=o=>{if(!eat(o))throw new Error(`expected "${o}"`)};
+  const expr=()=>{let a=term();for(;;){if(eat('+'))a={op:'+',a,b:term()};else if(eat('-'))a={op:'-',a,b:term()};else return a}};
+  const term=()=>{let a=pow();for(;;){if(eat('*'))a={op:'*',a,b:pow()};else if(eat('/'))a={op:'/',a,b:pow()};else return a}};
+  const pow=()=>{const a=unary();return eat('^')?{op:'^',a,b:pow()}:a};
+  const unary=()=>eat('-')?{op:'neg',a:unary()}:eat('+')?unary():atom();
+  const atom=()=>{const t=toks[p++];if(!t)throw new Error('unexpected end');
+    if(t.n!=null)return{n:t.n};if(t.f!=null)return{f:t.f};
+    if(t.id!=null){if(!Object.hasOwn(FUNCS,t.id))throw new Error(`unknown function "${t.id}" (use ${Object.keys(FUNCS).join(', ')})`);need('(');const args=[];
+      if(!eat(')')){do args.push(expr());while(eat(','));need(')')}return{fn:t.id,args}}
+    if(t.op==='('){const a=expr();need(')');return a}throw new Error(`unexpected "${t.op}"`)};
+  const ast=expr();if(p<toks.length)throw new Error(`unexpected "${toks[p].op||toks[p].id||toks[p].f||toks[p].n}"`);
+  const fields=[];(function w(x){if(x.f!=null)fields.includes(x.f)||fields.push(x.f);if(x.a)w(x.a);if(x.b)w(x.b);(x.args||[]).forEach(w)})(ast);
+  return{ast,fields};
+}
+function evalFormula(x,row){
+  if(x.n!=null)return x.n;if(x.f!=null){const v=row[x.f];return typeof v==='number'?v:NaN}
+  if(x.fn)return FUNCS[x.fn](...x.args.map(a=>evalFormula(a,row)));
+  const a=evalFormula(x.a,row);if(x.op==='neg')return -a;const b=evalFormula(x.b,row);
+  return x.op==='+'?a+b:x.op==='-'?a-b:x.op==='*'?a*b:x.op==='/'?a/b:a**b;
 }
 const days=(a,b)=>(Date.parse(a)-Date.parse(b))/864e5;
 const blankOf=f=>f.type==='number'||f.type==='integer'?null:f.type==='array'?[]:'—';
@@ -243,11 +285,15 @@ function merge(pkg,opts={}){
   const asOf=X.asOf||order.map(at).sort().pop();
   const S=X.survivorship||{},dep=X.deprecated||[],st=X.status,rows=[];
   const srcRank=n=>SRC[n]['x-priority']??1e6+order.indexOf(n);
+  const FORM=Object.fromEntries(T.schema.fields.filter(f=>f['x-formula']!=null).map(f=>[f.name,parseFormula(f['x-formula'])]));
   const CL=S.classes,CLF=CL&&CL.field;
   for(const e of ents.values()){
     const row={},claims={},dis={},shown={};
     // the class field (survivorship.classes.field) is resolved first, with the table-wide rules, so its value can pick the rules
     for(const f of CLF?[F.get(CLF),...T.schema.fields.filter(x=>x.name!==CLF)]:T.schema.fields){
+      if(f['x-formula']!=null){const{ast,fields}=FORM[f.name];let v=evalFormula(ast,row);
+        v=Number.isFinite(v)?(f.type==='integer'?Math.round(v):v):null;row[f.name]=v;
+        if(v!=null)claims[f.name]=[{value:v,rank:'preferred',refs:[],formula:String(f['x-formula']),inputs:fields}];continue}
       const refs=e.refs[f.name]||[];
       if(!refs.length){row[f.name]=blankOf(f);continue}
       // Rules, most specific last: table-wide, then the row's class, then the field, then the field within the class
@@ -303,7 +349,9 @@ function toSpec(pkg,T,X,asOf){
     const c={k:f.name,l:f.title||f.name};
     if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;
     if(f.description)c.tip=f.description;
-    const{column,...rest}=x;cols.push(Object.assign(c,rest))}
+    if(f['x-formula']!=null)c.tip=(c.tip?c.tip+' · ':'')+'Computed: '+String(f['x-formula']).replace(/\{([^}]+)\}/g,(_,n)=>(T.schema.fields.find(x=>x.name===n.trim())||{}).title||n);
+    if(f.unit&&symbol(f.unit))c.unit=symbol(f.unit);  // x-table.unit overrides; false hides it
+    const{column,...rest}=x;Object.assign(c,rest);if(c.unit===false)delete c.unit;cols.push(c)}
   const st=X.status;
   if(st&&!cols.some(c=>c.k===(st.field||'status')))cols.splice(st.at??Math.min(2,cols.length),0,{k:st.field||'status',l:st.title||'Data Status',sel:1,...(st.tags?{tags:st.tags}:{})});
   if(!cols.some(c=>c.src))cols.push({k:'src',l:'Sources',src:1,...(D.srcTags?{tags:D.srcTags}:{})});
@@ -348,14 +396,15 @@ function toProv(pkg,T,X,rows,run){
       if(c.rank==='deprecated')Object.assign(v,{'prov:invalidatedAtTime':{'@value':run.at,'@type':'xsd:dateTime'},'rdfs:comment':c.reason});
       g.push(v);if(c.rank==='preferred')support.push({'@id':val});
     }
-    if(support.length)g.push({'@id':`urn:hdt:cell:${enc(T.name)}:${enc(row[K])}:${enc(f)}`,'@type':'prov:Entity','prov:value':row[f],
+    for(const c of cl)if(c.formula)support.push(...c.inputs.filter(n=>row.claims[n]).map(n=>({'@id':`urn:hdt:cell:${enc(T.name)}:${enc(row[K])}:${enc(n)}`})));
+    if(support.length)g.push({'@id':`urn:hdt:cell:${enc(T.name)}:${enc(row[K])}:${enc(f)}`,'@type':'prov:Entity','prov:value':row[f],...(cl[0]&&cl[0].formula?{'hdt:formula':cl[0].formula}:{}),
       'prov:wasGeneratedBy':{'@id':runId},'prov:wasDerivedFrom':support});
   }
   return{'@context':{prov:'http://www.w3.org/ns/prov#',rdfs:'http://www.w3.org/2000/01/rdf-schema#',xsd:'http://www.w3.org/2001/XMLSchema#',
     hdt:'https://github.com/ddonnelly19/html-data-table/ns#'},'@graph':g};
 }
 
-module.exports={merge,convert,unit,parseCSV,checkPackage,UNITS};
+module.exports={merge,convert,unit,symbol,parseCSV,checkPackage,parseFormula,evalFormula,UNITS};
 
 if(require.main===module){
   const a=process.argv.slice(2),flag=n=>{const i=a.indexOf(n);if(i<0)return null;const v=a[i+1];a.splice(i,2);return v};

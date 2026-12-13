@@ -37,6 +37,7 @@
      "properties": {"subtitle": {"type": "string"}, "notes": {"type": "string"}, "config": {"type": "object"}, "srcTags": {"type": "array"}}},
     "schema": {"type": "object", "properties": {"fields": {"type": "array", "items": {"type": "object", "properties": {
      "unit": {"type": "string", "description": "UCUM code, e.g. kg, [lb_av], km/h, Cel"},
+     "x-formula": {"type": "string", "description": "Computed after the merge from earlier fields: numbers, {field}, + - * / ^, ( ), min, max, round(x, d), abs, sqrt"},
      "x-table": {"type": "object", "description": "Column flags for build.js; column: false leaves the field out of the table"}}}}}}
    }}}
  },
