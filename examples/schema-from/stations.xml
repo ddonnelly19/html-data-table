@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+ <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Measures.V1.xml">
+  <edmx:Include Namespace="Org.OData.Measures.V1" Alias="Measures"/>
+ </edmx:Reference>
+ <edmx:Reference Uri="x"><edmx:Include Namespace="com.sap.vocabularies.Common.v1" Alias="Common"/></edmx:Reference>
+ <edmx:Reference Uri="y"><edmx:Include Namespace="Org.OData.Core.V1" Alias="Core"/></edmx:Reference>
+ <edmx:DataServices>
+  <Schema Namespace="demo.Stations" Alias="S" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+   <EntityType Name="Station">
+    <Key><PropertyRef Name="ID"/></Key>
+    <Property Name="ID" Type="Edm.String" Nullable="false"/>
+    <Property Name="name" Type="Edm.String" MaxLength="100"><Annotation Term="Common.Label" String="Name"/></Property>
+    <Property Name="elevation" Type="Edm.Int32"><Annotation Term="Measures.Unit" String="m"/></Property>
+    <Property Name="temp" Type="Edm.Decimal" Scale="1"/>
+    <Property Name="price" Type="Edm.Decimal"><Annotation Term="Measures.Unit" Path="currency"/></Property>
+    <Property Name="opened" Type="Edm.Date"/>
+    <Property Name="tags" Type="Collection(Edm.String)"/>
+    <Property Name="geo" Type="Edm.GeographyPoint"/>
+    <NavigationProperty Name="network" Type="demo.Stations.Network"/>
+   </EntityType>
+   <EntityType Name="Network"><Key><PropertyRef Name="code"/></Key><Property Name="code" Type="Edm.String"/></EntityType>
+   <Annotations Target="S.Station/temp">
+    <Annotation Term="Measures.Unit"><String>Cel</String></Annotation>
+    <Annotation Term="Core.Description" String="Mean temperature &amp; more"/>
+   </Annotations>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>

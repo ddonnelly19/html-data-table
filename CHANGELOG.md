@@ -9,6 +9,7 @@ When the template or skill changes in a release, raise the version in `.claude-p
 - Formula fields (`x-formula` on a merged field): computed after the merge from earlier fields, with a safe arithmetic parser; the statement and PROV-O name the inputs (#74).
 - Survivorship rules per class (`survivorship.classes`: the row's value of a class field picks its own priorities and rules, as IRE does per CI class) (#73).
 - Survivorship `trust` rule with trust that decays with age (`x-trust` per source, `trust` maps per field, `decay: {halfLifeDays, min}`), as in Informatica MDM (#72).
+- `schema-from.js`: writes the merged resource's Table Schema fields from an OData v4 `$metadata` (CSDL) document or a SAP CAP CDS model, with keys, types, labels, descriptions and units (#75).
 - `build.js` validates the spec and rows (`validate.js`) and lists every problem before building.
 - Details panel: each value lists its statements and references when the row has `claims`. The compare view shows them under each value (Statements checkbox), and the JSON export adds a `Statements` object per row (#70).
 - `disShown` can name the shown source per column (`{col: source}`).
