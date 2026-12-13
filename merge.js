@@ -142,6 +142,13 @@ function checkModel(model){
     if(k!=='merge'&&!F.has(k.slice(13)))e.push(`${k}: not a model field`);
     if(r.rule&&!['priority','newest'].includes(r.rule))e.push(`${k}: rule must be priority or newest`);
     for(const n of r.order||[])if(!names.has(n))e.push(`${k}: order lists "${n}", which is not a source id`);
+    if(r.priority!=null){if(typeof r.priority!=='object'||Array.isArray(r.priority))e.push(`${k}: priority must be {sourceId: number}`);
+      else for(const[n,v]of Object.entries(r.priority)){if(!names.has(n))e.push(`${k}: priority lists "${n}", which is not a source id`);if(typeof v!=='number')e.push(`${k}: priority of ${n} must be a number`)}}
+    if(r.maxAgeDays!=null&&typeof r.maxAgeDays!=='number')e.push(`${k}: maxAgeDays must be a number`);
+  }
+  for(const s of model.sources||[])if(s){
+    if(s.priority!=null&&typeof s.priority!=='number')e.push(`source ${s.id}: priority must be a number (lower wins)`);
+    if(s.staleDays!=null&&typeof s.staleDays!=='number')e.push(`source ${s.id}: staleDays must be a number`);
   }
   if(e.length)throw new Error('model.json has '+e.length+' problem'+(e.length>1?'s':'')+':\n  '+e.join('\n  '));
   return F;
@@ -201,14 +208,21 @@ function merge(model,opts={}){
     if(!R.duplicates.length)delete R.duplicates;
   }
   const asOf=model.asOf||Object.values(fetched).sort().pop();
-  const mg=model.merge||{},rows=[],st=model.status;
+  const mg=model.merge||{},rows=[],st=model.status,SRC=Object.fromEntries(model.sources.map(s=>[s.id,s]));
+  // Priority of a source for one field (lower wins): the field's priority map, else an order list, else the source's own priority.
+  // Sources left out of a field's map or order rank after the ones in it.
+  const rankFn=(rule,fr)=>id=>{
+    if(fr.priority)return id in fr.priority?fr.priority[id]:1e9+srcRank(id);
+    if(rule.order)return rule.order.includes(id)?rule.order.indexOf(id):1e9+srcRank(id);
+    return srcRank(id)};
+  const srcRank=id=>SRC[id].priority??1e6+order.indexOf(id);
   for(const e of ents.values()){
     const row={},prov={},dis={},shown={};
     for(const f of model.fields){
-      const rule={...mg,...(mg.fields||{})[f.name]},ord=rule.order||order;
-      let c=(e.vals[f.name]||[]).slice().sort((a,b)=>(ord.indexOf(a.s)+1||99)-(ord.indexOf(b.s)+1||99));
-      if(rule.rule==='newest')c.sort((a,b)=>fetched[b.s].localeCompare(fetched[a.s]));
-      if(rule.maxAgeDays!=null){const fresh=c.filter(x=>days(asOf,fetched[x.s])<=rule.maxAgeDays);if(fresh.length)c=[...fresh,...c.filter(x=>!fresh.includes(x))]}
+      const fr=(mg.fields||{})[f.name]||{},rule={...mg,...fr},rank=rankFn(rule,fr);
+      // Like IRE reconciliation: fresh before stale, then lower priority number, then (rule newest, or a tie) the latest fetch, then source order
+      const stale=x=>{const a=fr.maxAgeDays??SRC[x.s].staleDays??mg.maxAgeDays;return a!=null&&days(asOf,fetched[x.s])>a};
+      let c=(e.vals[f.name]||[]).slice().sort((a,b)=>stale(a)-stale(b)||(rule.rule==='newest'?0:rank(a.s)-rank(b.s))||fetched[b.s].localeCompare(fetched[a.s])||order.indexOf(a.s)-order.indexOf(b.s));
       if(!c.length){row[f.name]=f.type==='number'||f.type==='integer'?null:f.type==='array'?[]:'—';continue}
       row[f.name]=c[0].v;
       if(f.name!==K)prov[f.name]=c.map(x=>({s:label[x.s],id:x.s,r:e.rid[x.s],f:x.f,v:x.raw,at:fetched[x.s]}));

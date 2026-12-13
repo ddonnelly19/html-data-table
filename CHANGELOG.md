@@ -5,7 +5,7 @@ When the template or skill changes in a release, raise the version in `.claude-p
 ## Unreleased
 
 ### Added
-- `merge.js`: builds one table from several sources described in a `model.json` (Table Schema fields with units, a declarative mapping per source with renames, value maps, lookups and unit conversion, merge rules with source priority, newest-wins, staleness and tolerances). Every source has a unique `id`. Rows get per-value provenance (`prov`: source name and id, the record's id in the source, original field and value, fetch date), `src`, `chk`, `dis`/`disShown` and a status; unmapped source fields are reported. Design note: `docs/data-model.md`; example: `examples/multisource/`; schema: `schema/model.schema.json`.
+- `merge.js`: builds one table from several sources described in a `model.json` (Table Schema fields with units, a declarative mapping per source with renames, value maps, lookups and unit conversion, merge rules modelled on IRE reconciliation: numeric source priority, per-field priority overrides, per-source staleness, newest-wins and tolerances). Every source has a unique `id`. Rows get per-value provenance (`prov`: source name and id, the record's id in the source, original field and value, fetch date), `src`, `chk`, `dis`/`disShown` and a status; unmapped source fields are reported. Design note: `docs/data-model.md`; example: `examples/multisource/`; schema: `schema/model.schema.json`.
 - `build.js` validates the spec and rows (`validate.js`) and lists every problem before building.
 - Details panel: each value shows its source, original field and value and fetch date when the row has `prov`.
 - `disShown` can name the shown source per column (`{col: source}`).

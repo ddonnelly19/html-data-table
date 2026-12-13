@@ -16,6 +16,7 @@
   {
    "id": "network-a",
    "name": "Network A",
+   "priority": 10,
    "url": "https://example.org/network-a",
    "fetched": "2026-12-01",
    "file": "network-a.json",
@@ -31,6 +32,7 @@
   {
    "id": "network-b",
    "name": "Network B",
+   "priority": 20,
    "url": "https://example.org/network-b",
    "fetched": "2026-12-03",
    "file": "network-b.csv",
@@ -46,8 +48,8 @@
   }
  ],
  "merge": {
-  "order": ["network-a", "network-b"],
   "fields": {
+   "wind": {"priority": {"network-b": 1}},
    "elev": {"tolerance": "1%"},
    "temp": {"tolerance": 0.1}
   }

@@ -89,9 +89,12 @@ Text such as `"2,198lb"` or `"997 kg"` parses as a number. Units: mass (kg, g, t
 `lookups`: `{name: {from-value: to-value}}`, or `{name: {"file": …, "records": pointer, "key": pointer, "value": pointer}}` to build one from a file (for example an ID cross-reference).
 
 ### Merge rules
-Per model field, from `merge` and `merge.fields[name]`:
-- `order`: source precedence as source ids (default: the order of `sources`). `rule`: `priority` (default) or `newest` (latest `fetched` first).
-- `maxAgeDays`: values fetched more than this many days before `asOf` lose to fresher ones.
+Modelled on ServiceNow IRE reconciliation rules (a priority per discovery source, per attribute, plus data refresh rules):
+- Source `priority` (on the source; a number, lower wins). Sources without one rank after those with one, in list order.
+- `merge.fields[name].priority`: `{sourceId: number}` for one field, overriding the source priorities (for example: prefer the inventory system for serial numbers but the monitoring tool for IP address). Sources not in the map rank after those in it.
+- `order`: a shorter way to give precedence, as a list of source ids, in `merge` or per field.
+- `rule`: `priority` (default) or `newest` (latest `fetched` first, ignoring priority). Equal priorities are broken by the latest fetch, then source order.
+- Staleness: source `staleDays`, or `maxAgeDays` in `merge` or per field (it wins over `staleDays`): a value fetched more than that many days before `asOf` loses to any fresh one, whatever its priority.
 - `tolerance`: when two values count as the same: a number (absolute) or `"2%"`. Default: the same at the column's display precision (`dec`, default 1; whole numbers for integers). `compare: "ci"` compares text case-insensitively.
 - `flag: false`: pick a value but never mark a disagreement (e.g. names spelled differently).
 
@@ -108,8 +111,9 @@ For each source: records read, matched, records whose key could not be mapped, d
 | A CI reported by several discovery sources | an entity (row) matched on `key` across sources |
 | `cmdb_multisource_data`: one record per CI and discovery source with the values that source proposed | `prov[field]`: one entry per source with its value, original field and fetch date |
 | `sys_object_source`: which source reported the CI, its id for the CI there (`id`), and when | `src` (source ids and links), `prov[…].r` and `chk` |
-| IRE reconciliation rules: source priority per class and attribute | `merge.order` and `merge.fields[name].order` |
-| Staleness rules | `merge.maxAgeDays`, `rule: "newest"` |
+| IRE reconciliation rules: source priority per class and attribute (lower wins) | source `priority`, and `merge.fields[name].priority` per attribute |
+| Data refresh (staleness) rules per source | source `staleDays`, `maxAgeDays` |
+| Dynamic reconciliation ("last reported") when no rule applies | `rule: "newest"`; ties broken by the latest fetch |
 | The value written to the CI | the shown value |
 | Values that lost | `dis` (when they differ) and the rest of `prov` |
 | Recompute after changing rules | rerun `merge.js` |
@@ -133,5 +137,5 @@ A table of one CI's per-source values and the reconciled value can be built from
 - Read OData `$metadata` or CDS into model fields.
 - Build a table from `cmdb_multisource_data` in the ServiceNow PoC.
 - Show `prov` in the Compare view and in JSON export.
-- Majority-vote rule, and per-source `maxAgeDays`.
+- Majority-vote ("most reported") rule; priorities per class when a table mixes classes.
 - Formula fields (computed from other model fields after the merge).
