@@ -75,6 +75,13 @@ const base=()=>({resources:[
   {name:'out',path:'out.json',schema:{fields:[{name:'id',type:'integer'},{name:'w',type:'number',unit:'kg'},{name:'c',type:'string'}],primaryKey:['id']},'x-merge':{from:['old','new']}}]});
 const out=m=>m.resources.find(r=>r.name==='out')['x-merge'];
 let r=merge(base());
+// boolean fields: default spellings, Table Schema trueValues/falseValues, and the bool column flag
+{const bp={resources:[{name:'s',data:[{k:1,a:'Yes',b:'Ja'},{k:2,a:'n',b:'Nein'},{k:3,a:'maybe',b:'yes'}],'x-retrieved':'2026-01-01','x-map':{key:'/k',fields:{a:{from:'/a'},b:{from:'/b'}}}},
+  {name:'out',path:'out.json',schema:{fields:[{name:'id',type:'integer'},{name:'a',type:'boolean'},{name:'b',type:'boolean',trueValues:['Ja'],falseValues:['Nein']}],primaryKey:['id']},'x-merge':{from:['s']}}]};
+ const br=merge(bp),by=Object.fromEntries(br.rows.map(x=>[x.id,x]));
+ ok('boolean: yes/no spellings read as true/false; others are a value problem',by[1].a===true&&by[2].a===false&&by[3].a!==true&&by[3].a!==false);
+ ok('boolean: trueValues/falseValues replace the default spellings',by[1].b===true&&by[2].b===false&&by[3].b!==true);
+ ok('boolean fields become bool columns',br.spec.cols.find(c=>c.k==='a').bool===1)}
 ok('numbers in text parse; lookup resources and @key join',r.rows.length===1&&r.rows[0].w===1000&&!!r.rows[0].dis.w);
 ok('unmatched keys and unmapped values are reported',r.report.sources.old.unmatchedCount===1&&r.report.sources.new.issues['c: value not in map'].count===1);
 let m=base();out(m).survivorship={rules:['recency']};r=merge(m);

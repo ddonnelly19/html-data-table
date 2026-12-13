@@ -20,6 +20,7 @@ function validate(spec,rows){
     else if(keys.has(c.k))E.push(at+': duplicate k');else keys.add(c.k);
     if(!isStr(c.l))E.push(at+': l (the label) is required');
     if(c.heat!=null&&!(typeof c.heat==='number'&&c.heat>0))E.push(at+': heat must be a positive number (the scale max)');
+    if(c.bool&&(c.n||c.money||c.heat))E.push(at+': bool (a yes/no column) cannot also be a number column');
     if(c.group!=null&&typeof c.group!=='boolean')E.push(at+': group must be true or false (false: whole numbers without a thousands separator)');
     if(c.dec!=null&&!Number.isInteger(c.dec))E.push(at+': dec must be a whole number');
     if(c.money!=null&&!(c.money===1||c.money===true||isStr(c.money)))E.push(at+': money must be 1 or a unit string');

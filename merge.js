@@ -110,7 +110,10 @@ function mapValue(m,rec,field,ctx){
     if(m.unit&&field.unit)v=convert(v,m.unit,field.unit);
     v=t==='integer'?Math.round(v):m.round!=null?Number(v.toFixed(m.round)):Number(v.toPrecision(12));
   }else if(t==='boolean'){
-    if(typeof v!=='boolean'){if(TRUE.test(String(v).trim()))v=true;else if(FALSE.test(String(v).trim()))v=false;else return{blank:1,issue:'not a boolean',raw}}
+    // Table Schema trueValues / falseValues on the field replace the default spellings (true/yes/y/1/on, false/no/n/0/off)
+    if(typeof v!=='boolean'){const x=String(v).trim(),tv=field.trueValues,fv=field.falseValues;
+      const isT=Array.isArray(tv)?tv.map(String).includes(x):TRUE.test(x),isF=Array.isArray(fv)?fv.map(String).includes(x):FALSE.test(x);
+      if(isT&&!isF)v=true;else if(isF&&!isT)v=false;else return{blank:1,issue:'not a boolean',raw}}
   }else if(t==='date'){
     const d=String(v).match(/^\d{4}-\d{2}-\d{2}/);if(!d)return{blank:1,issue:'not an ISO date',raw};v=d[0];
   }else if(t==='array'){if(!Array.isArray(v))v=m.split!=null?String(v).split(m.split).map(s=>s.trim()).filter(Boolean):[v]}
@@ -359,7 +362,7 @@ function toSpec(pkg,T,X,asOf){
   const D=T['x-table']||{},cols=[];
   for(const f of T.schema.fields){const x=f['x-table']||{};if(x.column===false)continue;
     const c={k:f.name,l:f.title||f.name};
-    if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;
+    if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;if(f.type==='boolean')c.bool=1;
     if(f.description)c.tip=f.description;
     if(f['x-formula']!=null)c.tip=(c.tip?c.tip+' · ':'')+'Computed: '+String(f['x-formula']).replace(/\{([^}]+)\}/g,(_,n)=>(T.schema.fields.find(x=>x.name===n.trim())||{}).title||n);
     if(f.unit&&symbol(f.unit))c.unit=symbol(f.unit);  // x-table.unit overrides; false hides it

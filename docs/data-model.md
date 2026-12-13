@@ -177,6 +177,7 @@ A table of one CI's per-source values and the reconciled value can be built from
 | `l` | Table Schema `title`, OData `Common.Label`, CDS `@title` |
 | `tip` | `description`, `Core.Description` |
 | `n`, `int` | `type: number` / `integer` |
+| `bool` | `type: boolean` (set by merge.js; `trueValues` / `falseValues` give the spellings read as true and false, default yes/no, y/n, true/false, 1/0, on/off) |
 | `sel` | `Common.ValueList` |
 | `dh` | `UI.Hidden` |
 | `idCols` | `primaryKey`, `UI.HeaderInfo` |
