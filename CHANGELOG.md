@@ -2,7 +2,7 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
-## Unreleased
+## 1.4.0 (2026-12-13)
 
 ### Added
 - `merge.js`: builds one table from several sources described as a Frictionless Data Package v2 (one resource per source, named by its unique id; the merged table's Table Schema with UCUM units; `x-map` field mappings with renames, value maps, lookups and unit conversion; `x-merge` survivorship rules: priority, recency, majority, completeness, staleness, per-field priorities and deprecated values). Every value is kept as a Wikidata-style statement (`claims`) with references; `--prov` exports W3C PROV-O JSON-LD, including how each source was fetched (`x-fetch`: client, method, endpoints, times, as a fetch activity by a software agent); unmapped source fields are reported. Design note: `docs/data-model.md`; example: `examples/multisource/`; schema: `schema/datapackage-merge.schema.json`.
