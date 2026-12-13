@@ -146,6 +146,8 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards .bar{padding:6px 14px 10px}:root.cards .bar input[type=search]{min-width:0;width:100%;flex:1 1 100%}
 :root.cards .bar>label,:root.cards #keysbtn{display:none}:root.cards .bar .count{margin-left:0;flex:1 1 100%}
 :root.cards #fbtn{display:inline-block}
+#pbtn{display:none}#pbtn.has{display:inline-block}
+:root.noprov tr.prov,:root.noprov .dnote.prov,:root.noprov .dis1+.dnote,:root.noprov .dism,:root.noprov #cmpstl{display:none}:root.noprov .dis1,:root.noprov #t td.dis{color:inherit;font-weight:inherit;box-shadow:none;cursor:auto}  /* provenance hidden: table, cards, details and compare */
 :root.cards #chipbar{padding:0 14px 8px}
 :root.cards .hint{margin:0 14px 14px}
 :root.cards .wrap{margin:0 14px 14px;overflow:visible;max-height:none!important;border:0;background:none}  /* !important: beats the inline max-height that fits the table box to the window */
@@ -164,7 +166,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #t tbody td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none}
 :root.cards #t tbody td.cid{display:block;text-align:left;font-weight:600;font-size:15px}
 :root.cards #t tbody td.cid::before{content:none}
-:root.cards #t tbody td.srcl{display:block;text-align:left}:root.cards #t tbody td.srcl::before{display:block}  /* source links wrap under their label */
+:root.cards #t tbody td.srcl:not(.hide){display:block;text-align:left}:root.cards #t tbody td.srcl::before{display:block}  /* source links wrap under their label */
 :root.cards #t tfoot{display:none}
 :root.cards #t .fzl{box-shadow:none}
 :root.cards #t tbody tr.vsp{grid-column:1/-1;border:0;background:none;padding:0}:root.cards #t tbody tr.vsp td{display:block;padding:0}:root.cards #t.virt td.wd{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root.cards #t.virt td.wd::before{display:inline;margin-right:12px}
@@ -213,6 +215,7 @@ a.ref{color:var(--acc)}
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
 <label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
 <button id="fbtn" type="button" aria-expanded="false" title="Show the filter fields">Filters</button>
+<button id="pbtn" type="button" aria-pressed="true" title="Show or hide the data status, sources, last checked date, source disagreements and per-value statements">Provenance</button>
 <button id="reset">Clear filters</button>
 <button id="keysbtn" title="Keyboard shortcuts (?)">⌨ ?</button>
 <details id="exp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Download the rows and columns currently shown">Export ▾</summary><div style="position:absolute;z-index:6;right:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:150px;box-shadow:0 6px 20px rgba(0,0,0,.15)"><button id="csv">CSV (Excel, Sheets)</button><button id="json">JSON (Claude, code)</button><button id="md">Markdown (notes, chat)</button></div></details>
@@ -231,6 +234,10 @@ const CONFIG={"key":"planets","idCols":["name"],"fileName":"planets","presets":{
 const COLS=[{"k":"name","l":"Name"},{"k":"type","l":"Type","sel":1},{"k":"status","l":"Data Status","sel":1,"tags":["Provenance"]},{"k":"dia","l":"Diameter (km)","n":1,"int":1,"tags":["Physical"]},{"k":"grav","l":"Gravity (m/s²)","n":1,"heat":25,"tags":["Physical"],"tip":"Surface gravity at the equator (m/s²)"},{"k":"day","l":"Length of Day (h)","n":1,"tags":["Orbit"]},{"k":"dist","l":"Distance from Sun (10⁶ km)","n":1,"tags":["Orbit"]},{"k":"per","l":"Orbital Period (days)","n":1,"tags":["Orbit"]},{"k":"temp","l":"Mean Temperature (°C)","n":1,"int":1,"tags":["Physical"]},{"k":"chk","l":"Last Checked","sel":1,"dh":1},{"k":"src","l":"Sources","src":1,"tags":["Provenance"]}];
 for(const c of COLS)if(c.unit&&!c.l.includes("("+c.unit+")"))c.l+=" ("+c.unit+")";  // unit: shown after the label once
 const K=s=>CONFIG.key+s,ID=CONFIG.idCols,STATUS=CONFIG.status&&CONFIG.status.col;
+// Provenance columns: source links, the data status, the last-checked date, and any column with prov:1. The Provenance button
+// hides them, the disagreement marks and the per-value statements in every view (remembered per table).
+const isProv=c=>!!(c.src||c.prov||c.k===STATUS||c.k==="chk");let noProv=false;
+const off=c=>hidden.has(c.k)||(noProv&&isProv(c));  // not shown in the table: hidden by the user, or provenance turned off
 const statusColor=v=>{for(const [re,col] of (CONFIG.status&&CONFIG.status.colors)||[])if(new RegExp(re).test(v))return col;return "#868e96"};
 const titleOf=d=>[esc(ID.slice(0,2).map(k=>d[k]).join(" ")),esc(ID.slice(2).map(k=>d[k]).join(" "))];
 const badge=c=>c.badge?`<span class="wk" title="${esc(c.badge.tip||"")}">${esc(c.badge.t)}</span>`:"";
@@ -295,6 +302,8 @@ const MOBILE=matchMedia("(max-width:700px)");let layout="auto",cardsNow=false;
 function applyLayout(){const on=layout==="cards"||(layout==="auto"&&MOBILE.matches);const ch=on!==cardsNow;cardsNow=on;document.documentElement.classList.toggle("cards",on);if(!on)document.body.classList.remove("showf");return ch}
 function labelCells(){if(!cardsNow)return;
  document.querySelectorAll("#t tbody tr:not(.vsp),#t thead tr.f").forEach(tr=>{const body=tr.parentNode.tagName==="TBODY";[...tr.children].forEach((td,i)=>{const c=COLS[i];if(!c)return;td.dataset.l=c.l;if(body)td.classList.toggle("cid",ID.includes(c.k))})})}
+function setProv(on,re){noProv=!on;document.documentElement.classList.toggle("noprov",!on);const b=document.getElementById("pbtn");b.setAttribute("aria-pressed",on);b.textContent=on?"Hide provenance":"Show provenance";localStorage.setItem(K("prov"),on?"1":"0");if(re){applyCols();if(typeof freeze==="function")freeze();if(detKey&&dp.classList.contains("open"))openDetail(detKey);if(cmpModal.open)drawCmp()}}
+document.getElementById("pbtn").onclick=()=>setProv(noProv,true);
 MOBILE.addEventListener("change",()=>{if(applyLayout()&&typeof render==="function")render()});
 document.getElementById("fbtn").onclick=e=>{const on=document.body.classList.toggle("showf");e.currentTarget.setAttribute("aria-expanded",on);e.currentTarget.textContent=on?"Hide filters":"Filters"};
 function drawChips(){const box=document.getElementById("chips");if(!box)return;const out=[];
@@ -325,7 +334,7 @@ const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
   return `<td>${linked(c,d,esc(v))}</td>`}).join("")+"</tr>";
 const useVirt=()=>!printing&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
-function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!hidden.has(c.k)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
+function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
  const show=(c,d)=>{const v=d[c.k];return v==null?"—":c.money?money(c,v):c.n?(c.int?Math.round(v).toLocaleString("en-US"):v.toFixed(c.dec??1)):String(v)};
  return COLS.map((c,ci)=>{if(c.src)return 170;let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
@@ -348,14 +357,14 @@ function paintRows(full){const rows=window._shown,t=document.getElementById("t")
  const ae=document.activeElement,fr=ae&&tb.contains(ae)?ae.closest("tr[data-k]"):null,fk=fr&&fr.dataset.k,fbox=fr&&ae.classList.contains("cmpb");
  tb.innerHTML=sp(from/vC)+rows.slice(from,to).map(rowHtml).join("")+sp(Math.ceil((rows.length-to)/vC));paintedFrom=from;paintedTo=to;if(!full)postPaint();
  if(fk!=null){const nr=tb.querySelector(`tr[data-k="${CSS.escape(fk)}"]`);if(nr){const el=fbox?nr.querySelector(".cmpb")||nr:nr;el.focus({preventScroll:true})}}}
-function applyCols0(){const idx=COLS.map((c,i)=>hidden.has(c.k)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))))}
+function applyCols0(){const idx=COLS.map((c,i)=>off(c)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))))}
 function postPaint(){window._vp=true;try{applyCols();labelCells()}finally{window._vp=false}}
 const vScroll=()=>{if(!virtNow||vRaf)return;vRaf=requestAnimationFrame(()=>{vRaf=0;paintRows(false)})};
 document.querySelector(".wrap").addEventListener("scroll",()=>{if(!vCards)vScroll()});window.addEventListener("scroll",()=>{if(vCards)vScroll()});
 let vRz=0;window.addEventListener("resize",()=>{if(!virtNow)return;if(!vCards){paintRows(false);return}clearTimeout(vRz);vRz=setTimeout(()=>paintRows(true),120)});  // cards: the number per row changes with the width
 // Print: zoom the table out (never below 50%) until the shown columns fit a landscape page on one line each; source-link and wide-text columns may wrap. If that would need less than 50%, print at 60% and let every cell wrap.
 const PRINT_W=960;
-function printFit(){const wd=colWidths(window._shown||[]);let n=0,wraps=0;COLS.forEach((c,i)=>{if(hidden.has(c.k))return;if(c.src||c.wide)wraps++;else n+=Math.max(0,wd[i]-20)*11/14+10});
+function printFit(){const wd=colWidths(window._shown||[]);let n=0,wraps=0;COLS.forEach((c,i)=>{if(off(c))return;if(c.src||c.wide)wraps++;else n+=Math.max(0,wd[i]-20)*11/14+10});
  const raw=PRINT_W/(n+170*wraps||1),fit=raw>=.5,root=document.documentElement;root.classList.toggle("pfit",fit);root.style.setProperty("--pz",(fit?Math.min(1,raw):.6).toFixed(3))}
 window.addEventListener("beforeprint",()=>{printFit();if(!virtNow)return;printing=true;paintRows(true);postPaint()});
 window.addEventListener("afterprint",()=>{document.documentElement.style.removeProperty("--pz");document.documentElement.classList.remove("pfit");if(!printing)return;printing=false;paintRows(true);postPaint()});
@@ -385,7 +394,7 @@ function render(){
 document.getElementById("q").oninput=render;
 document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
 var hidden=new Set(JSON.parse(localStorage.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
-function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>hidden.has(c.k)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
+function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>off(c)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
 // ---- Columns picker: All, presets, tags (click: show only; Shift+click: add or remove), user tags ----
 const colsDiv=document.getElementById("cols");let editTag=null;
 const saveHidden=()=>localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));
@@ -449,7 +458,8 @@ let theme="auto",density="comfortable";
 function setTheme(v){theme=v==="light"||v==="dark"?v:"auto";if(theme==="auto")rootEl.removeAttribute("data-theme");else rootEl.dataset.theme=theme;themeSel.value=theme;localStorage.setItem(K("theme"),theme)}
 function setDensity(v){density=v==="compact"?"compact":"comfortable";if(density==="compact")rootEl.dataset.density="compact";else rootEl.removeAttribute("data-density");denseSel.value=density;localStorage.setItem(K("density"),density)}
 function setLayout(v){layout=v==="table"||v==="cards"?v:"auto";layoutSel.value=layout;localStorage.setItem(K("layout"),layout);if(applyLayout()&&typeof render==="function"&&window._shown)render()}
-setLayout(localStorage.getItem(K("layout"))||CONFIG.layout);setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
+setLayout(localStorage.getItem(K("layout"))||CONFIG.layout);
+document.getElementById("pbtn").classList.toggle("has",COLS.some(isProv)||DATA.some(d=>d.dis));setProv(localStorage.getItem(K("prov"))!=="0");setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
 document.querySelector("#t tfoot").classList.toggle("off",!smOn);
 function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return Math.round(v).toLocaleString("en-US");return v.toFixed(1)}
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
@@ -462,7 +472,7 @@ function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
   return "<td></td>"}).join("")}
 function freeze(){const t=document.getElementById("t");
  t.querySelectorAll(".fz").forEach(e=>{e.classList.remove("fz","fzl");e.style.left="";if(e._bg!==undefined){e.style.background=e._bg;e.style.backgroundImage="";delete e._bg}});
- if(!frz)return;const ths=[...h.children];const idx=[];for(let i=0;i<COLS.length&&idx.length<frz;i++)if(!hidden.has(COLS[i].k))idx.push(i);
+ if(!frz)return;const ths=[...h.children];const idx=[];for(let i=0;i<COLS.length&&idx.length<frz;i++)if(!off(COLS[i]))idx.push(i);
  const lefts=[];let x=0;idx.forEach(i=>{lefts.push(x);x+=ths[i].getBoundingClientRect().width});
  for(const r of t.rows){if(r.classList.contains("vsp"))continue;idx.forEach((i,j)=>{const c=r.children[i];if(!c)return;c.classList.add("fz");if(j===idx.length-1)c.classList.add("fzl");c.style.left=lefts[j]+"px";
   const bg=c.style.backgroundColor;if(bg){c._bg=c.style.background;c.style.backgroundImage=`linear-gradient(${bg},${bg})`}})}}
@@ -532,7 +542,7 @@ function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  dp.innerHTML=`<div class="dhead"><div><div class="dtitle">${titleOf(d)[0]}</div><div class="dsub">${titleOf(d)[1]}</div></div><button data-a="x" title="Close (Esc)">×</button></div>
  <div class="dnav"><button data-a="prev" ${pos<=0?"disabled":""}>‹ Prev</button><span>${pos<0?"not in current filter":(pos+1)+" of "+window._shown.length}</span><button data-a="next" ${pos<0||pos>=window._shown.length-1?"disabled":""}>Next ›</button>
  ${d.claims?`<button data-a="srcv" title="Every source's value for each field, side by side, with why the shown value won">Source values</button>`:""}<label style="margin-left:auto"><input type="checkbox" data-a="cmp" ${cmp.has(k)?"checked":""}> Compare</label></div>
- <table class="dtab">${COLS.map(c=>`<tr class="${hidden.has(c.k)?"dhid":""}"><th>${esc(c.l)}${hidden.has(c.k)?' <span title="Hidden in the table">◌</span>':""}</th><td>${fmtVal(c,d)}${provNote(c,d)}</td></tr>`).join("")}</table>`;
+ <table class="dtab">${COLS.map(c=>`<tr class="${hidden.has(c.k)?"dhid":""}${isProv(c)?" prov":""}"><th>${esc(c.l)}${hidden.has(c.k)?' <span title="Hidden in the table">◌</span>':""}</th><td>${fmtVal(c,d)}${provNote(c,d)}</td></tr>`).join("")}</table>`;
  dp.classList.add("open");markRows()}
 // Per-value statements (d.claims = {colKey: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}], reason}]}, from merge.js)
 function provNote(c,d){const C=d.claims&&d.claims[c.k];if(!Array.isArray(C)||!C.length)return "";const N=(META&&META.sourceIds)||{};
@@ -588,12 +598,12 @@ cmpModal.addEventListener("click",e=>{if(e.target===cmpModal||e.target.dataset.a
  if(e.target.dataset.rm)toggleCmp(e.target.dataset.rm,false)});
 cmpModal.addEventListener("change",e=>{if(e.target.id==="cmpdiff"||e.target.id==="cmpst")drawCmp();else if(e.target.id==="srcvdiff")openSrcView(srcvKey)});
 function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);const only=document.getElementById("cmpdiff")?.checked;
- const hasCl=items.some(d=>d.claims),stEl=document.getElementById("cmpst"),showSt=hasCl&&(stEl?stEl.checked:true);  // statements under each value
+ const hasCl=items.some(d=>d.claims),stEl=document.getElementById("cmpst"),showSt=hasCl&&!noProv&&(stEl?stEl.checked:true);  // statements under each value
  const rows=COLS.filter(c=>!c.src).map(c=>{const vals=items.map(d=>d[c.k]);const same=vals.every(v=>JSON.stringify(v)===JSON.stringify(vals[0]));if(only&&same)return "";
   let hi=null;if(c.n&&!c.money){const nums=vals.filter(v=>typeof v==="number");if(nums.length>1&&new Set(nums).size>1)hi=Math.max(...nums)}
-  return `<tr class="${same?"same":""}"><th>${esc(c.l)}</th>${items.map(d=>`<td class="${hi!=null&&d[c.k]===hi?"hi":""}">${fmtVal(c,d)}${showSt?provNote(c,d):""}</td>`).join("")}</tr>`}).join("");
- const srcRow=COLS.filter(c=>c.src).map(c=>`<tr><th>${esc(c.l)}</th>${items.map(d=>`<td>${fmtVal(c,d)}</td>`).join("")}</tr>`).join("");
- cmpModal.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Compare ${items.length} ${CONFIG.rowNoun||"rows"}</div><label style="margin-left:auto;margin-right:12px;font-size:13px"><input type="checkbox" id="cmpdiff" ${only?"checked":""}> Only rows that differ</label>${hasCl?`<label style="margin-right:12px;font-size:13px" title="Every source value under each cell, with its references"><input type="checkbox" id="cmpst" ${showSt?"checked":""}> Statements</label>`:""}<button data-a="x" title="Close (Esc)">×</button></div>
+  return `<tr class="${same?"same":""}${isProv(c)?" prov":""}"><th>${esc(c.l)}</th>${items.map(d=>`<td class="${hi!=null&&d[c.k]===hi?"hi":""}">${fmtVal(c,d)}${showSt?provNote(c,d):""}</td>`).join("")}</tr>`}).join("");
+ const srcRow=COLS.filter(c=>c.src).map(c=>`<tr class="prov"><th>${esc(c.l)}</th>${items.map(d=>`<td>${fmtVal(c,d)}</td>`).join("")}</tr>`).join("");
+ cmpModal.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Compare ${items.length} ${CONFIG.rowNoun||"rows"}</div><label style="margin-left:auto;margin-right:12px;font-size:13px"><input type="checkbox" id="cmpdiff" ${only?"checked":""}> Only rows that differ</label>${hasCl?`<label id="cmpstl" style="margin-right:12px;font-size:13px" title="Every source value under each cell, with its references"><input type="checkbox" id="cmpst" ${showSt?"checked":""}> Statements</label>`:""}<button data-a="x" title="Close (Esc)">×</button></div>
  <div class="cscroll"><table class="ctab"><thead><tr><th></th>${items.map(d=>`<th>${titleOf(d)[0]}<div class="dsub">${titleOf(d)[1]}</div><button data-rm="${esc(rowKey(d))}" title="Remove from compare">Remove</button></th>`).join("")}</tr></thead><tbody>${rows}${srcRow}</tbody></table></div>
  <div class="dnote" style="padding:8px 14px">Bold green = highest value in a number row (no judgement on whether higher is better; costs are not highlighted). Grey rows are the same for all of them.</div>`}
 // hook into render / view state

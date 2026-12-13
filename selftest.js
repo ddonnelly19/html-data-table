@@ -110,6 +110,16 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  await m.click('#fbtn');
  ok('mobile: Filters shows the filter fields',await m.evaluate(()=>getComputedStyle(document.querySelector('#t thead tr.f')).display==='block'&&document.getElementById('fbtn').getAttribute('aria-expanded')==='true'));
  await m.click('#fbtn');
+ if(await m.evaluate(()=>getComputedStyle(document.getElementById('pbtn')).display!=='none')){
+  const vis=()=>m.evaluate(()=>{const tr=document.querySelector('#t tbody tr');return COLS.map((c,i)=>isProv(c)?tr.children[i]:null).filter(td=>td&&getComputedStyle(td).display!=='none').length});
+  const before=await vis();await m.click('#pbtn');const after=await vis();
+  ok('mobile: Provenance hides status and source cells',before>0&&after===0&&await m.evaluate(()=>document.getElementById('pbtn').getAttribute('aria-pressed')==='false'));
+  await m.click('#t tbody tr:first-child td.cid');await m.waitForTimeout(250);
+  ok('Provenance off: details panel leaves out provenance rows and statements',await m.evaluate(()=>[...document.querySelectorAll('#detail tr.prov,#detail .dnote.prov')].every(e=>getComputedStyle(e).display==='none')));
+  await m.keyboard.press('Escape');await m.setViewportSize({width:1200,height:800});await m.waitForTimeout(300);
+  ok('Provenance off: table view hides provenance columns',await vis()===0);
+  await m.setViewportSize({width:390,height:800});await m.waitForTimeout(300);
+  await m.click('#pbtn');ok('mobile: Provenance shows them again',await vis()===before)}
  await m.click('#t tbody tr:first-child td.cid');await m.waitForTimeout(250);
  ok('mobile: tapping a card opens details',await m.evaluate(()=>document.getElementById('detail').classList.contains('open')));
  await m.keyboard.press('Escape');
