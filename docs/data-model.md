@@ -22,8 +22,8 @@ What no standard covers is an extension property with an `x-` prefix, which the 
 
 | Option | Good | Against | Verdict |
 |---|---|---|---|
-| SAP CAP CDS (CDL) | Typed entities, associations, `@annotations` | Its own language and compiler; no mapping or merging | A converter can read it later |
-| OData v4 CSDL / `$metadata` | Standard metadata and vocabularies (Common, UI; Measures uses UCUM) | Verbose; nothing about merging sources | Good as a source format later |
+| SAP CAP CDS (CDL) | Typed entities, associations, `@annotations` | Its own language and compiler; no mapping or merging | Read by `schema-from.js` into Table Schema fields |
+| OData v4 CSDL / `$metadata` | Standard metadata and vocabularies (Common, UI; Measures uses UCUM) | Verbose; nothing about merging sources | Read by `schema-from.js` into Table Schema fields |
 | JSON Schema | Validates any JSON document | No tables, keys or units | Used for the file format (`schema/`) |
 | Frictionless Data Package + Table Schema | Tables, keys, missing values, several resources with sources and licenses, extensible | No mapping or merging | **Chosen** for the package and fields |
 | Wikidata statements | Several values per property, ranked, each with references (stated in, retrieved) | A data model, not a file format | **Chosen** for per-value provenance |
@@ -91,6 +91,13 @@ A string is short for `{"from": pointer}`. Steps run in this order:
 
 Text such as `"2,198lb"` or `"997 kg"` parses as a number.
 
+### Fields from an existing model
+`node schema-from.js model.xml|model.cds [EntityName] > schema.json` writes `{name, title, description, schema: {fields, primaryKey}}` for the merged resource from:
+- **OData v4 CSDL** (`$metadata` XML): `EntityType` properties and `Key`; Edm types (`Int*` → integer, `Decimal`/`Double` → number, `Date` → date, `Collection(…)` → array, others → string); inline and out-of-line (`<Annotations Target>`) annotations, through vocabulary aliases: `Org.OData.Measures.V1.Unit` → `unit`, `com.sap.vocabularies.Common.v1.Label` → `title`, `Org.OData.Core.V1.Description` → `description`.
+- **SAP CAP CDS** (CDL): `entity` elements and `key`; CDS types (`String(n)`, `Decimal(p,s)`, `many …`); `@title`, `@description`, `@Common.Label`, `@Core.Description`, `@Measures.Unit`, also in `@( … )` groups and `annotate <Entity> with { … }`.
+
+Units become UCUM codes when `merge.js` knows them. A unit given as a path (another property), an unknown unit, a navigation property or association, and an unknown type are listed as notes on stderr rather than guessed. The output passes `checkPackage` as the merged resource; add `x-merge` and the sources' `x-map`.
+
 ### Lookups
 A resource with `x-lookup: {records, key, value}` (pointers) is a cross-reference table, for example an ID map between two systems; with no `key`, the object at `records` (or the whole file or `data`) is used as `{from: to}` directly.
 
@@ -156,7 +163,6 @@ A table of one CI's per-source values and the reconciled value can be built from
 | unit in the label | field `unit` (UCUM), OData `Measures.Unit` |
 
 ## Not done yet (follow-ups)
-- Read OData `$metadata` or CDS into Table Schema fields.
 - Build a table from `cmdb_multisource_data` in the ServiceNow PoC.
 - Show statements in the Compare view and the JSON export.
 - Survivorship per class when one table mixes classes.
