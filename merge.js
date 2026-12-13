@@ -296,7 +296,7 @@ function merge(pkg,opts={}){
     for(const f of CLF?[F.get(CLF),...T.schema.fields.filter(x=>x.name!==CLF)]:T.schema.fields){
       if(f['x-formula']!=null){const{ast,fields}=FORM[f.name];let v=evalFormula(ast,row);
         v=Number.isFinite(v)?(f.type==='integer'?Math.round(v):v):null;row[f.name]=v;
-        if(v!=null)claims[f.name]=[{value:v,rank:'preferred',refs:[],formula:String(f['x-formula']),inputs:fields}];continue}
+        if(v!=null)claims[f.name]=[{value:v,rank:'preferred',why:'formula',refs:[],formula:String(f['x-formula']),inputs:fields}];continue}
       const refs=e.refs[f.name]||[];
       if(!refs.length){row[f.name]=blankOf(f);continue}
       // Rules, most specific last: table-wide, then the row's class, then the field, then the field within the class
@@ -325,8 +325,12 @@ function merge(pkg,opts={}){
         completeness:c=>-Math.max(...c.refs.map(r=>e.count[r.source]||0)),trust:c=>-Math.max(...c.refs.map(r=>trust(r.source)))};
       live.sort((a,b)=>{for(const x of rules){const d=score[x](a)-score[x](b);if(d)return d}return refCmp(a.refs[0],b.refs[0])});
       if(live.length){live[0].rank='preferred';row[f.name]=live[0].value}else row[f.name]=blankOf(f);
+      // why the preferred statement won: the first rule that separates it from the runner-up ('order' when none does:
+      // the first source in x-merge.from), or 'agree' / 'single' when there was nothing to choose between
+      if(live.length)live[0].why=live.length>1?rules.find(x=>score[x](live[0])!==score[x](live[1]))||'order':live[0].refs.length>1?'agree':'single';
       if(f.name!==K)claims[f.name]=[...live,...C.filter(c=>c.rank==='deprecated')].map(c=>({value:c.value,rank:c.rank,
-        refs:c.refs.map(r=>({source:r.source,record:r.record,field:r.field,original:r.original,retrieved:at(r.source)})),...(c.reason?{reason:c.reason}:{})}));
+        refs:c.refs.map(r=>({source:r.source,record:r.record,field:r.field,original:r.original,retrieved:at(r.source),...(stale(r.source)?{stale:true}:{})})),
+        ...(c.why?{why:c.why}:{}),...(c.reason?{reason:c.reason}:{})}));
       if(rule.flag!==false&&live.length>1){dis[f.name]=live.flatMap(c=>c.refs.map(r=>({s:title(r.source),id:r.source,v:r.v})));shown[f.name]=title(live[0].refs[0].source);
         report.disagreements[f.name]=(report.disagreements[f.name]||0)+1}
     }
