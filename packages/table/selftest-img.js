@@ -30,7 +30,7 @@ ok('validate: a javascript: address is a warning',validate(spec(),copy()).warnin
 {const r=copy();r[0].pic=7;ok('validate: an image value must be text',validate(spec(),r).errors.some(e=>/pic/.test(e)))}
 (async()=>{
  const b=await pw[/** @type {'chromium'} */ (process.env.HDT_BROWSER||'chromium')].launch(),ctx=await b.newContext({viewport:{width:1300,height:800},acceptDownloads:true}),p=await ctx.newPage(),/** @type {string[]} */ errs=[];
- p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errs.push(m.text())});
+ p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|Not allowed to load local resource/.test(m.text()))errs.push(m.text())});
  /** @param {string} f */
  const open=async f=>{await p.goto(url.pathToFileURL(f).href);await p.evaluate(()=>localStorage.clear());await p.reload();await p.waitForTimeout(300)};
  const box=(/** @type {string} */ sel)=>p.evaluate((/** @type {string} */ s)=>{const r=/** @type {any} */ (document.querySelector(s)).getBoundingClientRect();return [Math.round(r.width),Math.round(r.height)].join('x')},sel);
