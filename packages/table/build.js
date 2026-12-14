@@ -11,7 +11,7 @@ const BS=String.fromCharCode(92); // backslash
 const json=v=>JSON.stringify(v).replace(/</g,BS+'u003c');
 
 function build(spec,rows,tpl=path.join(__dirname,'template.html')){
-  const v=require('./validate.js').validate(spec,rows);
+  const v=require('../model/validate.js').validate(spec,rows);
   for(const w of v.warnings)console.warn('warning: '+w);
   if(v.errors.length)die('The spec or data has '+v.errors.length+' problem'+(v.errors.length>1?'s':'')+':\n  '+v.errors.join('\n  '));
   const ids=spec.config.idCols;

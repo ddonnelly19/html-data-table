@@ -24,7 +24,7 @@ What no standard covers is an extension property with an `x-` prefix, which the 
 |---|---|---|---|
 | SAP CAP CDS (CDL) | Typed entities, associations, `@annotations` | Its own language and compiler; no mapping or merging | Read by `schema-from.js` into Table Schema fields |
 | OData v4 CSDL / `$metadata` | Standard metadata and vocabularies (Common, UI; Measures uses UCUM) | Verbose; nothing about merging sources | Read by `schema-from.js` into Table Schema fields |
-| JSON Schema | Validates any JSON document | No tables, keys or units | Used for the file format (`schema/`) |
+| JSON Schema | Validates any JSON document | No tables, keys or units | Used for the file format (`packages/model/schema/`) |
 | Frictionless Data Package + Table Schema | Tables, keys, missing values, several resources with sources and licenses, extensible | No mapping or merging | **Chosen** for the package and fields |
 | Wikidata statements | Several values per property, ranked, each with references (stated in, retrieved) | A data model, not a file format | **Chosen** for per-value provenance |
 | W3C PROV-O | The standard provenance vocabulary | Verbose inside a page | **Chosen** for the export |
@@ -95,7 +95,7 @@ A string is short for `{"from": pointer}`. Steps run in this order:
 Text such as `"2,198lb"` or `"997 kg"` parses as a number.
 
 ### Fields from an existing model
-`node schema-from.js model.xml|model.cds [EntityName] > schema.json` writes `{name, title, description, schema: {fields, primaryKey}}` for the merged resource from:
+`node packages/model/schema-from.js model.xml|model.cds [EntityName] > schema.json` writes `{name, title, description, schema: {fields, primaryKey}}` for the merged resource from:
 - **OData v4 CSDL** (`$metadata` XML): `EntityType` properties and `Key`; Edm types (`Int*` → integer, `Decimal`/`Double` → number, `Date` → date, `Collection(…)` → array, others → string); inline and out-of-line (`<Annotations Target>`) annotations, through vocabulary aliases: `Org.OData.Measures.V1.Unit` → `unit`, `com.sap.vocabularies.Common.v1.Label` → `title`, `Org.OData.Core.V1.Description` → `description`.
 - **SAP CAP CDS** (CDL): `entity` elements and `key`; CDS types (`String(n)`, `Decimal(p,s)`, `many …`); `@title`, `@description`, `@Common.Label`, `@Core.Description`, `@Measures.Unit`, also in `@( … )` groups and `annotate <Entity> with { … }`.
 

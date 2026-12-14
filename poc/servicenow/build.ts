@@ -1,6 +1,6 @@
-// Splits ../../template.html (or argv[2]) into a UI Script "engine" that reads window.HDT.
+// Splits ../../packages/table/template.html (or argv[2]) into a UI Script "engine" that reads window.HDT.
 import { readFileSync, writeFileSync } from "node:fs";
-const tpl = readFileSync(process.argv[2] ?? "../../template.html", "utf8").replace(/\r\n/g, "\n");
+const tpl = readFileSync(process.argv[2] ?? "../../packages/table/template.html", "utf8").replace(/\r\n/g, "\n");
 const cut = (a: string, b: string) => {
   const i = tpl.indexOf(a), j = tpl.indexOf(b, i + a.length);
   if (i < 0 || j < 0) throw new Error(`template marker missing: ${a}`);

@@ -33,18 +33,23 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 - Provenance: per-row source links, status, cells where sources disagree, data-as-of and per-row "last checked" dates
 - Keyboard shortcuts (`?` lists them) and full keyboard use of rows, headers and dialogs; WCAG AA contrast in light and dark, checked with axe-core in the self-test
 
+## Layout
+- `packages/model/`: the data model. Source mapping and merge with survivorship and provenance (`merge.js`), validation (`validate.js`), schema import from OData and CAP CDS (`schema-from.js`) and the JSON schemas. It has no UI code and does not depend on `table`. See [docs/data-model.md](docs/data-model.md).
+- `packages/table/`: the table UI. The template, `build.js` (spec and rows into one page), `manage.js` (data management page) and the browser self-tests. It uses `model` only for `validate`.
+- Root: the `merge.js` command (runs `model` and then `table`), the skill and plugin files, `examples/`, `poc/`, `docs/` and CI.
+
 ## Use
 ```sh
-node build.js examples/planets/spec.json examples/planets/data.json out.html
+node packages/table/build.js examples/planets/spec.json examples/planets/data.json out.html
 npm install            # installs Playwright and axe-core for the self-test
 npx playwright install chromium
-node selftest.js out.html --shots shots/
+node packages/table/selftest.js out.html --shots shots/
 ```
 GitHub Actions runs `npm run test:ci` on every push and pull request and uploads the screenshots as the `selftest-shots` artifact. A second job runs the same tests in Firefox and WebKit (`HDT_BROWSER=firefox npm run test:browsers`). PDF output is only checked in Chromium.
 `spec.json` holds the title, subtitle, notes, `config` and `cols`; `data.json` is a list of row objects. Field reference: see [`SKILL.md`](SKILL.md).
 
 ## As a Claude Code plugin
-The repo is its own plugin marketplace, so the skill installs straight from GitHub, with `template.html`, `build.js` and the self-tests beside it:
+The repo is its own plugin marketplace, so the skill installs straight from GitHub, with the table package (`packages/table/`: `template.html`, `build.js` and the self-tests) and the data model package (`packages/model/`):
 ```
 /plugin marketplace add ddonnelly19/html-data-table
 /plugin install html-data-table@html-data-table
