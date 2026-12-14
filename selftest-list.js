@@ -30,6 +30,31 @@ ok('validate: strings, {v, url, note}, a lone string and null are fine',!validat
  const {spec:ms,rows:mr}=merge(pkg,{baseDir:msDir,now:'2026-12-14T00:00:00Z'});const c=ms.cols.find(c=>c.k==='owners');
  ok('merge.js: array field is a list column',!!c&&c.list===1&&!ms.cols.find(c=>c.src).list);
  ok('merge.js: array values are lists',mr.every(r=>Array.isArray(r.owners)),JSON.stringify(mr.map(r=>r.owners)))}
+let mergedFile;
+// merge.js: "*" pointers, duplicates: "combine", itemLink and combine: "union" (#104, #105)
+{const pkg=n=>({name:'t',resources:[
+  {name:'a',title:'A',path:'a.json',format:'json','x-retrieved':'2026-12-01','x-priority':10,'x-map':{key:'/id',fields:{loc:'/locs/*/label'}}},
+  {name:'b',title:'B',path:'b.json',format:'json','x-retrieved':'2026-12-01','x-priority':20,'x-map':Object.assign({key:'/id',link:{template:'https://b.example/{/slug}'},fields:{loc:{from:'/where',itemLink:true},memo:'/memo'}},n.dup?{duplicates:'combine'}:{})},
+  {name:'c',title:'C',path:'c.json',format:'json','x-retrieved':'2026-12-01','x-priority':30,'x-map':{key:'/id',fields:{loc:'/where'}}},
+  {name:'m',title:'Merged',path:'m.json',schema:{fields:[{name:'id',type:'string'},{name:'loc',title:'Where',type:'array'},{name:'memo',type:'string'}],primaryKey:['id']},
+   'x-merge':{from:['a','b','c'],survivorship:{fields:{loc:n.union?{combine:'union'}:{}}},deprecated:[{source:'c',field:'loc',key:'x',reason:'wrong spot'}],status:{}}}]});
+ const data={a:[{id:'x',locs:[{label:'Beach'},{label:null},{label:'Dock'}]},{id:'y',locs:[]}],
+  b:[{id:'x',where:'Harbor',slug:'harbor',memo:'first'},{id:'x',where:'beach',slug:'beach',memo:'second'},{id:'y',where:'Hill',slug:'hill'}],c:[{id:'x',where:'Wrong'},{id:'y',where:'Hill'}]};
+ const run=n=>merge(pkg(n),{data:JSON.parse(JSON.stringify(data)),now:'2026-12-14T00:00:00Z'});
+ const u=run({dup:1,union:1}),x=u.rows.find(r=>r.id==='x'),y=u.rows.find(r=>r.id==='y');
+ ok('merge.js: "*" pointer collects every non-blank match',JSON.stringify(x.claims.loc.find(c=>c.refs[0].source==='a').value)==='["Beach","Dock"]');
+ ok('merge.js: duplicates combine adds items; itemLink gives each its record link',JSON.stringify(x.claims.loc.find(c=>c.refs[0].source==='b').value)==='[{"v":"Harbor","url":"https://b.example/harbor"},{"v":"beach","url":"https://b.example/beach"}]'&&x.memo==='first'&&u.report.sources.b.combined===1&&!u.report.sources.b.duplicates);
+ ok('merge.js: union shows distinct items of every live source, best first, deprecated left out',JSON.stringify(x.loc)==='["Beach","Dock",{"v":"Harbor","url":"https://b.example/harbor"}]',JSON.stringify(x.loc));
+ ok('merge.js: union statements are preferred (why union), the deprecated one stays',x.claims.loc.filter(c=>c.rank==='preferred'&&c.why==='union').length===2&&x.claims.loc.some(c=>c.rank==='deprecated'));
+ ok('merge.js: union is not a disagreement',!x.dis&&!y.dis&&!/disagree/i.test(x.status),x.status);
+ ok('merge.js: union matches items case-insensitively across sources',JSON.stringify(y.loc)==='[{"v":"Hill","url":"https://b.example/hill"}]',JSON.stringify(y.loc));
+ const cf=merge((()=>{const k=pkg({dup:1,union:1});k.resources[3]['x-merge'].survivorship.fields.loc.combineFrom=['b'];return k})(),{data:JSON.parse(JSON.stringify(data))});
+ ok('merge.js: combineFrom combines only those sources',JSON.stringify(cf.rows.find(r=>r.id==='x').loc.map(x=>x.v||x))==='["Harbor","beach"]',JSON.stringify(cf.rows.find(r=>r.id==='x').loc));
+ const cf2=merge((()=>{const k=pkg({dup:1,union:1});k.resources[3]['x-merge'].survivorship.fields.loc.combineFrom=['c'];return k})(),{data:JSON.parse(JSON.stringify(data))});
+ ok('merge.js: combineFrom falls back to the usual rules when those sources are blank',JSON.stringify(cf2.rows.find(r=>r.id==='x').loc)==='["Beach","Dock"]',JSON.stringify(cf2.rows.find(r=>r.id==='x').loc));
+ const d=run({}),dx=d.rows.find(r=>r.id==='x');
+ ok('merge.js: without them, duplicates are reported and one source wins',d.report.sources.b.duplicates.length===1&&JSON.stringify(dx.loc)==='["Beach","Dock"]'&&!!dx.dis);
+ const html=build(u.spec,u.rows);const f=path.join(dir,'merged.html');fs.writeFileSync(f,html);mergedFile=f}
 (async()=>{
  const b=await pw[process.env.HDT_BROWSER||'chromium'].launch(),ctx=await b.newContext({viewport:{width:1300,height:800},acceptDownloads:true}),p=await ctx.newPage(),errs=[];
  p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
@@ -89,6 +114,11 @@ ok('validate: strings, {v, url, note}, a lone string and null are fine',!validat
  const vv=await p2.evaluate(()=>{const i=COLS.findIndex(c=>c.k==='spots');const td=document.querySelector('#t tbody tr[data-k="Vitello"]').children[i];const hs=[...document.querySelectorAll('#t tbody tr[data-k]')].map(r=>Math.round(r.getBoundingClientRect().height));return {virt:virtNow,text:td.textContent,same:new Set(hs).size===1}});
  ok('virtual rows: items inline on one line',vv.virt&&vv.text==='Little Havana, Vice Beach +3 more'&&vv.same,vv.text);
  await p2.close();
+ // a merged union list in the page: the cell, and the Source values view says why
+ await p.goto(url.pathToFileURL(mergedFile).href);
+ ok('merged list cell shows the combined items',/Beach.*Dock/.test(await p.evaluate(()=>document.querySelector('#t tbody tr[data-k="x"]').children[COLS.findIndex(c=>c.k==='loc')].innerText.replace(/\s+/g,' '))));
+ await p.click('#t tbody tr[data-k="x"] td:first-child');await p.click('#detail [data-a="srcv"]');
+ ok('Source values: lists as text, "Combined from every source"',await p.evaluate(()=>{const t=document.querySelector('#cmpm .srcv').innerText;return /Combined from every source/.test(t)&&/Harbor; beach/.test(t)&&!/\[object|\{"v"/.test(t)}));
  ok('no console errors',!errs.length,errs.join('; '));
  await b.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);

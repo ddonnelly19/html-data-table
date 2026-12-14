@@ -71,14 +71,14 @@ What no standard covers is an extension property with an `x-` prefix, which the 
 - `x-priority`: lower wins. `x-staleDays`: values older than this before the as-of date lose to fresh ones.
 - `x-records`: JSON Pointer to the records in the file; when it points at an object, each property name is the record's `@key`.
 - `x-missingValues`: extra strings that mean "no value" (added to the table's `missingValues`).
-- `x-map`: `key` (mapping to the primary key), `recordId` (the record's own id, default the raw key), `link`, `fields` (`{field: mapping}`), `ignore` (pointers, `*` one level, `**` any depth, left out of the unmapped report).
+- `x-map`: `key` (mapping to the primary key), `recordId` (the record's own id, default the raw key), `link`, `fields` (`{field: mapping}`), `ignore` (pointers, `*` one level, `**` any depth, left out of the unmapped report), `duplicates` (`first`, the default: the first record with a key wins and the rest are reported; `combine`: later records with the same key add their items to the array fields, other fields keep the first record's value).
 
 ### Mappings
 A string is short for `{"from": pointer}`. Steps run in this order:
 
 | Key | Does |
 |---|---|
-| `from` | JSON Pointer (RFC 6901), a list (first non-blank wins), or `@key` |
+| `from` | JSON Pointer (RFC 6901), a list (first non-blank wins), or `@key`. A `*` segment matches every element at that level (`/locations/*/label`): an array field gets every non-blank match as an item, other fields the first |
 | `template` | text from several fields: `"{/year} {/make} {/model}"` |
 | `const` | a fixed value |
 | `missing` | values that mean blank for this field, e.g. `["0"]` |
@@ -89,6 +89,8 @@ A string is short for `{"from": pointer}`. Steps run in this order:
 | `scale`, `offset` | `v × scale + offset` |
 | `unit` | the source's unit (UCUM); converted to the field's `unit` |
 | `round` | decimals to keep (integers are rounded) |
+| `split` | array fields: splits a joined string into items |
+| `itemLink` | array fields: each item carries the record's `link` as its `url` (`{v, url}`) |
 
 Text such as `"2,198lb"` or `"997 kg"` parses as a number.
 
@@ -121,7 +123,7 @@ For each field of each row, every source value becomes part of a statement:
 Values that are the same (see `tolerance`) share one statement with several references, as in Wikidata. The preferred statement is the shown value. Values listed in `x-merge.deprecated` (`source`, `field`, optional `key` and `value`, and a `reason`) are ranked deprecated: shown struck through with the reason, never chosen, never a disagreement. The details panel lists every statement and reference; the compare view shows them under each value (a Statements checkbox turns them off), and the JSON export adds a `Statements` object per row (by column label, each reference with its `sourceTitle`). From the statements `merge.js` also fills `src` (with source ids), `chk`, `dis`/`disShown` (when more than one non-deprecated statement remains) and the status.
 
 ### Why a value won
-The preferred statement has `why`: the first survivorship rule that separates it from the runner-up (`fresh`, `priority`, `recency`, `majority`, `completeness`, `trust`), `order` when none does (the first source in `x-merge.from` wins), `agree` when all sources gave the same value, `single` when only one did, or `formula`. A reference from a stale source has `stale: true`. The details panel's **Source values** button shows the row as fields × sources: every source's value (converted, with its own text when that differs), ✓ on the shown value, deprecated values struck through with the reason, each source's fetch date, and the reason in words ("Source priority → Network A"). A checkbox keeps only the fields where sources differ.
+The preferred statement has `why`: the first survivorship rule that separates it from the runner-up (`fresh`, `priority`, `recency`, `majority`, `completeness`, `trust`), `order` when none does (the first source in `x-merge.from` wins), `agree` when all sources gave the same value, `single` when only one did, `formula`, or `union` for a field whose sources are combined. A reference from a stale source has `stale: true`. The details panel's **Source values** button shows the row as fields × sources: every source's value (converted, with its own text when that differs), ✓ on the shown value, deprecated values struck through with the reason, each source's fetch date, and the reason in words ("Source priority → Network A"). A checkbox keeps only the fields where sources differ.
 
 ### Survivorship
 `x-merge.survivorship` and `survivorship.fields[name]`:
@@ -130,6 +132,7 @@ The preferred statement has `why`: the first survivorship rule that separates it
 - `priority`: `{sourceId: number}`, lower wins; per field it overrides the sources' `x-priority` (for example: prefer the inventory system for serial numbers but the monitoring tool for IP address). Sources not in the map rank after those in it.
 - `classes`: rules per class when one table mixes classes, as IRE reconciliation rules are set per CI class: `{"field": "kind", "values": {"Manual": {"priority": {"network-b": 1}, "fields": {"temp": {...}}}}}`. The class field is resolved first with the table-wide rules; its shown value picks the rule set for the rest of the row. Most specific wins: table-wide, then the class, then `fields[name]`, then the class's `fields[name]`. A class without an entry uses the table-wide rules.
 - `trust` and `decay`, for the `trust` rule (trust that decays with age, as in Informatica MDM): a source's trust is the field's or package-wide `trust` map (`{sourceId: 0..1}`), else its `x-trust`, else 1. With `decay: {halfLifeDays, min}` it falls to trust × 0.5^(age / halfLifeDays), never below `min` × trust, where age is days before the as-of date. So an old value from a trusted source still wins over a fresh one from a weak source until its trust has decayed below the other's, instead of the all-or-nothing cut-off of `fresh`/`maxAgeDays`. Example: `"rules": ["trust", "priority"], "decay": {"halfLifeDays": 180, "min": 0.25}`.
+- `combine: "union"` (array fields): instead of picking one source's list, show every distinct item of the live (not deprecated) statements, best-ranked source first, matching items case-insensitively on their text. Every live statement is preferred with `why: "union"`, and no disagreement is flagged. Use it for one-to-many facts where each source knows some of the values (locations, aliases). `combineFrom: [sourceIds]` combines only those sources (for example the ones that give short place names) and falls back to the usual rules over the other sources when none of them has a value.
 - `maxAgeDays` (overrides `x-staleDays`), `tolerance` (a number, or `"2%"`; default: the same at display precision), `compare: "ci"`, `flag: false` (never mark a disagreement).
 
 ### PROV-O export
