@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
+## 1.12.2 (2026-12-14)
+
+### Fixed
+- In the cards layout, child rows show the accent bar again: the rule that removes the frozen-column shadow on cards also removed it, so the bar now sits on the card itself. New check in `selftest-tree.js` (#63, #136).
+
 ## 1.12.1 (2026-12-14)
 
 ### Fixed
