@@ -310,7 +310,10 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   for(const scheme of ['light','dark']){await p.emulateMedia({colorScheme:scheme});
    await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);await audit(scheme+': table + details');await p.keyboard.press('Escape');
    for(const i of [1,2])await p.click(`#t tbody tr:nth-child(${i}) .cmpb`);await p.click('#cmpgo');await audit(scheme+': compare');await p.keyboard.press('Escape');await p.click('#cmpclr');
-   await p.click('#colpick summary');await audit(scheme+': columns');await p.keyboard.press('Escape');
+   await p.click('#colpick summary');await audit(scheme+': columns');
+   // an active column tag tints its button: its column count must stay readable
+   const hid0=await p.evaluate(()=>[...hidden]);if(await p.$('#cols button[data-t]')){await p.click('#cols button[data-t]');await audit(scheme+': columns with a tag shown');await p.evaluate(h0=>{hidden=new Set(h0);applyCols();drawCols()},hid0)}
+   await p.keyboard.press('Escape');
    const hc=await p.evaluate(()=>COLS.findIndex(c=>(c.n||c.sel)&&!hidden.has(c.k)));if(hc>=0){await p.focus(`#t thead tr.h th:nth-child(${hc+1})`);await p.keyboard.press('ArrowDown');await audit(scheme+': histogram');await p.keyboard.press('Escape')}}
   // a theme forced against the system setting uses the data-theme rules, not the media query: audit those too
   for(const [sys,th] of [['light','dark'],['dark','light']]){await p.emulateMedia({colorScheme:sys});await p.evaluate(t=>setTheme(t),th);
@@ -321,7 +324,13 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
    for(const i of [1,2])await p.click(`#t tbody tr:nth-child(${i}) .cmpb`);await p.click('#cmpgo');await audit(name+': compare');await p.keyboard.press('Escape');await p.click('#cmpclr');
    await p.click('#colpick summary');await audit(name+': columns');await p.keyboard.press('Escape');
    await p.evaluate(()=>{document.getElementById('disp').open=true});await audit(name+': display menu');await p.evaluate(()=>{document.getElementById('disp').open=false})}
-  await p.evaluate(()=>setTheme('auto'))}
+  await p.evaluate(()=>setTheme('auto'));
+  // source-disagreement cells (purple, ≠) over every heat tint: give the first rows one value in each heat band plus a disagreement, audit, restore
+  const hk=await p.evaluate(()=>{const c=COLS.find(c=>c.heat&&!hidden.has(c.k));if(!c)return null;const rows=window._shown.slice(0,5);
+   window._heatDis={k:c.k,saved:rows.map(d=>[d,d[c.k],d.dis,d.disShown])};
+   rows.forEach((d,i)=>{const v=+(c.heat*[0.15,0.4,0.57,0.72,0.9][i]).toFixed(2);d[c.k]=v;d.dis=Object.assign({},d.dis,{[c.k]:[{s:'Selftest A',v},{s:'Selftest B',v:v+1}]})});render();return c.k});
+  if(hk)for(const scheme of ['light','dark']){await p.emulateMedia({colorScheme:scheme});await audit(scheme+': disagreement cells over heat tints')}
+  if(hk)await p.evaluate(()=>{const {k,saved}=window._heatDis;saved.forEach(([d,v,dis,ds])=>{d[k]=v;if(dis===undefined)delete d.dis;else d.dis=dis;if(ds===undefined)delete d.disShown;else d.disShown=ds});render()});}
  await p.emulateMedia({colorScheme:null});
  ok('no console errors',errs.length===0,errs.slice(0,3).join(' | '));
  await b.close();console.log(fails?`${fails} FAILED`:'ALL PASSED');process.exit(fails?1:0)})();
