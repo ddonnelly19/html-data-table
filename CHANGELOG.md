@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
+## 1.12.1 (2026-12-14)
+
+### Fixed
+- Changing the theme or row density no longer repeats the parent arrow and indent on parent rows: `addCmpBoxes` now removes the `.tw` wrapper along with `.cmpb` before it adds them again. New check in `selftest-tree.js` (#63, #134).
+
 ## 1.12.0 (2026-12-14)
 
 ### Added
