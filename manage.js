@@ -8,9 +8,9 @@
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const days=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5);
-const show=v=>v==null||v===''?'—':typeof v==='object'?JSON.stringify(v):String(v);
+const show=v=>v==null||v===''?'—':Array.isArray(v)?v.map(x=>x&&typeof x==='object'?x.v??x.name:x).join('; '):typeof v==='object'?JSON.stringify(v):String(v);
 const WHY={priority:'source priority',majority:'most sources agree',fresh:'other values are stale',recency:'most recently fetched',
-  completeness:'most complete source',trust:'highest trust',order:'tie: first source in the list',agree:'all sources agree',single:'only one source',formula:'computed'};
+  completeness:'most complete source',trust:'highest trust',order:'tie: first source in the list',agree:'all sources agree',single:'only one source',formula:'computed',union:'combined from every source'};
 
 // a mapping in a few words: pointer(s), template or constant, then the steps it applies
 function mapText(m){
@@ -78,7 +78,7 @@ function manage(pkg,result,opts={}){
   const conflicts=[],deprecated=[];
   for(const r of rows)for(const[k,C]of Object.entries(r.claims||{})){
     const live=C.filter(c=>c.rank!=='deprecated'),win=live.find(c=>c.rank==='preferred');
-    if(live.length>1)conflicts.push([h(rowName(r)),fieldTitle(k),h(live.map(c=>`${c.rank==='preferred'?'✓ ':''}${esc(fmt(k,c.value))} <span class="mute">(${c.refs.map(x=>esc(title(x.source))).join(', ')})</span>`).join('<br>')),win?(WHY[win.why]||win.why||'')+(win.refs[0]&&!['agree','single','formula'].includes(win.why)?' → '+title(win.refs[0].source):''):'']);
+    if(live.length>1&&!live.some(c=>c.why==='union'))conflicts.push([h(rowName(r)),fieldTitle(k),h(live.map(c=>`${c.rank==='preferred'?'✓ ':''}${esc(fmt(k,c.value))} <span class="mute">(${c.refs.map(x=>esc(title(x.source))).join(', ')})</span>`).join('<br>')),win?(WHY[win.why]||win.why||'')+(win.refs[0]&&!['agree','single','formula'].includes(win.why)?' → '+title(win.refs[0].source):''):'']);
     for(const c of C)if(c.rank==='deprecated')for(const x of c.refs)deprecated.push([h(rowName(r)),fieldTitle(k),title(x.source),h(`<s>${esc(fmt(k,c.value))}</s>`),x.original,c.reason])}
   const byField=Object.entries(report.disagreements).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[fieldTitle(k),n,`${Math.round(n/rows.length*1000)/10}%`]);
   const MAX=opts.maxRows||1000,cap=(a)=>a.length>MAX?a.slice(0,MAX):a,more=a=>a.length>MAX?`<p class="mute">Showing the first ${MAX} of ${a.length}.</p>`:'';

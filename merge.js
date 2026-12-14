@@ -51,6 +51,12 @@ function get(rec,p){
   if(p==='@key')return rec.key;
   let o=rec.v;for(const s of seg(p)){if(o==null||typeof o!=='object')return undefined;o=o[s]}return o;
 }
+// getAll: a pointer with "*" segments matches every element (array item or object property) at that level; returns the values found
+function getAll(rec,p){
+  if(!p.includes('*'))return[get(rec,p)];
+  let cur=[rec.v];for(const s of seg(p)){const nx=[];for(const o of cur){if(o==null||typeof o!=='object')continue;if(s==='*')nx.push(...Object.values(o));else nx.push(o[s])}cur=nx}
+  return cur;
+}
 // "*" matches within one level, "**" any number of levels
 const glob=g=>new RegExp('^'+g.split('/').slice(1).map(x=>x==='**'?'(?:/[^/]*)*':'/'+x.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'[^/]*')).join('')+'$');
 
@@ -97,7 +103,10 @@ function mapValue(m,rec,field,ctx){
   let raw,f=null;
   if('const' in m)raw=m.const;
   else if(m.template){const used=[];raw=m.template.replace(/\{([^}]*)\}/g,(_,p)=>{const x=get(rec,p);used.push(p);return isBlank(x,ctx.missing)?'':String(x)}).replace(/\s+/g,' ').trim();f=used.join(' ')}
-  else for(const p of[].concat(m.from)){const x=get(rec,p);if(!isBlank(x,ctx.missing)){raw=x;f=p;break}}
+  else for(const p of[].concat(m.from)){
+    // "*" in the pointer: every non-blank match is an item of an array field; other fields take the first match
+    if(p.includes('*')){const xs=getAll(rec,p).filter(x=>!isBlank(x,ctx.missing));if(xs.length){raw=field.type==='array'?xs:xs[0];f=p;break}continue}
+    const x=get(rec,p);if(!isBlank(x,ctx.missing)){raw=x;f=p;break}}
   if(isBlank(raw,ctx.missing)||(m.missing&&m.missing.map(String).includes(String(raw).trim())))return{blank:1};
   let v=raw;
   if(m.match){const r=String(v).match(new RegExp(m.match,m.flags||''));if(!r)return{blank:1,issue:'no match for '+m.match,raw};v=r[1]??r[0]}
@@ -247,6 +256,8 @@ function evalFormula(x,row){
   return x.op==='+'?a+b:x.op==='-'?a-b:x.op==='*'?a*b:x.op==='/'?a/b:a**b;
 }
 const days=(a,b)=>(Date.parse(a)-Date.parse(b))/864e5;
+// a list item's text, for matching items across records and sources
+const itemKey=x=>String(x&&typeof x==='object'?x.v??x.name??'':x).trim().toLowerCase();
 const blankOf=f=>f.type==='number'||f.type==='integer'?null:f.type==='array'?[]:'—';
 
 // ---- Merge ----
@@ -275,14 +286,27 @@ function merge(pkg,opts={}){
       Rp.records++;walk(rec.v,[],leaves,ctx.missing);
       const km=mapValue(keyMap,rec,F.get(K),ctx);
       if(km.blank){if(Rp.unmatched.length<10)Rp.unmatched.push(rec.key);Rp.unmatchedCount++;if(km.issue)issue('key',km.issue,km.raw);continue}
-      const key=km.v;if(seen.has(key)){(Rp.duplicates=Rp.duplicates||[]).push(key);continue}seen.add(key);Rp.matched++;
+      const key=km.v,recLink=linkMap&&mapValue(linkMap,rec,{type:'string'},ctx).v||link;
+      // itemLink: each item of an array field carries the record's link as its url
+      const items=(m,v)=>m.itemLink?v.map(x=>x&&typeof x==='object'?x:{v:String(x),url:recLink}):v.slice();
+      if(seen.has(key)){
+        // duplicates: "combine": a later record with the same key adds its items to the array fields; other fields keep the first record's value
+        if(M.duplicates!=='combine'){(Rp.duplicates=Rp.duplicates||[]).push(key);continue}
+        const e=ents.get(key);Rp.combined=(Rp.combined||0)+1;
+        for(const[k,m]of maps){const fd=F.get(k);if(fd.type!=='array')continue;const r=mapValue(m,rec,fd,ctx);
+          if(r.issue)issue(k,r.issue,r.raw);if(r.blank)continue;const v=items(m,r.v),ref=(e.refs[k]||[]).find(x=>x.source===n);
+          if(!ref){(e.refs[k]=e.refs[k]||[]).push({source:n,record:String(ridMap&&mapValue(ridMap,rec,{type:'string'},ctx).v||km.raw),field:r.f,original:r.raw,v});e.count[n]++;continue}
+          const have=new Set(ref.v.map(itemKey));for(const x of v)if(!have.has(itemKey(x))){have.add(itemKey(x));ref.v.push(x)}
+          ref.original=[].concat(ref.original,r.raw)}
+        continue}
+      seen.add(key);Rp.matched++;
       let e=ents.get(key);if(!e)ents.set(key,e={key,refs:{},links:{},count:{}});
-      e.links[n]=linkMap&&mapValue(linkMap,rec,{type:'string'},ctx).v||link;
+      e.links[n]=recLink;
       const record=String(ridMap&&mapValue(ridMap,rec,{type:'string'},ctx).v||km.raw);
       e.count[n]=0;
       for(const[k,m]of maps){const r=mapValue(m,rec,F.get(k),ctx);
         if(r.issue)issue(k,r.issue,r.raw);if(r.blank)continue;e.count[n]++;
-        (e.refs[k]=e.refs[k]||[]).push({source:n,record,field:r.f,original:r.raw,v:r.v})}
+        (e.refs[k]=e.refs[k]||[]).push({source:n,record,field:r.f,original:r.raw,v:F.get(k).type==='array'?items(m,r.v):r.v})}
       (e.refs[K]=e.refs[K]||[]).push({source:n,record,field:km.f,original:km.raw,v:key});
     }
     for(const[p,x]of leaves)if(!used.has(p)&&!ign.some(g=>g.test(p))&&![...used].some(u=>u.startsWith(p+'/')))Rp.unmapped.push({field:p,count:x.count,sample:x.sample});
@@ -327,14 +351,19 @@ function merge(pkg,opts={}){
         recency:c=>-Math.max(...c.refs.map(r=>Date.parse(at(r.source)))),majority:c=>-c.refs.length,
         completeness:c=>-Math.max(...c.refs.map(r=>e.count[r.source]||0)),trust:c=>-Math.max(...c.refs.map(r=>trust(r.source)))};
       live.sort((a,b)=>{for(const x of rules){const d=score[x](a)-score[x](b);if(d)return d}return refCmp(a.refs[0],b.refs[0])});
-      if(live.length){live[0].rank='preferred';row[f.name]=live[0].value}else row[f.name]=blankOf(f);
+      // combine: "union" (array fields): the shown value is every distinct item of the live statements, best-ranked first; all of them are preferred
+      // combineFrom: only those sources are combined; when none of them has a value, the usual rules pick one of the others
+      const inU=c=>!rule.combineFrom||c.refs.some(r=>rule.combineFrom.includes(r.source)),U=live.filter(inU);
+      const union=rule.combine==='union'&&f.type==='array'&&U.length>0;
+      if(union){const out=[],have=new Set();for(const c of U){c.rank='preferred';c.why='union';for(const x of c.value)if(!have.has(itemKey(x))){have.add(itemKey(x));out.push(x)}}row[f.name]=out}
+      else if(live.length){live[0].rank='preferred';row[f.name]=live[0].value}else row[f.name]=blankOf(f);
       // why the preferred statement won: the first rule that separates it from the runner-up ('order' when none does:
       // the first source in x-merge.from), or 'agree' / 'single' when there was nothing to choose between
-      if(live.length)live[0].why=live.length>1?rules.find(x=>score[x](live[0])!==score[x](live[1]))||'order':live[0].refs.length>1?'agree':'single';
+      if(live.length&&!union)live[0].why=live.length>1?rules.find(x=>score[x](live[0])!==score[x](live[1]))||'order':live[0].refs.length>1?'agree':'single';
       if(f.name!==K)claims[f.name]=[...live,...C.filter(c=>c.rank==='deprecated')].map(c=>({value:c.value,rank:c.rank,
         refs:c.refs.map(r=>({source:r.source,record:r.record,field:r.field,original:r.original,retrieved:at(r.source),...(stale(r.source)?{stale:true}:{})})),
         ...(c.why?{why:c.why}:{}),...(c.reason?{reason:c.reason}:{})}));
-      if(rule.flag!==false&&live.length>1){dis[f.name]=live.flatMap(c=>c.refs.map(r=>({s:title(r.source),id:r.source,v:r.v})));shown[f.name]=title(live[0].refs[0].source);
+      if(rule.flag!==false&&!union&&live.length>1){dis[f.name]=live.flatMap(c=>c.refs.map(r=>({s:title(r.source),id:r.source,v:r.v})));shown[f.name]=title(live[0].refs[0].source);
         report.disagreements[f.name]=(report.disagreements[f.name]||0)+1}
     }
     const srcs=order.filter(n=>n in e.links);
@@ -362,7 +391,7 @@ function toSpec(pkg,T,X,asOf){
   const D=T['x-table']||{},cols=[];
   for(const f of T.schema.fields){const x=f['x-table']||{};if(x.column===false)continue;
     const c={k:f.name,l:f.title||f.name};
-    if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;if(f.type==='boolean')c.bool=1;
+    if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;if(f.type==='boolean')c.bool=1;if(f.type==='array'&&!x.src)c.list=1;
     if(f.description)c.tip=f.description;
     if(f['x-formula']!=null)c.tip=(c.tip?c.tip+' · ':'')+'Computed: '+String(f['x-formula']).replace(/\{([^}]+)\}/g,(_,n)=>(T.schema.fields.find(x=>x.name===n.trim())||{}).title||n);
     if(f.unit&&symbol(f.unit))c.unit=symbol(f.unit);  // x-table.unit overrides; false hides it
@@ -432,7 +461,7 @@ if(require.main===module){
   const{spec,rows,report}=res,w=(f,v)=>f&&fs.writeFileSync(f,JSON.stringify(v,null,1)+'\n');
   w(specOut,spec);w(dataOut,rows);w(repOut,report);if(provOut)fs.writeFileSync(provOut,JSON.stringify(res.prov())+'\n');
   for(const[n,r]of Object.entries(report.sources)){
-    console.log(`${r.title} [${n}]: ${r.records} records, ${r.matched} matched, ${r.unmatchedCount} without a key${r.duplicates?', '+r.duplicates.length+' duplicate keys':''}`);
+    console.log(`${r.title} [${n}]: ${r.records} records, ${r.matched} matched, ${r.unmatchedCount} without a key${r.duplicates?', '+r.duplicates.length+' duplicate keys':''}${r.combined?', '+r.combined+' combined into earlier records':''}`);
     for(const[k,x]of Object.entries(r.issues))console.log(`  ${x.count}× ${k} (e.g. ${x.samples.map(s=>JSON.stringify(s)).join(', ')})`);
     if(r.unmapped.length)console.log(`  ${r.unmapped.length} unmapped fields: `+r.unmapped.slice(0,8).map(u=>`${u.field} (${u.count})`).join(', ')+(r.unmapped.length>8?', …':''));
   }

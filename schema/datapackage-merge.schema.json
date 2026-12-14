@@ -24,7 +24,8 @@
     "x-map": {"type": "object", "required": ["key"], "properties": {
      "key": {"$ref": "#/$defs/mapping"}, "recordId": {"$ref": "#/$defs/mapping"}, "link": {"$ref": "#/$defs/mapping"},
      "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/mapping"}},
-     "ignore": {"type": "array", "items": {"type": "string"}}}},
+     "ignore": {"type": "array", "items": {"type": "string"}},
+     "duplicates": {"enum": ["first", "combine"], "description": "Records sharing a key: first (default) keeps the first and reports the rest; combine adds their items to the array fields"}}},
     "x-lookup": {"type": "object", "properties": {"records": {"type": "string"}, "key": {"type": "string"}, "value": {"type": "string"}}},
     "x-merge": {"type": "object", "required": ["from"], "properties": {
      "from": {"type": "array", "items": {"type": "string"}, "description": "Source resource names, in default priority order"},
@@ -50,7 +51,8 @@
     "from": {"oneOf": [{"$ref": "#/$defs/pointer"}, {"type": "array", "items": {"$ref": "#/$defs/pointer"}}]},
     "template": {"type": "string"}, "const": {}, "missing": {"type": "array"}, "match": {"type": "string"}, "flags": {"type": "string"},
     "map": {"type": "object"}, "lookup": {"type": "string"}, "case": {"enum": ["upper", "lower"]},
-    "scale": {"type": "number"}, "offset": {"type": "number"}, "unit": {"type": "string"}, "round": {"type": "integer"}, "split": {"type": "string"}}}]},
+    "scale": {"type": "number"}, "offset": {"type": "number"}, "unit": {"type": "string"}, "round": {"type": "integer"}, "split": {"type": "string"},
+    "itemLink": {"type": "boolean", "description": "Array fields: each item carries the record's link as its url"}}}]},
   "survivorship": {"type": "object", "properties": {
    "rules": {"type": "array", "items": {"enum": ["fresh", "priority", "recency", "majority", "completeness", "trust"]}},
    "trust": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}},
@@ -59,6 +61,8 @@
    "maxAgeDays": {"type": "number"},
    "tolerance": {"oneOf": [{"type": "number"}, {"type": "string", "pattern": "^[0-9.]+%$"}]},
    "compare": {"enum": ["ci"]}, "flag": {"type": "boolean"},
+   "combine": {"enum": ["union"], "description": "Array fields: show every distinct item of the live statements, best-ranked source first"},
+   "combineFrom": {"type": "array", "items": {"type": "string"}, "description": "With combine: only these sources are combined; when none has a value, the usual rules pick one of the others"},
    "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/survivorship"}},
    "classes": {"type": "object", "required": ["field", "values"], "description": "Rules per class: the row's value of field picks a rule set",
     "properties": {"field": {"type": "string"}, "values": {"type": "object", "additionalProperties": {"$ref": "#/$defs/survivorship"}}}}}}

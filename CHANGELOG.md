@@ -2,6 +2,12 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
+## 1.8.0 (2026-12-14)
+
+### Added
+- Multi-value cells: column flag `list` takes a list of strings or `{v, url?, note?}` items per cell. The table shows the first `listMax` (default 3) and "+N more", with every item in the tooltip, details panel, compare view and cards; virtual rows show them on one line. Search and the text filter match any item (`#>1`, `#0`, `#2-4` filter by the number of items); with `sel`, the choice filter, breakdown and filter toggles offer each distinct item. Sorting uses the first item, the summary row counts distinct items, CSV and Markdown join items with `; ` and JSON keeps the list. `validate.js` checks list values, and merge.js sets `list` for `type: array` fields. The orders example has an Order Flags list column; `selftest-list.js` covers it (#61).
+- merge.js can fill a list from several values: a `*` segment in a `from` pointer collects every match (`/locations/*/label`), `x-map.duplicates: "combine"` adds the items of later records with the same key instead of dropping them, and `itemLink` gives each item its record's link as `url` (#104). Survivorship `combine: "union"` shows every distinct item of the live sources, best-ranked first, without flagging a disagreement; `combineFrom` limits it to some sources and falls back to the usual rules when they are blank (#105). Statements, the Source values view and the data management page show list values as text and say they were combined.
+
 ## 1.7.1 (2026-12-14)
 
 ### Fixed

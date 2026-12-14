@@ -25,6 +25,8 @@ h1{margin:0 0 4px;font-size:20px}
 .bar button{cursor:pointer}
 .count{color:var(--mute);margin-left:auto}
 #t.virt{table-layout:fixed;min-width:100%}#t.virt td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#t.virt tbody tr{height:var(--rh)}#t.virt .tag{line-height:1.2;vertical-align:middle}
+.lst{list-style:none;margin:0;padding:0}.lst li{margin:0}.more{color:var(--mute);font-size:12px;white-space:nowrap}
+:root.cards #t tbody td.lc .lw{text-align:right}
 #t tbody tr.vsp{height:auto;cursor:default}#t tbody tr.vsp:hover{background:none}#t tbody tr.vsp td{padding:0;border:0}
 #chipbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 24px 8px}#chipbar[hidden]{display:none}#chips,#toggles{display:contents}
 #toggles label{display:inline-flex;gap:6px;align-items:center;padding:2px 10px 2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;cursor:pointer}#toggles label:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}#toggles label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:1px}#toggles input{margin:0}
@@ -256,6 +258,21 @@ const heat=f=>f<0.3?"#e03131":f<0.5?"#f08c00":f<0.65?"#fab005":f<0.8?"#74b816":"
 const BOOL_T=/^(true|yes|y|1|on)$/i,BOOL_F=/^(false|no|n|0|off)$/i;
 const yesNo=v=>v===true?"Yes":v===false?"No":v==null||typeof v==="object"?null:BOOL_T.test(String(v).trim())?"Yes":BOOL_F.test(String(v).trim())?"No":null;
 COLS.forEach(c=>{if(!c.bool)return;c.sel=1;delete c.n;DATA.forEach(d=>{const t=yesNo(d[c.k]);if(t)d[c.k]=t;else if(d[c.k]==null||d[c.k]==="")d[c.k]="—"})});
+// list columns (c.list): a cell holds several values, given as a list of strings or {v, url?, note?} (a lone string is one item; null, "" and "—" are none).
+// The table shows the first c.listMax (default 3) and "+N more"; the details panel, compare view and cards show them all. Search and filters match any item, sorting uses the first.
+const listMax=c=>Number.isInteger(c.listMax)&&c.listMax>0?c.listMax:3;
+const toItem=x=>{if(x==null||typeof x!=="object")return {v:String(x??"").trim()};const o={v:String(x.v??x.name??"").trim()};if(x.url)o.url=String(x.url);if(x.note)o.note=String(x.note);return o};
+COLS.forEach(c=>{if(!c.list)return;delete c.n;DATA.forEach(d=>{const v=d[c.k];d[c.k]=(Array.isArray(v)?v:v==null||v===""||v==="—"?[]:[v]).map(toItem).filter(x=>x.v&&x.v!=="—")})});
+const COLBY=Object.fromEntries(COLS.map(c=>[c.k,c]));
+const listOf=(c,d)=>c&&c.list&&Array.isArray(d[c.k])?d[c.k]:null;
+const cellText=(c,d)=>{const L=listOf(c,d);return L?L.map(x=>x.v).join("; "):String(d[c.k]??"")};  // search, text filters, CSV and Markdown
+const cellVals=(c,d)=>{const L=listOf(c,d);return L?(L.length?[...new Set(L.map(x=>x.v))]:["—"]):[String(d[c.k]??"—")]};  // choice filters, breakdown and toggles
+const sortVal=(c,d)=>{const L=listOf(c,d);return L?(L.length?L[0].v:null):d[c.k]};
+const listJson=L=>L.map(x=>x.url||x.note?Object.assign({name:x.v},x.url?{url:x.url}:{},x.note?{note:x.note}:{}):x.v);
+const itemsTip=(c,d)=>{const L=listOf(c,d);return L&&L.length?L.length+(L.length===1?" item: ":" items: ")+cellText(c,d):""};
+function listHtml(c,d,all,inline){const L=listOf(c,d)||[];if(!L.length)return '<span style="color:var(--mute)">—</span>';const n=all?L.length:listMax(c);
+ if(inline)return esc(L.slice(0,n).map(x=>x.v).join(", "))+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"");  // virtual rows: one line
+ return `<div class="lw"><ul class="lst">${L.slice(0,n).map(x=>`<li>${esc(x.v)}${all&&x.note?` <span class="dnote">(${esc(x.note)})</span>`:""}</li>`).join("")}</ul>`+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"")+"</div>"}
 const DEFAULT_ORDER=COLS.map(c=>c.k);
 // Column tags. Spec tags: COLS[i].tags (+ optional CONFIG.tags {name: {tip, color}}). User tags: {name: [keys]}, saved per table and carried in views and the URL.
 const CK=new Set(DEFAULT_ORDER);
@@ -289,7 +306,7 @@ COLS.forEach(c=>{
  h.appendChild(th);
  const fh=document.createElement("th");
  if(c.sel){const b=document.createElement("button");b.className="ms";const upd=()=>{const v=filt[c.k]||[];b.textContent=v.length?(v.length===1?v[0]:v.length+" selected"):"All";b.classList.toggle("on",v.length>0);b.setAttribute("aria-label",c.l+" filter: "+b.textContent)};upd();b._upd=upd;b.onclick=e=>{e.stopPropagation();openMS(c,b)};fh.appendChild(b)}
- else if(!c.src){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":"filter";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";i.oninput=()=>{filt[c.k]=i.value.trim();render()};fh.appendChild(i)}
+ else if(!c.src){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.list?"filter, #>1":"filter";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";i.oninput=()=>{filt[c.k]=i.value.trim();render()};fh.appendChild(i)}
  if(!fh.firstChild)fh.innerHTML='<span class="sr">No filter</span>';
  f.appendChild(fh);
 });}
@@ -299,7 +316,7 @@ function closeMS(){if(msPop){const b=msPop._btn,had=msPop.contains(document.acti
 document.addEventListener("click",e=>{if(msPop&&!msPop.contains(e.target))closeMS()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMS()});
 function openMS(c,btn){const same=msPop&&msPop._k===c.k;closeMS();if(same)return;
- const counts={};DATA.forEach(d=>{const v=String(d[c.k]??"—");counts[v]=(counts[v]||0)+1});
+ const counts={};DATA.forEach(d=>cellVals(c,d).forEach(v=>counts[v]=(counts[v]||0)+1));
  const vals=Object.keys(counts).sort((a,b)=>a==="—"?1:b==="—"?-1:a.localeCompare(b));
  const sel=new Set(filt[c.k]||[]);
  const p=document.createElement("div");p.className="mspop";p._k=c.k;p._btn=btn;p.setAttribute("role","dialog");p.setAttribute("aria-label","Filter "+c.l);
@@ -341,6 +358,7 @@ let virtNow=false,printing=false,rowH=0,vC=1,vCards=false,paintedFrom=0,paintedT
 const linked=(c,d,html)=>c.link&&d[c.link]&&d[c.k]!=="—"?`<a class="ref" href="${esc(d[c.link])}" target="_blank" rel="noopener">${html}</a>`:html;
 const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
   if(c.src)return "<td class=\"srcl\">"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
+  if(c.list){const t=itemsTip(c,d);return `<td class="lc"${t?` title="${esc(t)}"`:""}>${listHtml(c,d,cardsNow&&!virtNow,virtNow)}</td>`}
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
   if(c.money)return `<td class="n">${money(c,v)}</td>`;
   const txt=c.n?(c.int?intf(c,v):v.toFixed(c.dec??1)):"";
@@ -352,7 +370,7 @@ const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
 const useVirt=()=>!printing&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
- const show=(c,d)=>{const v=d[c.k];return v==null?"—":c.money?money(c,v):c.n?(c.int?intf(c,v):v.toFixed(c.dec??1)):String(v)};
+ const show=(c,d)=>{const v=d[c.k],L=listOf(c,d);if(L)return L.length?L.slice(0,listMax(c)).map(x=>x.v).join(", ")+(L.length>listMax(c)?" +"+(L.length-listMax(c))+" more":""):"—";return v==null?"—":c.money?money(c,v):c.n?(c.int?intf(c,v):v.toFixed(c.dec??1)):String(v)};
  return COLS.map((c,ci)=>{if(c.src)return 170;let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
   sm.forEach(d=>{let w=tw(show(c,d),sz+" "+fam);if(c.k===STATUS)w=tw(show(c,d)+" ⓘ","11px "+fam)+16;if(w>m)m=w});
   return Math.round(Math.min(c.wide?260:240,Math.max(70,m+pad))+(ci===first?24:0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
@@ -380,7 +398,7 @@ document.querySelector(".wrap").addEventListener("scroll",()=>{if(!vCards)vScrol
 let vRz=0;window.addEventListener("resize",()=>{if(!virtNow)return;if(!vCards){paintRows(false);return}clearTimeout(vRz);vRz=setTimeout(()=>paintRows(true),120)});  // cards: the number per row changes with the width
 // Print: zoom the table out (never below 50%) until the shown columns fit a landscape page on one line each; source-link and wide-text columns may wrap. If that would need less than 50%, print at 60% and let every cell wrap.
 const PRINT_W=960;
-function printFit(){const wd=colWidths(window._shown||[]);let n=0,wraps=0;COLS.forEach((c,i)=>{if(off(c))return;if(c.src||c.wide)wraps++;else n+=Math.max(0,wd[i]-20)*11/14+10});
+function printFit(){const wd=colWidths(window._shown||[]);let n=0,wraps=0;COLS.forEach((c,i)=>{if(off(c))return;if(c.src||c.wide||c.list)wraps++;else n+=Math.max(0,wd[i]-20)*11/14+10});
  const raw=PRINT_W/(n+170*wraps||1),fit=raw>=.5,root=document.documentElement;root.classList.toggle("pfit",fit);root.style.setProperty("--pz",(fit?Math.min(1,raw):.6).toFixed(3))}
 window.addEventListener("beforeprint",()=>{printFit();if(!virtNow)return;printing=true;paintRows(true);postPaint()});
 window.addEventListener("afterprint",()=>{document.documentElement.style.removeProperty("--pz");document.documentElement.classList.remove("pfit");if(!printing)return;printing=false;paintRows(true);postPaint()});
@@ -393,18 +411,19 @@ function ensureRow(i){const rows=window._shown;if(i<0||i>=rows.length)return nul
  paintRows(false);return tb.querySelector(`tr[data-k="${CSS.escape(rowKey(rows[i]))}"]`)}
 // grouped toolbar toggles (OR within a group, AND across groups); set up with the toggles below
 var TGRP=null,tgOn=new Set();
-const tval=(t,d)=>t.vals.includes(String(d[t.filter.col]??"—"));
+const tval=(t,d)=>cellVals(COLBY[t.filter.col],d).some(v=>t.vals.includes(v));
 // skip: a grouped toggle counted on its own (the other toggles of its group are left out)
 function groupPass(d,skip){if(!TGRP)return true;for(const ts of TGRP){if(skip&&ts.includes(skip)){if(!tval(skip,d))return false;continue}
  const on=ts.filter(t=>tgOn.has(t.key));if(on.length&&!on.some(t=>tval(t,d)))return false}return true}
-function rowPass(d,q,F,skip){if(q&&!COLS.some(c=>!c.src&&String(d[c.k]??"").toLowerCase().includes(q)))return false;
- if(!COLS.every(c=>{const e=F[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||e.includes(String(d[c.k]??"—"));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);return String(d[c.k]).toLowerCase().includes(e.toLowerCase())}))return false;
+function rowPass(d,q,F,skip){if(q&&!COLS.some(c=>!c.src&&cellText(c,d).toLowerCase().includes(q)))return false;
+ if(!COLS.every(c=>{const e=F[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||cellVals(c,d).some(v=>e.includes(v));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);
+  if(c.list&&/^#/.test(e))return numMatch(d[c.k].length,e.slice(1));return cellText(c,d).toLowerCase().includes(e.toLowerCase())}))return false;
  return groupPass(d,skip)}
 function render(){
  const q=document.getElementById("q").value.toLowerCase();
  let rows=DATA.filter(d=>rowPass(d,q,filt,null));
- const mk=x=>x==="—"?"\uffff":x;const dflt=(a,b)=>{for(const k of ID){const r=String(mk(a[k]??"—")).localeCompare(String(mk(b[k]??"—")),undefined,{numeric:true});if(r)return r}return 0};
- rows.sort((a,b)=>{for(const [k,dir] of sortL){const x=a[k],y=b[k];if(x==null||y==null){if(x==null&&y==null)continue;return x==null?1:-1}const r=typeof x==="number"?x-y:String(x).localeCompare(String(y));if(r)return r*dir}return dflt(a,b)});
+ const mk=x=>x==="—"?"\uffff":x;const dflt=(a,b)=>{for(const k of ID){const r=String(mk(sortVal(COLBY[k],a)??"—")).localeCompare(String(mk(sortVal(COLBY[k],b)??"—")),undefined,{numeric:true});if(r)return r}return 0};
+ rows.sort((a,b)=>{for(const [k,dir] of sortL){const sc=COLBY[k],x=sortVal(sc,a),y=sortVal(sc,b);if(x==null||y==null){if(x==null&&y==null)continue;return x==null?1:-1}const r=typeof x==="number"?x-y:String(x).localeCompare(String(y));if(r)return r*dir}return dflt(a,b)});
  [...h.children].forEach((th,i)=>{const c=COLS[i];th.title=thTitle(c);const si=sortL.findIndex(x=>x[0]===c.k);th.innerHTML=esc(c.l)+badge(c)+(si>=0?`<span class="arr">${sortL[si][1]>0?"▲":"▼"}${sortL.length>1?`<sup>${si+1}</sup>`:""}</span>`:!sortL.length&&ID.includes(c.k)?`<span class="arr">▲</span>`:"")});
  window._shown=rows;
  if(typeof buildSummary==="function")buildSummary(rows);
@@ -459,17 +478,17 @@ if(colsDiv){drawCols();
  colsDiv.addEventListener("keydown",e=>{if(e.target.id==="tnew"&&e.key==="Enter"){e.preventDefault();addTag()}});
 }
 document.getElementById("csv").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));const q=v=>{const s=v==null?"":String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
- const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>s.n+": "+s.u).join("; ");if(c.k===STATUS&&d.note)return v+" ("+d.note+")";return v};
+ const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>s.n+": "+s.u).join("; ");if(c.list)return cellText(c,d);if(c.k===STATUS&&d.note)return v+" ("+d.note+")";return v};
  const lines=[cols.map(c=>q(c.l)).join(","),...window._shown.map(d=>cols.map(c=>q(val(d,c))).join(","))];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
 document.getElementById("json").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));
- const out=window._shown.map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):c.bool&&(v==="Yes"||v==="No")?v==="Yes":(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
+ const out=window._shown.map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):c.list?listJson(v||[]):c.bool&&(v==="Yes"||v==="No")?v==="Yes":(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
   // statements: every source value per column, with references (source id and title, record, field, original, retrieved)
   if(d.claims){const N=(META&&META.sourceIds)||{},st={};cols.forEach(c=>{const C=d.claims[c.k];if(Array.isArray(C)&&C.length)st[c.l]=C.map(x=>({...x,refs:(x.refs||[]).map(r=>({...r,sourceTitle:N[r.source]||r.source}))}))});if(Object.keys(st).length)o.Statements=st}
   return o});
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
 document.getElementById("md").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));const cell=v=>(v==null?"—":String(v)).replace(/\|/g,"\\|").replace(/[\r\n]+/g," ");
- const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>"["+s.n+"]("+s.u+")").join(", ");if(c.money&&v!=null)return money(c,v);if(c.n&&!c.int&&v!=null)return v.toFixed(c.dec??1);return v};
+ const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>"["+s.n+"]("+s.u+")").join(", ");if(c.list)return v.length?cellText(c,d):"—";if(c.money&&v!=null)return money(c,v);if(c.n&&!c.int&&v!=null)return v.toFixed(c.dec??1);return v};
  const lines=["| "+cols.map(c=>cell(c.l)).join(" | ")+" |","| "+cols.map(c=>c.n?"---:":"---").join(" | ")+" |",...window._shown.map(d=>"| "+cols.map(c=>c.src?val(d,c).replace(/\|/g,"\\|"):cell(val(d,c))).join(" | ")+" |")];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\n")+"\n"],{type:"text/markdown;charset=utf-8"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".md";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
 ["csv","json","md"].forEach(id=>document.getElementById(id).addEventListener("click",()=>document.getElementById("exp").open=false));
@@ -494,6 +513,7 @@ function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
    const avg=v.reduce((a,b)=>a+b,0)/v.length,mn=Math.min(...v),mx=Math.max(...v);
    return `<td class="n" title="Average, then min–max, of the ${v.length} shown rows that have a ${esc(c.l)} value (${rows.length-v.length} blank)">avg <b>${fmtNum(c,avg)}</b><br>${fmtNum(c,mn)}–${fmtNum(c,mx)}</td>`}
   if(i===first)return `<td><b>${rows.length.toLocaleString("en-US")}</b> rows<br>of ${DATA.length.toLocaleString("en-US")}</td>`;
+  if(c.list){const n=new Set(rows.flatMap(d=>d[c.k].map(x=>x.v))).size,t=rows.reduce((a,d)=>a+d[c.k].length,0);return `<td title="Distinct values among the rows shown (${t.toLocaleString("en-US")} items in all)">${n} value${n===1?"":"s"}</td>`}
   if(c.sel){const n=new Set(rows.map(d=>String(d[c.k]??"—")).filter(x=>x!=="—")).size;return `<td title="Distinct values among the rows shown">${n} value${n===1?"":"s"}</td>`}
   return "<td></td>"}).join("")}
 function freeze(){const t=document.getElementById("t");
@@ -554,6 +574,7 @@ const cmp=new Set();const CMP_MAX=CONFIG.compareMax||4;let detKey=null;
 function fmtVal(c,d){const v=d[c.k],s=fmtVal0(c,d);return c.unit&&c.n&&!c.money&&v!=null&&v!=="—"&&v!==""?s+'<span class="unit"> '+esc(c.unit)+'</span>':s}
 function fmtVal0(c,d){const v=d[c.k];
  if(c.src)return v&&v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):"—";
+ if(c.list)return listHtml(c,d,true);
  if(v==null||v==="—"||v==="")return '<span style="color:var(--mute)">—</span>';
  if(c.money)return money(c,v);
  if(c.bool&&(v==="Yes"||v==="No"))return v==="Yes"?'<span class="byes"><span aria-hidden="true">✓ </span>Yes</span>':'<span class="bno"><span aria-hidden="true">✗ </span>No</span>';
@@ -572,7 +593,7 @@ function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  dp.classList.add("open");markRows()}
 // Per-value statements (d.claims = {colKey: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}], reason}]}, from merge.js)
 function provNote(c,d){const C=d.claims&&d.claims[c.k];if(!Array.isArray(C)||!C.length)return "";const N=(META&&META.sourceIds)||{};
- const fv=v=>v==null?"—":typeof v==="boolean"?(v?"Yes":"No"):typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
+ const fv=v=>v==null?"—":Array.isArray(v)?dv(v):typeof v==="boolean"?(v?"Yes":"No"):typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
  const ptr=f=>f?" "+String(f).replace(/^\//,"").replace(/~1/g,"/").replace(/~0/g,"~"):"";
  return `<div class="dnote prov">${C.map(x=>`<div class="cl ${esc(x.rank||"")}" title="${esc(x.rank||"")}">${x.rank==="preferred"?"✓":x.rank==="deprecated"?"✗":"·"} ${x.rank==="deprecated"?`<s>${esc(fv(x.value))}</s>`:esc(fv(x.value))}${x.reason?` <i>(deprecated: ${esc(x.reason)})</i>`:""}${x.formula?` <i>(computed: ${esc(String(x.formula).replace(/\{([^}]+)\}/g,(_,n)=>(COLS.find(c=>c.k===n.trim())||{}).l||n))})</i>`:""}`+
   (x.refs||[]).map(r=>`<br>&nbsp;&nbsp;${esc(`${N[r.source]||r.source}${r.record!=null&&r.record!==""?" #"+r.record:""}${ptr(r.field)}${r.original!=null&&r.original!==""?" = "+(typeof r.original==="object"?JSON.stringify(r.original):r.original):""}${r.retrieved?" ("+r.retrieved+")":""}`)}`).join("")+`</div>`).join("")}</div>`}
@@ -581,18 +602,18 @@ function step(n){const pos=window._shown.findIndex(x=>rowKey(x)===detKey);const 
 dp.addEventListener("click",e=>{const a=e.target.dataset.a;if(a==="x")closeDetail();else if(a==="prev")step(-1);else if(a==="next")step(1);else if(a==="srcv")openSrcView(detKey)});
 // Source values: fields × sources for one row, from its claims (merge.js), with the shown value and why it won
 const WHY={priority:"Source priority",majority:"Most sources agree",fresh:"Other values are stale",recency:"Most recently fetched",completeness:"Most complete source",
- trust:"Highest trust",order:"Tie: first source in the list",agree:"All sources agree",single:"Only one source",formula:"Computed"};
+ trust:"Highest trust",union:"Combined from every source",order:"Tie: first source in the list",agree:"All sources agree",single:"Only one source",formula:"Computed"};
 let srcvKey=null;
 function openSrcView(k){const d=BYKEY.get(k);if(!d||!d.claims)return;srcvKey=k;const N=(META&&META.sourceIds)||{};
  const only=document.getElementById("srcvdiff")?.checked;
  const used=new Set();Object.values(d.claims).forEach(C=>C.forEach(x=>(x.refs||[]).forEach(r=>used.add(r.source))));
  const S=[...Object.keys(N).filter(s=>used.has(s)),...[...used].filter(s=>!(s in N))];
- const fv=(c,v)=>v==null?"—":typeof v==="boolean"?(v?"Yes":"No"):typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
+ const fv=(c,v)=>v==null?"—":Array.isArray(v)?dv(v):typeof v==="boolean"?(v?"Yes":"No"):typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):v.toFixed(c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
  const rows=COLS.filter(c=>Array.isArray(d.claims[c.k])&&d.claims[c.k].length).map(c=>{const C=d.claims[c.k],live=C.filter(x=>x.rank!=="deprecated");
   if(only&&live.length<2&&live.length===C.length)return "";
   const win=C.find(x=>x.rank==="preferred"),w=win&&win.why,first=win&&win.refs&&win.refs[0];
   const lab=f=>String(f).replace(/\{([^}]+)\}/g,(_,n)=>(COLS.find(x=>x.k===n.trim())||{}).l||n),dep=C.length>live.length;
-  const why=!win?"No value":w==="formula"?"Computed: "+esc(lab(win.formula)):(w==="single"&&dep?"Other values deprecated":esc(WHY[w]||w||""))+(w&&!["agree","single","formula"].includes(w)&&first?" → "+esc(N[first.source]||first.source):"");
+  const why=!win?"No value":w==="formula"?"Computed: "+esc(lab(win.formula)):(w==="single"&&dep?"Other values deprecated":esc(WHY[w]||w||""))+(w&&!["agree","single","formula","union"].includes(w)&&first?" → "+esc(N[first.source]||first.source):"");
   const cell=s=>{const hits=C.flatMap(x=>(x.refs||[]).filter(r=>r.source===s).map(r=>[x,r]));if(!hits.length)return `<td class="srcv-none">—</td>`;
    return `<td class="srcv-${esc(hits[0][0].rank)}">`+hits.map(([x,r])=>{const v=fv(c,x.value),o=r.original!=null&&String(r.original)!==String(x.value)?` <span class="dnote" title="As the source gave it">(${esc(typeof r.original==="object"?JSON.stringify(r.original):r.original)})</span>`:"";
     return `${x.rank==="preferred"?"✓ ":x.rank==="deprecated"?"✗ ":""}${x.rank==="deprecated"?`<s>${esc(v)}</s>`:esc(v)}${o}${r.stale?' <span class="tag" title="Older than its staleness limit">stale</span>':""}${x.rank==="deprecated"&&x.reason?`<div class="dnote">${esc(x.reason)}</div>`:""}`}).join("<br>")+"</td>"};
@@ -639,12 +660,13 @@ const _applyState0=applyState;applyState=function(st){cmp.clear();((st&&st.c)||[
 
 // ---- Source disagreements on the cell (d.dis = {colKey:[{s:source,v:value}], shown source in d.disShown}) ----
 // disShown is one source for the row, or {colKey: source} when the shown source differs per column
-function disTitle(c,d){const L=d.dis&&d.dis[c.k];if(!L)return "";const f=v=>v==null?"—":typeof v==="boolean"?(v?"Yes":"No"):c.money?money(c,Number(v)):String(v);
+const dv=v=>Array.isArray(v)?v.map(x=>x&&typeof x==="object"?x.v??x.name:x).join("; "):v;  // a list value as text
+function disTitle(c,d){const L=d.dis&&d.dis[c.k];if(!L)return "";const f=v=>v==null?"—":Array.isArray(v)?dv(v):typeof v==="boolean"?(v?"Yes":"No"):c.money?money(c,Number(v)):String(v);
  const sh=d.disShown&&typeof d.disShown==="object"?d.disShown[c.k]:d.disShown;
  return `Sources disagree. Shown: ${sh||"primary source"} ${f(d[c.k])}. `+L.map(x=>`${x.s}: ${f(x.v)}`).join(" · ")}
 function markDis(){const ix=COLS.map((c,i)=>[c,i]);tb.querySelectorAll("tr[data-k]").forEach(tr=>{const d=BYKEY.get(tr.dataset.k);if(!d||!d.dis)return;
  ix.forEach(([c,i])=>{if(!d.dis[c.k])return;const td=tr.children[i];if(!td||td.classList.contains("dis"))return;td.classList.add("dis");td.title=disTitle(c,d);td.insertAdjacentHTML("afterbegin",'<span class="dism">≠</span>')})})}
-const _fmtVal0=fmtVal;fmtVal=function(c,d){const h=_fmtVal0(c,d);return d.dis&&d.dis[c.k]?`<span class="dis1" title="${esc(disTitle(c,d))}"><span class="dism">≠</span>${h}</span><div class="dnote">${esc(d.dis[c.k].map(x=>x.s+": "+(c.money?money(c,Number(x.v)):x.v)).join(" · "))}</div>`:h};
+const _fmtVal0=fmtVal;fmtVal=function(c,d){const h=_fmtVal0(c,d);return d.dis&&d.dis[c.k]?`<span class="dis1" title="${esc(disTitle(c,d))}"><span class="dism">≠</span>${h}</span><div class="dnote">${esc(d.dis[c.k].map(x=>x.s+": "+(c.money?money(c,Number(x.v)):dv(x.v))).join(" · "))}</div>`:h};
 // ---- Keyboard shortcuts ----
 const keysBox=document.getElementById("keys");
 const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],["↑ / ↓","Previous / next row (row focused, or details panel open)"],["Enter","Open or close the focused row's details; on a header, sort (Shift+Enter adds it as the next sort key)"],["↓ (on a header)","Histogram or value breakdown for that column; ↑/↓ move between bars, Enter filters, Esc closes"],["Space","Pick the focused row for Compare"],["Home / End","First / last row"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
@@ -732,7 +754,7 @@ function placeHist(p,th){const c=COLS[[...h.children].indexOf(th)];p._th=th;p.se
  p.addEventListener("mouseenter",()=>clearTimeout(histHideT));p.addEventListener("mouseleave",()=>{histHideT=setTimeout(hideHist,200)});histPop=p}
 // choice columns: one bar per value, most common first, blanks last
 const BREAK_MAX=12;
-function showBreakdown(c,th){hideHist();const rows=window._shown||[],counts=new Map();rows.forEach(d=>{const v=String(d[c.k]??"—");counts.set(v,(counts.get(v)||0)+1)});
+function showBreakdown(c,th){hideHist();const rows=window._shown||[],counts=new Map();rows.forEach(d=>cellVals(c,d).forEach(v=>counts.set(v,(counts.get(v)||0)+1)));
  const all=[...counts].sort((a,b)=>(a[0]==="—")-(b[0]==="—")||b[1]-a[1]||a[0].localeCompare(b[0])),vals=all.slice(0,BREAK_MAX),rest=all.slice(BREAK_MAX);
  const p=document.createElement("div");p.className="histpop";
  if(!rows.length){p.innerHTML=`<b>${esc(c.l)}</b><div class="dnote">No values in the rows shown.</div>`}else{
@@ -764,7 +786,7 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
  el.title="Last Checked (column, details panel) = the latest fetch date among the sources that row cites."})();
 // ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match}} or {label, tip, tag} (only that tag's columns; `preset` is the old name); optional id = legacy view-link key ----
 const TOGGLES=(CONFIG.toggles||[]).map(t=>t.tag==null&&t.preset!=null?Object.assign({},t,{tag:t.preset}):t).filter(t=>t.filter||SPEC_TAGS[t.tag]).map((t,i)=>{const o=Object.assign({},t,{i});
- if(t.filter){const re=new RegExp(t.filter.match);o.vals=[...new Set(DATA.map(d=>d[t.filter.col]).filter(v=>v!=null&&re.test(String(v))).map(String))].sort()}
+ if(t.filter){const re=new RegExp(t.filter.match);o.vals=[...new Set(DATA.flatMap(d=>listOf(COLBY[t.filter.col],d)?d[t.filter.col].map(x=>x.v):[d[t.filter.col]]).filter(v=>v!=null&&re.test(String(v))).map(String))].sort()}
  if(!t.filter||t.group==null||t.group==="")delete o.group;else{o.group=String(t.group);o.key=String(t.id||t.label)}return o});
 {const g={};TOGGLES.forEach(t=>{if(t.group)(g[t.group]=g[t.group]||[]).push(t)});TGRP=Object.values(g);if(!TGRP.length)TGRP=null;
  const keys=new Set(TOGGLES.filter(t=>t.group).map(t=>t.key));[...tgOn].forEach(k=>{if(!keys.has(k))tgOn.delete(k)})}
