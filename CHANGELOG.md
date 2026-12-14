@@ -5,6 +5,7 @@ When the template or skill changes in a release, raise the version in `.claude-p
 ## Unreleased
 
 ### Added
+- Quick-filter toggles: `filter: {col, present: true}` ticks every non-empty value of a choice column (Yes only on a `bool` column) without a regex; a toggle can show columns with `columns: [keys]` as well as a `tag`; and a filter toggle may also name `tag` or `columns`, so one click filters the rows and shows those columns, and unticking puts the earlier columns back. Both go through the normal filter and column state, so view links carry them and old links load unchanged. `validate.js` checks the new fields; covered by `selftest-build.js` and `selftest-merge.js` (#65).
 - `ex.odata(url, opts)` and `ex.odataSpec(url, opts)` in `packages/extract`: an OData v4 entity set as a fetch function (`$select`, `$filter`, `$orderby`, `$top`, `@odata.nextLink`, a page cap, `@odata.*` dropped, Decimal and Int64 strings to numbers when a schema is given), and the columns from `$metadata` through `schema-from.js`. Every page goes through `cached`, so `--precache` and `--offline` work; credentials in `headers` never reach the cache or the snapshot. Types in `index.d.ts`; covered by `selftest-extract.js` against a mock service (#111).
 
 ## 1.10.0 (2026-12-14)

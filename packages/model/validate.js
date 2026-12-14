@@ -43,7 +43,9 @@ function validate(spec,rows){
     if(cfg.toggles!=null&&!Array.isArray(cfg.toggles))E.push('config.toggles: must be a list');
     else if(cfg.toggles){const known=new Set([...Object.keys(isObj(cfg.tags)?cfg.tags:{}),...Object.keys(isObj(cfg.presets)?cfg.presets:{}),...(Array.isArray(spec.cols)?spec.cols:[]).flatMap(c=>c&&Array.isArray(c.tags)?c.tags:[])]);
       cfg.toggles.forEach((t,i)=>{const n=t&&(t.tag??t.preset);if(n!=null&&!known.has(n))W.push(`config.toggles[${i}]: "${n}" is not a tag (or preset)`);
-        if(t&&t.group!=null&&(!isStr(t.group)||!t.filter))E.push(`config.toggles[${i}].group: must be a name, on a filter toggle`)})}
+        if(t&&t.group!=null&&(!isStr(t.group)||!t.filter))E.push(`config.toggles[${i}].group: must be a name, on a filter toggle`);
+        if(t&&t.filter){if(!isObj(t.filter)||!isStr(t.filter.col))E.push(`config.toggles[${i}].filter: needs a col`);else if(t.filter.match==null&&t.filter.present!==true)E.push(`config.toggles[${i}].filter: give a match regex or present: true`)}
+        if(t&&t.columns!=null){if(!Array.isArray(t.columns)||!t.columns.every(isStr))E.push(`config.toggles[${i}].columns: must be a list of column keys`);else if(keys.size)for(const k of t.columns)if(!keys.has(k))W.push(`config.toggles[${i}].columns: "${k}" is not a column`);if(t.group!=null)W.push(`config.toggles[${i}]: a grouped toggle only filters; columns is ignored`)}})}
     if(cfg.source!=null){const s=cfg.source;
       if(!isObj(s))E.push('config.source: must be {url, format, records, fields}');
       else{if(!isStr(s.url)||!s.url)E.push('config.source.url: a URL or relative path is required');

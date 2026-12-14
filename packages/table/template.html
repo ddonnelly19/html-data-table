@@ -789,10 +789,11 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
  el.className="fresh"+(age>90?" old":age>30?" aging":"");
  el.innerHTML=`Data as of <b>${fd(META.asOf)}</b> (${ago})${age>30?" · may be out of date":""} · fetched: `+Object.entries(META.sources).map(([k,v])=>`${esc(k)} ${fd(v)}`).join(" · ");
  el.title="Last Checked (column, details panel) = the latest fetch date among the sources that row cites."})();
-// ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match}} or {label, tip, tag} (only that tag's columns; `preset` is the old name); optional id = legacy view-link key ----
-const TOGGLES=(CONFIG.toggles||[]).map(t=>t.tag==null&&t.preset!=null?Object.assign({},t,{tag:t.preset}):t).filter(t=>t.filter||SPEC_TAGS[t.tag]).map((t,i)=>{const o=Object.assign({},t,{i});
- if(t.filter){const re=new RegExp(t.filter.match);o.vals=[...new Set(DATA.flatMap(d=>listOf(COLBY[t.filter.col],d)?d[t.filter.col].map(x=>x.v):[d[t.filter.col]]).filter(v=>v!=null&&re.test(String(v))).map(String))].sort()}
- if(!t.filter||t.group==null||t.group==="")delete o.group;else{o.group=String(t.group);o.key=String(t.id||t.label)}return o});
+// ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match | present}} and/or {tag | columns:[keys]} (only those columns; `preset` is the old name); optional id = legacy view-link key ----
+const TOGGLES=(CONFIG.toggles||[]).map(t=>t.tag==null&&t.preset!=null?Object.assign({},t,{tag:t.preset}):t).filter(t=>t.filter||t.columns&&t.columns.some(k=>COLBY[k])||SPEC_TAGS[t.tag]).map((t,i)=>{const o=Object.assign({},t,{i});
+ if(t.filter){const fc=t.filter.col,re=t.filter.match!=null?new RegExp(t.filter.match):null,pres=t.filter.present,no=COLBY[fc]&&COLBY[fc].bool;  // present: every value that is not empty (a yes/no column: Yes only)
+  o.vals=[...new Set(DATA.flatMap(d=>listOf(COLBY[fc],d)?d[fc].map(x=>x.v):[d[fc]]).filter(v=>v!=null&&(!re||re.test(String(v)))&&(!pres||!["","—"].includes(String(v).trim())&&!(no&&v==="No"))).map(String))].sort()}
+ if(!t.filter||t.group==null||t.group==="")delete o.group;else{o.group=String(t.group);o.key=String(t.id||t.label);delete o.tag;delete o.columns}return o});  // a grouped toggle only filters
 {const g={};TOGGLES.forEach(t=>{if(t.group)(g[t.group]=g[t.group]||[]).push(t)});TGRP=Object.values(g);if(!TGRP.length)TGRP=null;
  const keys=new Set(TOGGLES.filter(t=>t.group).map(t=>t.key));[...tgOn].forEach(k=>{if(!keys.has(k))tgOn.delete(k)})}
 // counts: rows each filter toggle would match with the other active filters (a grouped toggle on its own within its group)
@@ -800,15 +801,20 @@ const TCOUNT_MAX=3e6;
 function toggleCounts(){const ft=TOGGLES.filter(t=>t.filter);if(!ft.length||DATA.length*ft.length>TCOUNT_MAX)return;const q=document.getElementById("q").value.toLowerCase();
  ft.forEach(t=>{const n=t.group?DATA.filter(d=>rowPass(d,q,filt,t)).length:DATA.filter(d=>rowPass(d,q,Object.assign({},filt,{[t.filter.col]:t.vals}),null)).length;
   const el=document.querySelector(`#toggles input[data-t="${t.i}"]`)?.parentElement?.querySelector(".tcnt");if(el){el.textContent=n.toLocaleString("en-US");el.parentElement.classList.toggle("none",!n)}})}
-function toggleOn(t){if(t.group)return tgOn.has(t.key);if(t.filter){const v=filt[t.filter.col]||[];return Array.isArray(v)&&v.length===t.vals.length&&t.vals.every(x=>v.includes(x))}
- const keep=[...ID,...tagCols(t.tag)];return COLS.every(c=>keep.includes(c.k)?!hidden.has(c.k):hidden.has(c.k))}
+// a toggle's columns: its `columns` list (unknown keys dropped) or its tag's columns; null when it has none
+const tgCols=t=>t.columns&&t.columns.some(k=>COLBY[k])?t.columns.filter(k=>COLBY[k]):t.tag!=null&&SPEC_TAGS[t.tag]?tagCols(t.tag):null;
+const colsShown=t=>{const keep=[...ID,...tgCols(t)];return COLS.every(c=>keep.includes(c.k)?!hidden.has(c.k):hidden.has(c.k))};
+function toggleOn(t){if(t.group)return tgOn.has(t.key);if(t.filter){const v=filt[t.filter.col]||[];return Array.isArray(v)&&v.length===t.vals.length&&t.vals.every(x=>v.includes(x))&&(!tgCols(t)||colsShown(t))}
+ return colsShown(t)}
+// ticking a filter toggle that also names columns shows only those; unticking puts back the columns shown before (all of them after a view link)
+const restoreCols=t=>{if(t.prev){hidden.clear();t.prev.forEach(k=>COLBY[k]&&hidden.add(k));t.prev=null;saveHidden();drawCols();applyCols()}else setAll(null)};
 function syncToggles(){document.querySelectorAll("#toggles input[data-t]").forEach(b=>b.checked=toggleOn(TOGGLES[+b.dataset.t]))}
 (function(){const box=document.getElementById("toggles");if(!box||!TOGGLES.length)return;
  box.innerHTML=TOGGLES.map(t=>`<label${t.tip||t.group?` title="${esc([t.tip,t.group&&"Group "+t.group+": rows matching any ticked toggle of the group"].filter(Boolean).join(" · "))}"`:""}${t.group?` data-g="${esc(t.group)}"`:""}><input type="checkbox" data-t="${t.i}"> ${esc(t.label)}${t.filter?' <span class="tcnt" aria-label="rows"></span>':""}</label>`).join("");
  box.addEventListener("change",e=>{const t=TOGGLES[+e.target.dataset.t];if(!t)return;const on=e.target.checked;
   if(t.group){on?tgOn.add(t.key):tgOn.delete(t.key);render()}
-  else if(t.filter){if(on)filt[t.filter.col]=[...t.vals];else delete filt[t.filter.col];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()}
-  else on?showTag(t.tag):setAll(null)});
+  else if(t.filter){const ks=tgCols(t);if(on){filt[t.filter.col]=[...t.vals];if(ks){t.prev=new Set(hidden);setAll([...ID,...ks])}}else{delete filt[t.filter.col];if(ks)restoreCols(t)}f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()}
+  else on?setAll([...ID,...tgCols(t)]):setAll(null)});
  const _ar=afterRender;afterRender=function(){_ar();syncToggles();toggleCounts()};
  const _as=applyState;applyState=function(st){st=st||{};const add={};TOGGLES.forEach(t=>{if(t.id&&st[t.id]&&t.filter&&!t.group&&!(st.f&&st.f[t.filter.col]))add[t.filter.col]=[...t.vals]});
   const g=TOGGLES.filter(t=>t.group&&t.id&&st[t.id]).map(t=>t.key);if(g.length)st=Object.assign({},st,{g:[...new Set([...(Array.isArray(st.g)?st.g:[]),...g])]});
