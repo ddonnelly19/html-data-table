@@ -176,6 +176,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #t tbody td.srcl:not(.hide){display:block;text-align:left}:root.cards #t tbody td.srcl::before{display:block}  /* source links wrap under their label */
 :root.cards #t tfoot{display:none}
 :root.cards #t .fzl{box-shadow:none}
+:root.cards #t tbody tr.ch{box-shadow:inset 3px 0 color-mix(in srgb,var(--acc) 45%,transparent)}  /* the child bar on the card: the first cell is the frozen one, whose shadow the rule above removes */
 :root.cards #t tbody tr.vsp{grid-column:1/-1;border:0;background:none;padding:0}:root.cards #t tbody tr.vsp td{display:block;padding:0}:root.cards #t.virt td.wd{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root.cards #t.virt td.wd::before{display:inline;margin-right:12px}
 :root.cards #t tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;align-items:start}:root.cards #t tbody tr{margin-bottom:0}
 }

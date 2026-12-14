@@ -95,6 +95,7 @@ ok('validate: childrenOpen must be true or false',validate(spec({childrenOpen:'n
  // cards
  await p.evaluate(()=>applyState({}));await p.evaluate(()=>{/** @type {any} */ (document.getElementById('disp')).open=true});await p.selectOption('#layoutsel','cards');await p.waitForTimeout(300);
  ok('cards: children are cards with an arrow on the parent',await p.evaluate(()=>/** @type {any} */ (document.querySelectorAll('#t tbody tr.ch')).length===3&&!!/** @type {any} */ (document.querySelector('#t tbody tr[data-k="v"] .tgl'))));
+ ok('cards: a child card shows the accent bar, a top-level card does not',await p.evaluate(()=>getComputedStyle(/** @type {any} */ (document.querySelector('#t tbody tr.ch'))).boxShadow!=='none'&&getComputedStyle(/** @type {any} */ (document.querySelector('#t tbody tr[data-k="b"]'))).boxShadow==='none'));
  await p.click('#t tbody tr[data-k="v"] .tgl');await p.waitForTimeout(100);ok('cards: the arrow closes the family',await shown()==='b,c,o,v');
  await p.selectOption('#layoutsel','table');await p.waitForTimeout(200);
  // details on a child
