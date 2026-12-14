@@ -2,7 +2,7 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
-## Unreleased
+## 1.11.0 (2026-12-14)
 
 ### Added
 - Quick-filter toggles: `filter: {col, present: true}` ticks every non-empty value of a choice column (Yes only on a `bool` column) without a regex; a toggle can show columns with `columns: [keys]` as well as a `tag`; and a filter toggle may also name `tag` or `columns`, so one click filters the rows and shows those columns, and unticking puts the earlier columns back. Both go through the normal filter and column state, so view links carry them and old links load unchanged. `validate.js` checks the new fields; covered by `selftest-build.js` and `selftest-merge.js` (#65).
