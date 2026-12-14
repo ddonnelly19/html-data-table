@@ -17,6 +17,7 @@ declare function applyState(...a: any[]): any;
 declare function drawCols(...a: any[]): any;
 declare function ensureRow(...a: any[]): any;
 declare function getState(...a: any[]): any;
+declare function openDetail(...a: any[]): any;
 declare function printFit(...a: any[]): any;
 declare function render(...a: any[]): any;
 declare function saveHidden(...a: any[]): any;
