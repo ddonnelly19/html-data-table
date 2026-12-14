@@ -44,6 +44,16 @@ function validate(spec,rows){
     else if(cfg.toggles){const known=new Set([...Object.keys(isObj(cfg.tags)?cfg.tags:{}),...Object.keys(isObj(cfg.presets)?cfg.presets:{}),...(Array.isArray(spec.cols)?spec.cols:[]).flatMap(c=>c&&Array.isArray(c.tags)?c.tags:[])]);
       cfg.toggles.forEach((t,i)=>{const n=t&&(t.tag??t.preset);if(n!=null&&!known.has(n))W.push(`config.toggles[${i}]: "${n}" is not a tag (or preset)`);
         if(t&&t.group!=null&&(!isStr(t.group)||!t.filter))E.push(`config.toggles[${i}].group: must be a name, on a filter toggle`)})}
+    if(cfg.source!=null){const s=cfg.source;
+      if(!isObj(s))E.push('config.source: must be {url, format, records, fields}');
+      else{if(!isStr(s.url)||!s.url)E.push('config.source.url: a URL or relative path is required');
+        else if(/^[a-z][a-z0-9+.-]*:/i.test(s.url)&&!/^https?:/i.test(s.url))E.push('config.source.url: only http(s) or a relative path');
+        if(s.format!=null&&!['json','ndjson','csv'].includes(s.format))E.push('config.source.format: must be json, ndjson or csv');
+        if(s.records!=null&&!(isStr(s.records)&&(s.records===''||s.records[0]==='/')))E.push('config.source.records: must be a JSON Pointer such as /items');
+        if(s.fields!=null&&!isObj(s.fields))E.push('config.source.fields: must be {column key: mapping}');
+        else for(const k of Object.keys(s.fields||{}))if(keys.size&&!keys.has(k))W.push(`config.source.fields.${k}: "${k}" is not a column`);
+        if(s.headers!=null)E.push('config.source.headers: not supported (the page is a public file; do not put secrets in it)');
+        if(s.credentials!=null&&!['omit','same-origin','include'].includes(s.credentials))E.push('config.source.credentials: must be omit, same-origin or include')}}
     if(cfg.layout!=null&&!['auto','table','cards'].includes(cfg.layout))E.push('config.layout: must be auto, table or cards');
   }
   const meta=spec.meta;

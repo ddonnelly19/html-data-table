@@ -10,6 +10,16 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const BS=String.fromCharCode(92); // backslash
 const json=v=>JSON.stringify(v).replace(/</g,BS+'u003c');
 
+// A table with config.source loads its rows when the page opens: a small script (the shared mapping module plus loader.js)
+// fetches the URL, maps the records to rows and sets window.__HDT_ROWS and __HDT_META; then the page script, held back as text, is started.
+// The rows built into the page stay as the snapshot shown when the fetch fails.
+function withLoader(s,cfg){
+  const head='<script>\n// Generic data table template.';
+  if(!s.includes(head))die('template: the page script was not found');
+  const mapping=fs.readFileSync(path.join(__dirname,'..','model','mapping.js'),'utf8'),loader=fs.readFileSync(path.join(__dirname,'loader.js'),'utf8');
+  const safe=t=>t.replace(/<\/script/gi,BS+'u003c/script');
+  return s.replace(head,()=>'<script>\nwindow.__HDT_CFG='+json(cfg)+';\n'+safe(mapping)+'\n'+safe(loader)+'\n</script>\n<script type="text/hdt-main" id="hdt-main">\n// Generic data table template.');
+}
 function build(spec,rows,tpl=path.join(__dirname,'template.html')){
   const v=require('../model/validate.js').validate(spec,rows);
   for(const w of v.warnings)console.warn('warning: '+w);
@@ -31,7 +41,8 @@ function build(spec,rows,tpl=path.join(__dirname,'template.html')){
   const sub={__CONFIG__:json(spec.config),__COLS__:json(cols),__META__:json(meta),__DATA__:json(rows),
     __TITLE__:esc(spec.title),__SUBTITLE__:(spec.subtitle||'').replaceAll('{count}',()=>rows.length),__NOTES__:spec.notes||'',
     __LINKS__:(spec.links||[]).length?`<nav class="hlinks" aria-label="Related pages">${spec.links.map(l=>`<a href="${esc(l.href)}"${l.tip?` title="${esc(l.tip)}"`:''}${l.newTab?' target="_blank" rel="noopener"':''}>${esc(l.text)}</a>`).join('')}</nav>`:''};
-  const s=fs.readFileSync(tpl,'utf8').replace(/\r\n/g,'\n');
+  let s=fs.readFileSync(tpl,'utf8').replace(/\r\n/g,'\n');
+  if(spec.config.source)s=withLoader(s,{source:spec.config.source,cols,idCols:ids,snapshot:rows.length});
   for(const k in sub)if(!s.includes(k)&&(k!=='__LINKS__'||sub[k]))die('template is missing '+k);  // __LINKS__ is optional for older templates
   // One pass over the template, so placeholder text or "$" inside a value is left alone.
   return s.replace(new RegExp(Object.keys(sub).join('|'),'g'),k=>sub[k]);
