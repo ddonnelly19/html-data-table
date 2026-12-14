@@ -28,6 +28,29 @@ export interface SaveCall {
 }
 
 export interface GetOptions { headers?: Record<string, string>; retries?: number; delayMs?: number; signal?: AbortSignal }
+export interface ODataOptions {
+	select?: string | string[];
+	filter?: string;
+	orderby?: string | string[];
+	top?: number;
+	/** Sent as `Prefer: odata.maxpagesize=N`. */
+	pageSize?: number;
+	/** More pages than this throws (default 1000). */
+	maxPages?: number;
+	/** Sent, never cached or saved. */
+	headers?: Record<string, string>;
+	/** Cache folder under `.cache` (default "odata"). */
+	source?: string;
+	/** An `odataSpec` result or its fields: Decimal and Int64 strings in number or integer fields become numbers. */
+	schema?: ODataSpec | { name: string; type: string }[];
+}
+export interface ODataSpec {
+	name: string;
+	title?: string;
+	description?: string;
+	schema: { fields: { name: string; type: string; title?: string; description?: string; unit?: string; constraints?: { required: true } }[]; primaryKey: string[] };
+	notes: string[];
+}
 export interface PoolOptions { concurrency?: number; delayMs?: number }
 
 export interface ExtractorOptions {
@@ -56,6 +79,10 @@ export interface Extractor {
 	/** Command line: `[name ...] [--from file] [--precache | --offline] [--refresh] [--max-age 7d]`. A failing source sets exitCode 1. */
 	run(sources: Record<string, (from?: string) => Promise<unknown>>, argv?: string[]): Promise<void>;
 	get(url: string, as?: "text" | "json", opts?: GetOptions): Promise<any>;
+	/** An OData v4 entity set as records: follows `@odata.nextLink`, drops `@odata.*`, each page through `cached`. */
+	odata(url: string, opts?: ODataOptions): Promise<Record<string, unknown>[]>;
+	/** Table Schema fields for an entity type, from `$metadata` (url: the service root or the `$metadata` URL). */
+	odataSpec(url: string, opts?: { entity?: string; headers?: Record<string, string>; source?: string }): Promise<ODataSpec>;
 	pool<T, R>(items: readonly T[], worker: (item: T, index: number) => Promise<R>, opts?: PoolOptions): Promise<R[]>;
 	importFrom(file: string): { records: unknown; retrieved?: string; endpoints?: string[] };
 	date(iso: string): string;

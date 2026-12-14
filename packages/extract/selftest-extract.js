@@ -13,6 +13,17 @@ const srv = http.createServer((q, s) => {
   if (q.url === '/flaky') return hits[q.url] < 3 ? (s.statusCode = 503, s.end('busy')) : s.end(JSON.stringify([{ id: 'a', n: 'Alpha' }, { id: 'b', n: 'Beta' }]));
   if (q.url === '/missing') return (s.statusCode = 404, s.end('no'));
   if (q.url === '/auth') return q.headers.authorization === 'Bearer t' ? s.end('{"ok":1}') : (s.statusCode = 401, s.end('no'));
+  const u = new URL(q.url, 'http://x');
+  if (u.pathname === '/odata/Orders') {
+    if (q.headers.authorization !== 'Bearer o') return (s.statusCode = 401, s.end(JSON.stringify({ error: { code: '401', message: 'no token' } })));
+    const skip = Number(u.searchParams.get('skip') || 0), top = Number(u.searchParams.get('$top') || 100), size = 2, all = [1, 2, 3, 4, 5].map(n => ({ '@odata.etag': 'W/"' + n + '"', ID: n, Name: 'o' + n, Total: String(n) + '.50', Big: n === 5 ? '9007199254740993' : String(n), 'Date@odata.type': '#Date', Date: '2026-01-0' + n, Tags: ['a', 'b'], Note: u.searchParams.get('$select') || null }));
+    const rows = all.slice(skip, skip + Math.min(size, top)), more = skip + size < all.length;
+    s.setHeader('content-type', 'application/json');
+    return s.end(JSON.stringify({ '@odata.context': '$metadata#Orders', value: rows, ...(more ? { '@odata.nextLink': 'Orders?skip=' + (skip + size) + (u.searchParams.has('$select') ? '&$select=' + u.searchParams.get('$select') : '') } : {}) }));
+  }
+  if (u.pathname === '/odata/loop') return s.end(JSON.stringify({ value: [{ ID: 1 }], '@odata.nextLink': 'loop?p=' + (Number(u.searchParams.get('p') || 0) + 1) }));
+  if (u.pathname === '/odata/bad') return s.end('{"x":1}');
+  if (u.pathname === '/odata/$metadata') return s.end('<?xml version="1.0"?><edmx:Edmx xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx" Version="4.0"><edmx:DataServices><Schema xmlns="http://docs.oasis-open.org/odata/ns/edm" Namespace="S"><EntityType Name="Orders"><Key><PropertyRef Name="ID"/></Key><Property Name="ID" Type="Edm.Int32" Nullable="false"/><Property Name="Name" Type="Edm.String"/><Property Name="Total" Type="Edm.Decimal"/><Property Name="Big" Type="Edm.Int64"/><Property Name="Tags" Type="Collection(Edm.String)"/></EntityType></Schema></edmx:DataServices></edmx:Edmx>');
   s.end('[]');
 });
 
@@ -153,6 +164,37 @@ const srv = http.createServer((q, s) => {
   ok(await cx.run(src, ['--max-age']).then(() => false, e => /needs a value/.test(e.message)), '--max-age needs a value');
   ok(await cx.run(src, ['--max-age', 'soon']).then(() => false, e => /bad duration/.test(e.message)), '--max-age takes 30s, 10m, 24h or 7d');
   cx.settings.mode = 'live'; cx.settings.maxAge = Infinity;
+
+  // OData v4: paging, query options, annotations, types, credentials, offline
+  const odir = path.join(tmp, 'odata-proj');
+  fs.mkdirSync(odir);
+  const ox = createExtractor({ dir: odir, agent: { name: 'selftest', version: '1' } });
+  const O = base + '/odata/Orders', auth = { authorization: 'Bearer o' };
+  const spec = await ox.odataSpec(base + '/odata', { entity: 'Orders' });
+  ok(spec.schema.fields.map(f => f.type).join() === 'integer,string,number,integer,array' && spec.schema.primaryKey[0] === 'ID', 'odataSpec reads $metadata into Table Schema fields', spec.schema.fields);
+  const rows = await ox.odata(O, { headers: auth, schema: spec });
+  ok(rows.length === 5 && rows[4].ID === 5, 'odata follows @odata.nextLink (a relative link) to the last page', rows.length);
+  ok(rows.every(r => Object.keys(r).every(k => !k.includes('@odata'))) && rows[0].Date === '2026-01-01' && rows[0].Tags.length === 2, 'odata drops @odata.* annotations and keeps dates and collections');
+  ok(rows[0].Total === 1.5 && rows[0].Big === 1 && rows[4].Big === '9007199254740993', 'odata turns Decimal and Int64 strings into numbers when the schema says so (an unsafe Int64 stays a string)', rows.map(r => [r.Total, r.Big]));
+  ok((await ox.odata(O, { headers: auth, source: 'plain' }))[0].Total === '1.50', 'without a schema the service\'s strings are kept');
+  const top = await ox.odata(O, { headers: auth, top: 3, source: 'top' });
+  ok(top.length === 3, 'top stops paging and returns exactly that many', top.length);
+  const sel = await ox.odata(O, { headers: auth, select: ['ID', 'Name'], filter: "Name ne 'x'", orderby: 'ID desc', source: 'sel' });
+  ok(sel[0].Note === 'ID,Name' && sel.length === 5, 'select reaches the service as $select=ID,Name and survives the next link', sel[0]);
+  ok(await ox.odata(O, { source: 'noauth' }).then(() => false, e => /HTTP 401/.test(e.message)), 'a service error fails the fetch');
+  ok(await ox.odata(base + '/odata/bad', { source: 'bad' }).then(() => false, e => /no "value" array/.test(e.message)), 'a response without value fails');
+  ok(await ox.odata(base + '/odata/loop', { source: 'loop', maxPages: 3 }).then(() => false, e => /more than 3 pages/.test(e.message)), 'maxPages stops a paging loop with an error, not a short table');
+  // snapshot through save, then offline from the cache
+  const osave = () => ox.save('orders', { method: 'GET Orders', endpoints: [O], arguments: { orderby: 'ID' } }, () => ox.odata(O, { headers: auth, source: 'orders', schema: spec }));
+  await quiet(osave);
+  const osnap = JSON.parse(fs.readFileSync(path.join(odir, 'data', 'orders.json'), 'utf8'));
+  ok(osnap.records.length === 5 && osnap.fetch.cache.fresh === 3 && !JSON.stringify(osnap).includes('Bearer'), 'the snapshot records the fetch and holds no credentials', osnap.fetch.cache);
+  ox.settings.mode = 'offline';
+  const before2 = JSON.stringify(osnap.records);
+  await quiet(osave);
+  ok(JSON.stringify(JSON.parse(fs.readFileSync(path.join(odir, 'data', 'orders.json'), 'utf8')).records) === before2, 'offline rebuilds identical records from the cached pages (the headers are not needed)');
+  ok(await ox.odata(O, { source: 'never-fetched' }).then(() => false, e => /offline/.test(e.message)), 'odata refuses the network offline');
+  ox.settings.mode = 'live';
 
   // merge reads what was saved
   const res = merge(JSON.parse(fs.readFileSync(pkgFile, 'utf8')), { baseDir: dir });
