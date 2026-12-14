@@ -171,7 +171,7 @@ Per source: records read and matched, records whose key could not be mapped, dup
 | Dynamic reconciliation ("last reported", "most reported") | rules `recency`, `majority` |
 | The value written to the CI | the preferred statement |
 
-A table of one CI's per-source values and the reconciled value can be built from `cmdb_multisource_data` by giving each discovery source its own resource (its records filtered to that source, the key the CI's `sys_id`). Doing that against a live instance is a follow-up for `poc/servicenow`.
+A table of one CI's per-source values and the reconciled value can be built from `cmdb_multisource_data` by giving each discovery source its own resource (its records filtered to that source, the key the CI's `sys_id`). Doing that against a live instance is a follow-up in the ServiceNow proof of concept, now at `poc/hosted-data-table` in [TexasDIR/sn-skills](https://github.com/TexasDIR/sn-skills/pull/238).
 
 ## Column flags as annotations
 

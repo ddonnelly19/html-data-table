@@ -167,7 +167,6 @@ flowchart TD
 | `packages/table/` | `template.html`, `build.js`, `manage.js`, `loader.js`, the browser self-tests |
 | `merge.js` (root) | the command that runs model, then table |
 | `examples/` | planets, multisource, orders, schema-from |
-| `poc/servicenow/` | the table hosted inside ServiceNow (proof of concept; moving to TexasDIR/sn-skills) |
 | `SKILL.md`, `.claude-plugin/` | the agent skill and plugin install |
 
 Dependencies point one way: `table` uses `model` only for `validate` and `mapping`; `model` knows nothing of the UI; `extract` has no dependencies.
