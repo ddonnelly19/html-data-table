@@ -45,6 +45,13 @@ const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
  ok('JSON: freshness line names the host and today',await s.p.evaluate(()=>/Data as of/.test(/** @type {any} */ (document.getElementById('fresh')).textContent)&&/127\.0\.0\.1/.test(/** @type {any} */ (document.getElementById('fresh')).textContent)));
  ok('JSON: no banner when everything loads',await s.p.locator('#hdt-load').count()===0);
  ok('JSON: no page errors',s.errs.length===0,s.errs.join('; '));
+ // per-value statements on fetched rows
+ {const c=await s.p.evaluate(()=>/** @type {any} */ (window)._shown[0].claims);const r=c&&c.mass&&c.mass[0];
+ ok('claims: a fetched value has one preferred statement with its source, record, field, original and fetch date',!!r&&r.value===1200&&r.rank==='preferred'&&r.refs.length===1&&/127\.0\.0\.1/.test(r.refs[0].source)&&r.refs[0].record==='a'&&r.refs[0].field==='/mass/kg'&&r.refs[0].original==='1,200'&&/^\d{4}-\d\d-\d\d$/.test(r.refs[0].retrieved),JSON.stringify(r));
+ ok('claims: every shown value has one',!!c&&!!c.kind&&!!c.mass)}
+ await s.p.click('#t tbody tr:first-child td:nth-child(2)');await s.p.waitForTimeout(250);
+ ok('claims: the details panel shows the source, original value and date, and offers Source values',await s.p.evaluate(()=>{const d=/** @type {any} */ (document.getElementById('detail')).innerHTML;return /127\.0\.0\.1:\d+ #a/.test(d)&&/1,200/.test(d)&&!!document.querySelector('#detail [data-a="srcv"]')}),await s.p.evaluate(()=>/** @type {any} */ (document.getElementById('detail')).className+' '+/** @type {any} */ (document.getElementById('detail')).innerHTML.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,300)));
+ await s.p.keyboard.press('Escape');
  await s.p.fill('thead tr.f th:nth-child(3) input','>100');
  ok('JSON: number filter works on loaded rows',await rowsOf(s.p)==='a,c',await rowsOf(s.p));
  await s.ctx.close();
@@ -60,6 +67,7 @@ const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
  // failure: HTTP 404 keeps the snapshot and says so
  f=page('missing',{url:'/nope.json'});s=await open(f);await s.p.waitForSelector('#t tbody tr');
  ok('404: the saved copy is shown',await rowsOf(s.p)==='old1,old2');
+ ok('404: saved-copy rows carry statements that name the saved copy, not a fetch',await s.p.evaluate(()=>{const c=/** @type {any} */ (window)._shown[0].claims,r=c&&c.mass&&c.mass[0].refs[0];return !!r&&r.source==='snapshot'&&r.retrieved==='2026-01-01'&&eval('META').sourceIds.snapshot.includes('Saved copy')}));
  ok('404: a banner says what failed',/HTTP 404/.test(await s.p.locator('#hdt-load').innerText())&&/saved in this page/.test(await s.p.locator('#hdt-load').innerText()));
  ok('404: no page errors',s.errs.length===0,s.errs.join('; '));await s.ctx.close();
 

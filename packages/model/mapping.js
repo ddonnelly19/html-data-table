@@ -137,11 +137,13 @@ function parseText(text,format){
 // ---- Run-time source: records of any shape into table rows ----
 // src: {records: pointer, fields: {columnKey: mapping or pointer}, missing: [strings that mean blank], lookups: {name: {from: to}}}
 // cols: the table columns. A column with no entry in src.fields reads the record property of the same name.
-/** @param {any} src @param {any} data @param {any[]} cols @returns {{rows:Record<string,any>[], issues:Record<string,{count:number,sample:any}>}} */
-function mapRows(src,data,cols){
+// prov (optional): {source, retrieved, idCols, keyCol}. Each row then gets `claims` like merge.js: one preferred statement per shown value,
+// with one reference (source id, record id, the source field pointer, the original value, fetch date), so the page can show where a value came from.
+/** @param {any} src @param {any} data @param {any[]} cols @param {{source:string, retrieved:string, idCols?:string[], keyCol?:string}} [prov] @returns {{rows:Record<string,any>[], issues:Record<string,{count:number,sample:any}>}} */
+function mapRows(src,data,cols,prov){
   const ctx={missing:src.missing||["","—","n/a","N/A"],lookups:src.lookups||{}},/** @type {Record<string,{count:number,sample:any}>} */ issues={};
   const rows=records(data,src.records||"").map(rec=>{
-    /** @type {Record<string,any>} */ const row={};
+    /** @type {Record<string,any>} */ const row={},/** @type {Record<string,any>} */ claims={};
     for(const c of cols){
       if(c.src){row[c.k]=[];continue}
       if(c.k==="chk")continue;
@@ -150,7 +152,9 @@ function mapRows(src,data,cols){
       const r=mapValue(m,rec,{type,unit:c.unit,trueValues:c.trueValues,falseValues:c.falseValues},ctx);
       if(r.issue){const e=issues[c.k+": "+r.issue]=issues[c.k+": "+r.issue]||{count:0,sample:r.raw};e.count++}
       row[c.k]=r.blank?(type==="number"||type==="integer"?null:type==="array"?[]:"—"):r.v;
+      if(prov&&!r.blank&&c.k!==prov.keyCol)claims[c.k]=[{value:r.v,rank:"preferred",why:"single",refs:[{source:prov.source,record:"",field:r.f||"",original:r.raw,retrieved:prov.retrieved}]}];
     }
+    if(prov){const ids=prov.idCols||[];const rec=String(row[prov.keyCol||ids[0]]??ids.map(i=>row[i]).join(' / '));for(const C of Object.values(claims))C[0].refs[0].record=rec;row.claims=claims}
     return row;
   });
   return{rows,issues};

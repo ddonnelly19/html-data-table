@@ -245,6 +245,8 @@ const META=__META__;
 Object.assign(META,window.__HDT_META||{});
 const CONFIG=__CONFIG__;
 const COLS=__COLS__;
+// The run-time fetch failed and the page shows its built-in rows: give each value a statement that says so (rows from merge.js keep their own)
+if(window.__HDT_LOAD&&window.__HDT_LOAD.ok===false){META.sourceIds=Object.assign({},META.sourceIds,{snapshot:"Saved copy in this page (the fetch failed)"});const idc=CONFIG.keyCol||CONFIG.idCols[0];for(const r of DATA)if(!r.claims){const cl={},rec=String(r[idc]);for(const c of COLS){if(c.src||c.k===idc||c.k==="chk")continue;const v=r[c.k];if(v==null||v==="—"||Array.isArray(v)&&!v.length)continue;cl[c.k]=[{value:v,rank:"preferred",why:"single",refs:[{source:"snapshot",record:rec,retrieved:META.asOf}]}]}r.claims=cl}}
 for(const c of COLS)if(c.unit&&!c.l.includes("("+c.unit+")"))c.l+=" ("+c.unit+")";  // unit: shown after the label once
 const K=s=>CONFIG.key+s,ID=CONFIG.idCols,STATUS=CONFIG.status&&CONFIG.status.col;
 // Provenance columns: source links, the data status, the last-checked date, and any column with prov:1. The Provenance button
