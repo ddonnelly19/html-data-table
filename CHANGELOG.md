@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
+## Unreleased
+
+### Fixed
+- `package.json` `exports` map `html-data-table/merge.js`, `build.js`, `manage.js`, `validate.js` and `schema-from.js` to their files under `packages/`, so projects that `require` them (forzagarage, gta6-vehicles) keep working after the #108 layout change (#112).
+
 ## 1.8.0 (2026-12-14)
 
 ### Added

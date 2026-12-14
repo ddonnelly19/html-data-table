@@ -2,6 +2,14 @@
   "name": "html-data-table",
   "version": "1.8.0",
   "private": true,
+  "exports": {
+    "./merge.js": "./packages/model/merge.js",
+    "./validate.js": "./packages/model/validate.js",
+    "./schema-from.js": "./packages/model/schema-from.js",
+    "./build.js": "./packages/table/build.js",
+    "./manage.js": "./packages/table/manage.js",
+    "./package.json": "./package.json"
+  },
   "description": "Single-file HTML data table template, build script and self-test",
   "scripts": {
     "example": "node packages/table/build.js examples/planets/spec.json examples/planets/data.json examples/planets/planets.html",
