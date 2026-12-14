@@ -35,6 +35,8 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 - Provenance: per-row source links, status, cells where sources disagree, data-as-of and per-row "last checked" dates
 - Keyboard shortcuts (`?` lists them) and full keyboard use of rows, headers and dialogs; WCAG AA contrast in light and dark, checked with axe-core in the self-test
 
+**How it all fits:** [docs/how-it-works.md](docs/how-it-works.md) has the diagrams (pipeline, merge, provenance, extract cache, browser).
+
 ## Layout
 - `packages/model/`: the data model. Source mapping and merge with survivorship and provenance (`merge.js`), validation (`validate.js`), schema import from OData and CAP CDS (`schema-from.js`) and the JSON schemas. It has no UI code and does not depend on `table`. See [docs/data-model.md](docs/data-model.md).
 - `packages/table/`: the table UI. The template, `build.js` (spec and rows into one page), `manage.js` (data management page) and the browser self-tests. It uses `model` only for `validate`.
