@@ -25,7 +25,7 @@
     "screenshots": "npm run example && node packages/table/selftest.js examples/planets/planets.html --shots docs/screenshots"
   },
   "devDependencies": {
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "axe-core": "^4.14.1",
     "playwright": "^1.65.2",
     "typescript": "6.0.3"
