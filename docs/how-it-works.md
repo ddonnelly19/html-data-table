@@ -115,6 +115,25 @@ flowchart TD
 
 A long fetch (about 11 minutes for ForzaGarage) is two jobs: talking to the site, then writing the snapshot. `--precache` then `--offline` separates them. The snapshot's `x-retrieved` is the date of its oldest cached item, so the "stale loses first" rule stays honest. A fetch that throws writes nothing.
 
+## Single-file output
+
+Every build gives a page that needs no server and no network: `build.js` embeds the spec and all rows as JSON in the template, with inline CSS and JS. Open it from disk, mail it, or host it as a static file.
+
+```mermaid
+flowchart LR
+  NET["network"] -->|"fetch.js --precache"| CACHE[(".cache/")]
+  CACHE -->|"fetch.js --offline"| SNAP[("data/name.json")]
+  SNAP --> MG["merge.js datapackage.json out.html<br/>--manage manage.html"]
+  MG --> PAGE["out.html<br/>rows + provenance inside"]
+  MG --> MANP["manage.html<br/>(second self-contained file)"]
+  PAGE -.->|"only if config.source is set"| LIVE["fetches live rows when opened;<br/>built-in rows stay as the fallback"]
+```
+
+- **Fully static (the default):** leave `config.source` out. Everything the page shows is in the file.
+- **From the cache, offline:** `fetch.js --offline` builds each snapshot from `.cache/` with no network, then `merge.js` writes the page from the snapshots.
+- **With run-time data:** set `config.source` and the page also fetches when it opens. The embedded rows are still there as the snapshot shown if the fetch fails, so the file never opens empty.
+- **Data management page:** `--manage manage.html` writes a second self-contained file, linked both ways with the table page. It is a read-only report: to change a source, edit its resource in `datapackage.json` and rebuild.
+
 ## In the browser
 
 ```mermaid
