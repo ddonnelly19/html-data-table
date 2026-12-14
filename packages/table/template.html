@@ -197,7 +197,7 @@ header{padding:0 0 6px}
 #t td,#t th{white-space:normal;overflow-wrap:break-word;padding:3px 5px}
 #t a{color:inherit;text-decoration:none}
 }
-a.ref{color:var(--acc)}
+a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);outline-offset:1px;border-radius:2px}
 </style>
 </head>
 <body>
@@ -277,9 +277,11 @@ const cellVals=(c,d)=>{const L=listOf(c,d);return L?(L.length?[...new Set(L.map(
 const sortVal=(c,d)=>{const L=listOf(c,d);return L?(L.length?L[0].v:null):d[c.k]};
 const listJson=L=>L.map(x=>x.url||x.note?Object.assign({name:x.v},x.url?{url:x.url}:{},x.note?{note:x.note}:{}):x.v);
 const itemsTip=(c,d)=>{const L=listOf(c,d);return L&&L.length?L.length+(L.length===1?" item: ":" items: ")+cellText(c,d):""};
+// an item with an http(s) url is its own link (new tab, rel=noopener); other addresses show as plain text
+const itemHtml=x=>/^https?:\/\//i.test(x.url||"")?`<a class="ref" href="${esc(x.url)}" target="_blank" rel="noopener"${x.note?` title="${esc(x.note)}"`:""}>${esc(x.v)}</a>`:esc(x.v);
 function listHtml(c,d,all,inline){const L=listOf(c,d)||[];if(!L.length)return '<span style="color:var(--mute)">—</span>';const n=all?L.length:listMax(c);
- if(inline)return esc(L.slice(0,n).map(x=>x.v).join(", "))+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"");  // virtual rows: one line
- return `<div class="lw"><ul class="lst">${L.slice(0,n).map(x=>`<li>${esc(x.v)}${all&&x.note?` <span class="dnote">(${esc(x.note)})</span>`:""}</li>`).join("")}</ul>`+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"")+"</div>"}
+ if(inline)return L.slice(0,n).map(itemHtml).join(", ")+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"");  // virtual rows: one line
+ return `<div class="lw"><ul class="lst">${L.slice(0,n).map(x=>`<li>${itemHtml(x)}${all&&x.note?` <span class="dnote">(${esc(x.note)})</span>`:""}</li>`).join("")}</ul>`+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"")+"</div>"}
 const DEFAULT_ORDER=COLS.map(c=>c.k);
 // Column tags. Spec tags: COLS[i].tags (+ optional CONFIG.tags {name: {tip, color}}). User tags: {name: [keys]}, saved per table and carried in views and the URL.
 const CK=new Set(DEFAULT_ORDER);

@@ -5,6 +5,7 @@ When the template or skill changes in a release, raise the version in `.claude-p
 ## Unreleased
 
 ### Added
+- Item links: a list item with an `http(s)` `url` (`{v, url, note}`) shows as its own link, in the table, cards, details panel, compare view and virtual rows (new tab, `rel=noopener`, the note as its tooltip, a visible focus ring); other addresses stay plain text and `validate.js` warns about them. A column's `link` field works as before. JSON export already kept `{name, url}`; covered by `selftest-list.js` (#62).
 - Parent rows: `config.parentCol` (a data field holding the `keyCol` value of a row's parent) nests children under their parent, indented, with an arrow and a child count on the parent. Sort orders the parents and keeps each family together, children sorted the same way; a matching child keeps its parents in view, dimmed as context (open even when the default is closed); a row whose parent is missing is a top-level row. The arrow, ArrowRight/ArrowLeft on a focused row and a "Show children" box (`childLabel`; `childrenOpen: false` to start closed) open and close groups; view links and named views carry the state. Works with cards, details, compare and virtual rows; CSV, JSON and Markdown exports hold every matching row, also under closed parents, with a Parent column. `validate.js` checks the settings, warns about parents that are not rows and rejects loops; covered by `selftest-tree.js` (#63).
 
 ## 1.11.0 (2026-12-14)
