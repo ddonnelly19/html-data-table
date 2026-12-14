@@ -80,7 +80,7 @@ function validate(spec,rows){
       if(!isObj(r)){err(at+': must be an object');return}
       for(const c of num){const v=r[c.k];if(!(v==null||v==='—'||(typeof v==='number'&&isFinite(v))))err(`${at}: ${c.k} must be a number or null, got ${JSON.stringify(v)}`)}
       const item=(/** @type {any} */ x)=>isStr(x)||typeof x==='number'||(isObj(x)&&(isStr(x.v)||typeof x.v==='number')&&(x.url==null||isStr(x.url))&&(x.note==null||isStr(x.note)));
-      for(const c of lists){const v=r[c.k];if(!(v==null||isStr(v)||typeof v==='number'||(Array.isArray(v)&&v.every(item))))err(`${at}: ${c.k} must be a list of strings or {v, url, note}, got ${JSON.stringify(v)}`)}
+      for(const c of lists){const v=r[c.k];if(Array.isArray(v))for(const x of v)if(isObj(x)&&isStr(x.url)&&!/^https?:\/\//i.test(x.url))W.push(`${c.k}: item "${x.v}" has a url that is not an http(s) address; it shows as plain text`);if(!(v==null||isStr(v)||typeof v==='number'||(Array.isArray(v)&&v.every(item))))err(`${at}: ${c.k} must be a list of strings or {v, url, note}, got ${JSON.stringify(v)}`)}
       for(const c of src){const v=r[c.k];if(v!=null&&!(Array.isArray(v)&&v.every(s=>isObj(s)&&isStr(s.n))))err(`${at}: ${c.k} must be a list of {n, u}`)}
       if(r.dis!=null){if(!isObj(r.dis)||!Object.values(r.dis).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&'s' in x)))err(at+': dis must be {column: [{s, v}]}');
         else for(const k in r.dis)if(keys.size&&!keys.has(k))W.push(`${at}: dis.${k} is not a column`)}

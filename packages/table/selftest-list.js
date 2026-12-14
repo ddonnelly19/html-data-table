@@ -121,6 +121,28 @@ let mergedFile;
  const vv=await p2.evaluate(()=>{const i=COLS.findIndex((/** @type {any} */ c)=>c.k==='spots');const td=document.querySelector('#t tbody tr[data-k="Vitello"]').children[i];const hs=[...document.querySelectorAll('#t tbody tr[data-k]')].map((/** @type {any} */ r)=>Math.round(r.getBoundingClientRect().height));return {virt:virtNow,text:td.textContent,same:new Set(hs).size===1}});
  ok('virtual rows: items inline on one line',vv.virt&&vv.text==='Little Havana, Vice Beach +3 more'&&vv.same,vv.text);
  await p2.close();
+ // item links (#62): each item with an http(s) url is its own link; other addresses stay text
+ {const lr=[{name:'Vitello',spots:[{v:'Little Havana',url:'https://example.com/lh',note:'day'},'Vice Beach',{v:'Ocean Beach',url:'https://example.com/ocean'},{v:'Bad',url:'javascript:alert(1)'}],sellers:[],n:1},{name:'Plain',spots:['Dock'],sellers:[],n:0}];
+  const lf=path.join(dir,'links.html');fs.writeFileSync(lf,build(spec({}),lr));
+  const vl=validate(spec({}),lr);ok('validate: a url that is not http(s) is a warning',vl.warnings.some((/** @type {any} */ w)=>/not an http/.test(w)),vl.warnings.join('; '));
+  const p3=await ctx.newPage();p3.on('pageerror',(/** @type {any} */ e)=>errs.push(e.message));await p3.goto(url.pathToFileURL(lf).href);
+  const li=()=>p3.evaluate(()=>{const i=COLS.findIndex((/** @type {any} */ c)=>c.k==='spots');return [...document.querySelector('#t tbody tr[data-k="Vitello"]').children[i].querySelectorAll('li')].map((/** @type {any} */ l)=>{const a=l.querySelector('a');return {t:l.textContent,href:a&&a.getAttribute('href'),target:a&&a.target,rel:a&&a.rel}})});
+  let L=await li();
+  ok('item with a url is a link (new tab, noopener); items without one are text',L[0].href==='https://example.com/lh'&&L[0].target==='_blank'&&L[0].rel==='noopener'&&L[1].href===null,JSON.stringify(L));
+  ok('a javascript: address is not made a link',L.length===2&&!/Bad/.test(L.map((/** @type {any} */ x)=>x.t).join()),JSON.stringify(L.map((/** @type {any} */ x)=>x.t)));
+  await p3.click('#t tbody tr[data-k="Plain"] td:nth-child(1)');await p3.waitForTimeout(150);await p3.keyboard.press('Escape');
+  const pg=p3.context().waitForEvent('page');await p3.click('#t tbody tr[data-k="Vitello"] a.ref');const np=await pg;await np.close();
+  ok('clicking an item link opens it without opening the details panel',!await p3.evaluate(()=>document.getElementById('detail').classList.contains('open')));
+  await p3.keyboard.press('Tab');await p3.focus('#t tbody tr[data-k="Vitello"] a.ref');
+  ok('item links take focus from the keyboard and show a focus ring',await p3.evaluate(()=>document.activeElement.matches('a.ref:focus-visible')&&getComputedStyle(document.activeElement).outlineStyle!=='none'));
+  await p3.evaluate(()=>{openDetail('Vitello')});await p3.waitForTimeout(200);
+  ok('details panel links the items too',await p3.evaluate(()=>document.querySelectorAll('#detail li a[href]').length===2));
+  await p3.evaluate(()=>{document.getElementById('disp').open=true});await p3.selectOption('#layoutsel','cards');await p3.waitForTimeout(200);
+  ok('cards link the items too',await p3.evaluate(()=>document.querySelectorAll('#t tbody tr[data-k="Vitello"] li a[href]').length===2));
+  await p3.close();
+  const lv=path.join(dir,'links-virtual.html');fs.writeFileSync(lv,build(spec({virtual:true}),lr));const p4=await ctx.newPage();await p4.goto(url.pathToFileURL(lv).href);
+  ok('virtual rows: inline items are links too',await p4.evaluate(()=>{const i=COLS.findIndex((/** @type {any} */ c)=>c.k==='spots');const td=document.querySelector('#t tbody tr[data-k="Vitello"]').children[i];return virtNow&&td.querySelectorAll('a[href]').length===1&&/^Little Havana, Vice Beach/.test(td.textContent)}));
+  await p4.close()}
  // a merged union list in the page: the cell, and the Source values view says why
  await p.goto(url.pathToFileURL(mergedFile).href);
  ok('merged list cell shows the combined items',/Beach.*Dock/.test(await p.evaluate(()=>document.querySelector('#t tbody tr[data-k="x"]').children[COLS.findIndex((/** @type {any} */ c)=>c.k==='loc')].innerText.replace(/\s+/g,' '))));
