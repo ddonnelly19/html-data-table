@@ -121,6 +121,9 @@ ok('mapping errors are listed',throws(()=>{const m=base();m.resources[0]['x-map'
 const v=validate({title:'t',config:{idCols:['a','zz']},cols:[{k:'a',l:'A',n:1},{k:'a',l:'B'}]},[{a:'5'},{a:null,claims:{a:[{value:1,rank:'best',refs:[]}]}}]);
 ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.errors.some(e=>/"zz" is not a column/.test(e))&&v.errors.some(e=>/row 0.*a must be a number/.test(e))&&v.errors.some(e=>/row 1.*claims/.test(e)),v.errors.join('; '));
 
+const vt=validate({title:'t',config:{idCols:['a'],toggles:[{label:'ok',filter:{col:'a',present:true},columns:['a']},{label:'x',filter:{col:'a'}},{label:'y',columns:['zz']},{label:'z',filter:{match:'1'}}]},cols:[{k:'a',l:'A',sel:1}]},[{a:'5'}]);
+ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\].filter: give a match/.test(e))&&vt.errors.some(e=>/toggles\[3\].filter: needs a col/.test(e))&&vt.warnings.some(e=>/toggles\[2\].columns: "zz"/.test(e))&&!vt.errors.some(e=>/toggles\[0\]/.test(e)),vt.errors.concat(vt.warnings).join('; '));
+
 // in the page: statements in the details panel, per-column shown source in the tooltip
 (async()=>{
  const pw=require('playwright');
