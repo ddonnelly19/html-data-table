@@ -32,6 +32,9 @@ function validate(spec,rows){
     if(c.badge!=null&&!(isObj(c.badge)&&isStr(c.badge.t)))E.push(at+': badge must be {t, tip}');
     if(c.n&&c.sel)W.push(at+': n and sel together; numbers get range filters, not a choice list');
     if(c.list&&(c.n||c.money||c.heat||c.bool||c.src))E.push(at+': list (several values per cell) cannot also be a number, yes/no or source-links column');
+    if(c.img&&(c.n||c.sel||c.list||c.src||c.money||c.bool||c.heat))E.push(at+': img (a thumbnail of an image address) cannot also be a number, choice, list, yes/no or source-links column');
+    if(c.alt!=null&&!isStr(c.alt))E.push(at+': alt must be the name of a data field holding the alt text');
+    for(const k of['imgW','imgH'])if(c[k]!=null&&!(Number.isInteger(c[k])&&c[k]>0))E.push(at+': '+k+' must be a whole number of pixels above 0');
     if(c.listMax!=null&&!(Number.isInteger(c.listMax)&&c.listMax>0))E.push(at+': listMax must be a whole number above 0 (items shown in the table)');
   });
   if(isObj(cfg)){
@@ -74,6 +77,7 @@ function validate(spec,rows){
   else{
     const num=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.n&&!c.src&&!c.list):[],lists=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.list):[],src=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.src):[];
     const ids=isObj(cfg)&&Array.isArray(cfg.idCols)?cfg.idCols:[];
+    const imgs=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.img):[];
     let shown=0;const err=(/** @type {string} */ m)=>{if(shown++<20)E.push(m)};
     rows.forEach((r,i)=>{
       const at=`row ${i}`+(isObj(r)&&ids.length?' ('+ids.map((/** @type {string} */ k)=>r[k]).join(', ')+')':'');
@@ -81,6 +85,7 @@ function validate(spec,rows){
       for(const c of num){const v=r[c.k];if(!(v==null||v==='—'||(typeof v==='number'&&isFinite(v))))err(`${at}: ${c.k} must be a number or null, got ${JSON.stringify(v)}`)}
       const item=(/** @type {any} */ x)=>isStr(x)||typeof x==='number'||(isObj(x)&&(isStr(x.v)||typeof x.v==='number')&&(x.url==null||isStr(x.url))&&(x.note==null||isStr(x.note)));
       for(const c of lists){const v=r[c.k];if(Array.isArray(v))for(const x of v)if(isObj(x)&&isStr(x.url)&&!/^https?:\/\//i.test(x.url))W.push(`${c.k}: item "${x.v}" has a url that is not an http(s) address; it shows as plain text`);if(!(v==null||isStr(v)||typeof v==='number'||(Array.isArray(v)&&v.every(item))))err(`${at}: ${c.k} must be a list of strings or {v, url, note}, got ${JSON.stringify(v)}`)}
+      for(const c of imgs){const v=r[c.k];if(!(v==null||isStr(v)))err(`${at}: ${c.k} must be an image address (text) or null, got ${JSON.stringify(v)}`);else if(isStr(v)&&v&&v!=='—'&&/^[a-z][a-z0-9+.-]*:/i.test(v)&&!/^(https?:|data:image\/)/i.test(v))W.push(`${at}: ${c.k} is not an http(s) or data:image address; it shows as "No image"`)}
       for(const c of src){const v=r[c.k];if(v!=null&&!(Array.isArray(v)&&v.every(s=>isObj(s)&&isStr(s.n))))err(`${at}: ${c.k} must be a list of {n, u}`)}
       if(r.dis!=null){if(!isObj(r.dis)||!Object.values(r.dis).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&'s' in x)))err(at+': dis must be {column: [{s, v}]}');
         else for(const k in r.dis)if(keys.size&&!keys.has(k))W.push(`${at}: dis.${k} is not a column`)}
