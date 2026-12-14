@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <style>
-:root{color-scheme:light;--bg:#f7f7f8;--card:#fff;--ink:#1d1d22;--mute:#6b6b76;--line:#e3e3e8;--acc:#d6336c;--head:#fafafb;--dis:#9c36b5;--good:#2b7a3b;--warn:#c2410c;--bad:#c92a2a}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#141418;--card:#1c1c22;--ink:#ececf1;--mute:#9a9aa6;--line:#2e2e37;--acc:#f06595;--head:#22222a;--dis:#da77f2;--good:#69db7c;--warn:#ff922b;--bad:#ff6b6b}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#141418;--card:#1c1c22;--ink:#ececf1;--mute:#9a9aa6;--line:#2e2e37;--acc:#f06595;--head:#22222a;--dis:#da77f2;--good:#69db7c;--warn:#ff922b;--bad:#ff6b6b}
+:root{color-scheme:light;--bg:#f7f7f8;--card:#fff;--ink:#1d1d22;--mute:#6b6b76;--line:#e3e3e8;--acc:#c2255c;--head:#fafafb;--dis:#862e9c;--good:#2b7a3b;--warn:#c2410c;--bad:#c92a2a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#141418;--card:#1c1c22;--ink:#ececf1;--mute:#9a9aa6;--line:#2e2e37;--acc:#f06595;--head:#22222a;--dis:#e599f7;--good:#69db7c;--warn:#ff922b;--bad:#ff6b6b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141418;--card:#1c1c22;--ink:#ececf1;--mute:#9a9aa6;--line:#2e2e37;--acc:#f06595;--head:#22222a;--dis:#e599f7;--good:#69db7c;--warn:#ff922b;--bad:#ff6b6b}
 *{box-sizing:border-box}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #t tbody tr:focus-visible,#t thead th:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -61,7 +61,7 @@ td a{color:var(--acc);text-decoration:none}
 .tagb.part button[data-t]{background:color-mix(in srgb,var(--acc) 7%,var(--card))}
 .tagb.on{border-color:var(--acc)}.tagb.on button[data-t]{background:color-mix(in srgb,var(--acc) 16%,var(--card))}
 .tagb.user{border-style:dashed}.tagb.over{border-style:dotted}.tagb .tov{color:var(--acc);font-weight:600}.tagb.edit{box-shadow:0 0 0 2px var(--acc)}
-.tagb .cnt{color:var(--mute);font-size:11px}
+.tagb .cnt{color:var(--mute);font-size:11px}.tagb.on .cnt,.tagb.part .cnt{color:inherit}  /* --mute is too faint on the tinted background of an active tag */
 .tnew{display:inline-flex;gap:4px}
 .tnew input,.tnew button,.cpedit button{font:inherit;font-size:12px;padding:2px 8px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--ink)}
 .tnew input{width:110px}.tnew button,.cpedit button{cursor:pointer}

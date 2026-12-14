@@ -2,6 +2,14 @@
  "title": "Planets of the Solar System",
  "subtitle": "{count} bodies from the NASA Planetary Fact Sheet (example table for the html-data-table template).",
  "notes": "<b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.",
+ "links": [
+  {
+   "href": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/",
+   "text": "NASA fact sheet",
+   "tip": "The source of every value in this table",
+   "newTab": true
+  }
+ ],
  "config": {
   "key": "planets",
   "idCols": [
