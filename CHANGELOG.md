@@ -2,6 +2,12 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
+## 1.7.1 (2026-12-14)
+
+### Fixed
+- Contrast (WCAG AA) failures found on a large multi-source table (#88): source-disagreement text (`--dis`) is darker in the light theme (#862e9c) and lighter in the dark theme (#e599f7), so it stays at 4.5:1 or more over every heat tint; the accent (`--acc`) is darker in the light theme (#c2255c), which fixes the header link buttons such as **Data management**; a column tag's count stays readable when the tag is active in the column picker.
+- Self-test: the accessibility audit also covers disagreement cells over every heat band in both themes and the column picker with a tag shown. The planets example has a header link.
+
 ## 1.7.0 (2026-12-13)
 
 ### Changed
