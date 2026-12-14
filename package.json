@@ -9,7 +9,10 @@
     "./build.js": "./packages/table/build.js",
     "./manage.js": "./packages/table/manage.js",
     "./package.json": "./package.json",
-    "./extract.js": "./packages/extract/index.js"
+    "./extract.js": {
+      "types": "./packages/extract/index.d.ts",
+      "default": "./packages/extract/index.js"
+    }
   },
   "description": "Single-file HTML data table template, build script and self-test",
   "scripts": {
