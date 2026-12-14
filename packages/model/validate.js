@@ -1,17 +1,20 @@
 // Checks a spec and its rows before build.js fills the template. Returns {errors, warnings} (lists of strings).
 // The shapes are documented in SKILL.md and docs/data-model.md.
+/** @param {any} v @returns {boolean} */
 const isObj=v=>v!=null&&typeof v==='object'&&!Array.isArray(v);
+/** @param {any} v @returns {v is string} */
 const isStr=v=>typeof v==='string';
 const DATE=/^\d{4}-\d{2}-\d{2}/,RANKS=['preferred','normal','deprecated'];
 
+/** @param {any} spec @param {any} rows @returns {{errors:string[], warnings:string[]}} */
 function validate(spec,rows){
-  const E=[],W=[];
+  const E=/** @type {string[]} */ ([]),W=/** @type {string[]} */ ([]);
   if(!isObj(spec))return{errors:['spec: must be a JSON object'],warnings:W};
   if(!isStr(spec.title))E.push('spec.title: a string is required');
   for(const k of['subtitle','notes'])if(spec[k]!=null&&!isStr(spec[k]))E.push(`spec.${k}: must be a string`);
-  const cfg=spec.config;
+  /** @type {any} */ const cfg=spec.config;
   if(!isObj(cfg))E.push('spec.config: an object is required');
-  const cols=spec.cols,keys=new Set();
+  const cols=spec.cols,keys=/** @type {Set<string>} */ (new Set());
   if(!Array.isArray(cols)||!cols.length)E.push('spec.cols: a non-empty list of columns is required');
   else cols.forEach((c,i)=>{
     const at=`cols[${i}]`+(isObj(c)&&isStr(c.k)?` (${c.k})`:'');
@@ -44,8 +47,8 @@ function validate(spec,rows){
     if(cfg.status!=null&&!(isObj(cfg.status)&&isStr(cfg.status.col)&&Array.isArray(cfg.status.colors)))E.push('config.status: must be {col, colors: [[regex, color]]}');
     else if(cfg.status)for(const[i,p]of cfg.status.colors.entries()){try{new RegExp(p[0])}catch(e){E.push(`config.status.colors[${i}]: bad regex ${p[0]}`)}}
     if(cfg.toggles!=null&&!Array.isArray(cfg.toggles))E.push('config.toggles: must be a list');
-    else if(cfg.toggles){const known=new Set([...Object.keys(isObj(cfg.tags)?cfg.tags:{}),...Object.keys(isObj(cfg.presets)?cfg.presets:{}),...(Array.isArray(spec.cols)?spec.cols:[]).flatMap(c=>c&&Array.isArray(c.tags)?c.tags:[])]);
-      cfg.toggles.forEach((t,i)=>{const n=t&&(t.tag??t.preset);if(n!=null&&!known.has(n))W.push(`config.toggles[${i}]: "${n}" is not a tag (or preset)`);
+    else if(cfg.toggles){const known=new Set([...Object.keys(isObj(cfg.tags)?cfg.tags:{}),...Object.keys(isObj(cfg.presets)?cfg.presets:{}),...(Array.isArray(spec.cols)?spec.cols:[]).flatMap((/** @type {any} */ c)=>c&&Array.isArray(c.tags)?c.tags:[])]);
+      cfg.toggles.forEach((/** @type {any} */ t,/** @type {number} */ i)=>{const n=t&&(t.tag??t.preset);if(n!=null&&!known.has(n))W.push(`config.toggles[${i}]: "${n}" is not a tag (or preset)`);
         if(t&&t.group!=null&&(!isStr(t.group)||!t.filter))E.push(`config.toggles[${i}].group: must be a name, on a filter toggle`);
         if(t&&t.filter){if(!isObj(t.filter)||!isStr(t.filter.col))E.push(`config.toggles[${i}].filter: needs a col`);else if(t.filter.match==null&&t.filter.present!==true)E.push(`config.toggles[${i}].filter: give a match regex or present: true`)}
         if(t&&t.columns!=null){if(!Array.isArray(t.columns)||!t.columns.every(isStr))E.push(`config.toggles[${i}].columns: must be a list of column keys`);else if(keys.size)for(const k of t.columns)if(!keys.has(k))W.push(`config.toggles[${i}].columns: "${k}" is not a column`);if(t.group!=null)W.push(`config.toggles[${i}]: a grouped toggle only filters; columns is ignored`)}})}
@@ -71,22 +74,22 @@ function validate(spec,rows){
   else{
     const num=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.n&&!c.src&&!c.list):[],lists=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.list):[],src=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.src):[];
     const ids=isObj(cfg)&&Array.isArray(cfg.idCols)?cfg.idCols:[];
-    let shown=0;const err=m=>{if(shown++<20)E.push(m)};
+    let shown=0;const err=(/** @type {string} */ m)=>{if(shown++<20)E.push(m)};
     rows.forEach((r,i)=>{
-      const at=`row ${i}`+(isObj(r)&&ids.length?' ('+ids.map(k=>r[k]).join(', ')+')':'');
+      const at=`row ${i}`+(isObj(r)&&ids.length?' ('+ids.map((/** @type {string} */ k)=>r[k]).join(', ')+')':'');
       if(!isObj(r)){err(at+': must be an object');return}
       for(const c of num){const v=r[c.k];if(!(v==null||v==='—'||(typeof v==='number'&&isFinite(v))))err(`${at}: ${c.k} must be a number or null, got ${JSON.stringify(v)}`)}
-      const item=x=>isStr(x)||typeof x==='number'||(isObj(x)&&(isStr(x.v)||typeof x.v==='number')&&(x.url==null||isStr(x.url))&&(x.note==null||isStr(x.note)));
+      const item=(/** @type {any} */ x)=>isStr(x)||typeof x==='number'||(isObj(x)&&(isStr(x.v)||typeof x.v==='number')&&(x.url==null||isStr(x.url))&&(x.note==null||isStr(x.note)));
       for(const c of lists){const v=r[c.k];if(!(v==null||isStr(v)||typeof v==='number'||(Array.isArray(v)&&v.every(item))))err(`${at}: ${c.k} must be a list of strings or {v, url, note}, got ${JSON.stringify(v)}`)}
       for(const c of src){const v=r[c.k];if(v!=null&&!(Array.isArray(v)&&v.every(s=>isObj(s)&&isStr(s.n))))err(`${at}: ${c.k} must be a list of {n, u}`)}
       if(r.dis!=null){if(!isObj(r.dis)||!Object.values(r.dis).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&'s' in x)))err(at+': dis must be {column: [{s, v}]}');
         else for(const k in r.dis)if(keys.size&&!keys.has(k))W.push(`${at}: dis.${k} is not a column`)}
       if(r.disShown!=null&&!isStr(r.disShown)&&!isObj(r.disShown))err(at+': disShown must be a source name or {column: source}');
-      if(r.claims!=null&&!(isObj(r.claims)&&Object.values(r.claims).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&RANKS.includes(x.rank)&&Array.isArray(x.refs)&&x.refs.every(f=>isObj(f)&&isStr(f.source))))))
+      if(r.claims!=null&&!(isObj(r.claims)&&Object.values(r.claims).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&RANKS.includes(x.rank)&&Array.isArray(x.refs)&&x.refs.every((/** @type {any} */ f)=>isObj(f)&&isStr(f.source))))))
         err(at+': claims must be {column: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}]}]}');
     });
     if(isObj(cfg)&&isStr(cfg.parentCol)&&isStr(cfg.keyCol)){  // parents must be rows, and must not loop
-      const by=new Map(rows.filter(isObj).map(r=>[String(r[cfg.keyCol]),r])),par=r=>{const v=r[cfg.parentCol];return v==null||v===''||v==='—'?null:by.get(String(v))||null};
+      const by=new Map(rows.filter(isObj).map((/** @type {any} */ r)=>[String(r[cfg.keyCol]),r])),par=(/** @type {any} */ r)=>{const v=r[cfg.parentCol];return v==null||v===''||v==='—'?null:by.get(String(v))||null};
       const lost=rows.filter(r=>isObj(r)&&r[cfg.parentCol]!=null&&r[cfg.parentCol]!==''&&r[cfg.parentCol]!=='—'&&!par(r));
       if(lost.length)W.push(`config.parentCol: ${lost.length} row(s) name a parent that is not a row (shown as top-level rows), e.g. ${JSON.stringify(lost[0][cfg.parentCol])}`);
       if(rows.some(r=>{if(!isObj(r))return false;let p=par(r),n=0;while(p&&p!==r&&n++<1000)p=par(p);return p===r}))err('config.parentCol: rows are their own ancestor (a loop in parent links)')}

@@ -1,15 +1,65 @@
 #!/usr/bin/env node
 // Self-test for a page built from template.html. Usage: node selftest.js page.html [--shots dir]
 // Needs Playwright: npm i -D playwright && npx playwright install chromium
-const path=require('path');let pw;try{pw=require('playwright')}catch(e){try{pw=require(process.env.PLAYWRIGHT_PATH||'playwright-core')}catch(_){console.error('Install Playwright: npm i -D playwright && npx playwright install chromium');process.exit(2)}}
+/// <reference types="node" />
+// The p.evaluate callbacks below run inside the page, where these globals and the DOM exist. Declaring them here as any
+// only tells the type checker about them; node never reads them.
+/* eslint-disable no-var */
+/** @type {any[]} */ var DATA;
+/** @type {any[]} */ var COLS;
+/** @type {any} */ var META;
+/** @type {any[]} */ var TOGGLES;
+/** @type {Record<string, any[]>} */ var SPEC_TAGS;
+/** @type {any} */ var CONFIG;
+/** @type {any[]} */ var ID;
+/** @type {Set<any>} */ var hidden;
+/** @type {any[]} */ var sortL;
+/** @type {any} */ var filt;
+/** @type {any} */ var frz;
+/** @type {any} */ var detail;
+/** @type {any} */ var cmpm;
+/** @type {any} */ var cmp;
+/** @type {any} */ var utags;
+/** @type {Set<any>} */ var thide;
+/** @type {(t: any) => any[]} */ var tagCols;
+/** @type {any} */ var tval;
+/** @type {any} */ var tover;
+/** @type {any} */ var tgOn;
+/** @type {any} */ var keys;
+/** @type {any} */ var isProv;
+/** @type {any} */ var drawCols;
+/** @type {any} */ var applyCols;
+/** @type {any} */ var printFit;
+/** @type {any} */ var setTheme;
+/** @type {any} */ var editTag;
+/** @type {() => void} */ var render;
+/** @type {any} */ var axe;
+/** @type {any} */ var h;
+/** @type {any} */ var document;
+/** @type {any} */ var window;
+/** @type {any} */ var location;
+/** @type {any} */ var localStorage;
+/** @type {any} */ var dispatchEvent;
+/** @type {any} */ var Event;
+const path=require('path');/** @type {any} */let pw;try{pw=require('playwright')}catch(e){try{pw=require(process.env.PLAYWRIGHT_PATH||'playwright-core')}catch(_){console.error('Install Playwright: npm i -D playwright && npx playwright install chromium');process.exit(2)}}
 const file=process.argv[2];if(!file){console.error('Usage: node selftest.js page.html [--shots dir]');process.exit(2)}
 const si=process.argv.indexOf('--shots'),shots=si>0?process.argv[si+1]:null;
-const url='file://'+path.resolve(file);let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
+const url='file://'+path.resolve(file);let fails=0;
+/**
+ * @param {string} name
+ * @param {unknown} cond
+ * @param {string} [info]
+ */
+const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 // HDT_BROWSER picks the engine (chromium, firefox, webkit). Only Chromium can make a PDF; the others just fire the print events.
 const ENGINE=process.env.HDT_BROWSER||'chromium';
+/**
+ * @param {import('playwright').Page} p
+ * @param {any} o
+ */
 const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate(()=>{dispatchEvent(new Event('beforeprint'));dispatchEvent(new Event('afterprint'))});return null};
-(async()=>{const b=await pw[ENGINE].launch();const ctx=await b.newContext({viewport:{width:1400,height:850},acceptDownloads:true});const p=await ctx.newPage();
- const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+(async()=>{const b=/** @type {import('playwright').Browser} */(await pw[ENGINE].launch());const ctx=await b.newContext({viewport:{width:1400,height:850},acceptDownloads:true});const p=await ctx.newPage();
+ /** @type {string[]} */const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
  await p.goto(url);await p.evaluate(()=>localStorage.clear());await p.reload();
  const n=await p.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,total:DATA.length,cols:COLS.length}));
  ok('rows render',n.rows===n.total&&n.rows>0,`${n.rows}/${n.total}`);
@@ -77,7 +127,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  // print layout
  await p.fill('#q',term);
  await p.emulateMedia({media:'print'});
- const pr=await p.evaluate(()=>{const v=s=>{const e=document.querySelector(s);return e?getComputedStyle(e):null};const vis=s=>{const e=document.querySelector(s);return !!e&&getComputedStyle(e).display!=='none'};
+ const pr=await p.evaluate(()=>{const v=(/** @type {string} */ s)=>{const e=document.querySelector(s);return e?getComputedStyle(e):/** @type {CSSStyleDeclaration} */(/** @type {unknown} */(null))};const vis=(/** @type {string} */ s)=>{const e=document.querySelector(s);return !!e&&getComputedStyle(e).display!=='none'};
   const bar=[...document.querySelectorAll('.bar>*')].filter(e=>getComputedStyle(e).display!=='none');
   return {barOnlyCount:bar.length===1&&bar[0].id==='count',filterRow:vis('#t thead tr.f'),thPos:v('#t thead tr.h th').position,tfPos:v('#t tfoot td')&&v('#t tfoot td').position,
    thead:v('#t thead').display,wrapOverflow:v('.wrap').overflow,howto:vis('.hint .howto'),title:vis('h1'),chips:vis('#chips button'),bg:v('body').backgroundColor,cmpb:vis('.cmpb')}});
@@ -95,7 +145,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  await p.click('#reset');
  // mobile cards
  const m=await ctx.newPage();await m.setViewportSize({width:390,height:800});m.on('pageerror',e=>errs.push(e.message));await m.goto(url);
- const mo=await m.evaluate(()=>{const tr=document.querySelector('#t tbody tr');const tds=[...tr.children].filter(td=>getComputedStyle(td).display!=='none');const lab=td=>getComputedStyle(td,'::before').content;
+ const mo=await m.evaluate(()=>{const tr=document.querySelector('#t tbody tr');const tds=[...tr.children].filter((/** @type {Element} */ td)=>getComputedStyle(td).display!=='none');const lab=(/** @type {Element} */ td)=>getComputedStyle(td,'::before').content;
   const first=tds.find(td=>td.classList.contains('cid'));const other=tds.find(td=>!td.classList.contains('cid'));
   return {block:getComputedStyle(tr).display==='block',noHScroll:document.documentElement.scrollWidth<=innerWidth,title:!!first,label:other?lab(other)==='"'+COLS.find(c=>c.l===other.dataset.l).l+'"':false,
    stuck:getComputedStyle(document.querySelector('#t thead tr.h th')).position,filterHidden:getComputedStyle(document.querySelector('#t thead tr.f')).display==='none',fbtn:getComputedStyle(document.getElementById('fbtn')).display!=='none',sfoot:getComputedStyle(document.querySelector('#t tfoot')).display==='none',rows:document.querySelectorAll('#t tbody tr').length===DATA.length}});
@@ -148,7 +198,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  ok('density: comfortable restores the height',Math.abs(await rowH()-h0)<1);
  await p.evaluate(()=>localStorage.clear());await p.reload();
  // layout switch: cards on a wide screen, table on a narrow one
- const openDisp=pg=>pg.evaluate(()=>{document.getElementById('disp').open=true});
+ const openDisp=(/** @type {import('playwright').Page} */ pg)=>pg.evaluate(()=>{/** @type {HTMLDetailsElement} */(document.getElementById('disp')).open=true});
  await openDisp(p);await p.selectOption('#layoutsel','cards');
  const lc=await p.evaluate(()=>({cards:document.documentElement.classList.contains('cards'),grid:getComputedStyle(document.querySelector('#t tbody')).display==='grid',cols:getComputedStyle(document.querySelector('#t tbody')).gridTemplateColumns.split(' ').length,label:!!document.querySelector('#t tbody td[data-l]'),fbtn:getComputedStyle(document.getElementById('fbtn')).display!=='none',rows:document.querySelectorAll('#t tbody tr').length===DATA.length,hash:decodeURIComponent(location.hash).includes('"ly":"cards"')}));
  ok('layout: Cards on a wide screen',lc.cards&&lc.grid&&lc.label&&lc.fbtn&&lc.rows,`${lc.cols} columns of cards`);
@@ -192,7 +242,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   const want=await p.evaluate(()=>+document.querySelector('.histpop .hn').textContent);
   await p.click('.histpop .hrow');ok('breakdown: bar filters to that value',await p.evaluate(([i,n])=>(filt[COLS[i].k]||[]).length===1&&window._shown.length===n,[bi,want]));
   await open();await p.click('.histpop .hrow');ok('breakdown: same bar clears the filter',await p.evaluate(i=>!filt[COLS[i].k]&&window._shown.length===DATA.length,bi));
-  ok('breakdown: blank values can be filtered',await p.evaluate(i=>{const k=COLS[i].k,blank=v=>v==null||v===''||v==='—',d=DATA.find(x=>!blank(x[k]));if(!d)return true;const old=d[k],before=DATA.filter(x=>blank(x[k])).length;d[k]=null;filt[k]=['—'];render();const r=window._shown.length===before+1;d[k]=old;delete filt[k];render();return r},bi))}
+  ok('breakdown: blank values can be filtered',await p.evaluate(i=>{const k=COLS[i].k,blank=(/** @type {any} */ v)=>v==null||v===''||v==='—',d=DATA.find(x=>!blank(x[k]));if(!d)return true;const old=d[k],before=DATA.filter(x=>blank(x[k])).length;d[k]=null;filt[k]=['—'];render();const r=window._shown.length===before+1;d[k]=old;delete filt[k];render();return r},bi))}
  await p.click('#reset');await p.mouse.move(5,5);
  // histogram / breakdown without hovering: ↓ on a focused header, tap on touch
  const hi=ni>=0?ni:bi;
@@ -293,7 +343,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  // toggle counts: each filter toggle shows how many rows ticking it would give; OR group: two toggles of one group give the union
  const tc=await p.evaluate(()=>TOGGLES.filter(t=>t.filter).map(t=>[t.i,+document.querySelector(`#toggles input[data-t="${t.i}"]`).parentElement.querySelector('.tcnt').textContent.replace(/,/g,'')]));
  for(const [i,n] of tc){await p.check(`#toggles input[data-t="${i}"]`);await p.waitForTimeout(100);const got=await p.evaluate(()=>window._shown.length);await p.click('#reset');ok(`toggle count ${i} matches the rows it gives`,got===n,`${n} vs ${got}`)}
- const grp=await p.evaluate(()=>{const g={};TOGGLES.filter(t=>t.group).forEach(t=>(g[t.group]=g[t.group]||[]).push(t.i));return Object.values(g).find(x=>x.length>1)});
+ const grp=await p.evaluate(()=>{const g=/** @type {Record<string, any[]>} */({});TOGGLES.filter(t=>t.group).forEach(t=>(g[t.group]=g[t.group]||[]).push(t.i));return Object.values(g).find(x=>x.length>1)});
  if(grp){const [a1,a2]=grp;await p.check(`#toggles input[data-t="${a1}"]`);const n1=await p.evaluate(()=>window._shown.length);await p.check(`#toggles input[data-t="${a2}"]`);
   const both=await p.evaluate(([x,y])=>{const t1=TOGGLES[x],t2=TOGGLES[y];return {n:window._shown.length,want:DATA.filter(d=>tval(t1,d)||tval(t2,d)).length,cnt:+document.querySelector(`#toggles input[data-t="${y}"]`).parentElement.querySelector('.tcnt').textContent}},[a1,a2]);
   ok('OR group: two toggles of one group show rows matching either',both.n===both.want&&both.n>n1,`${n1} -> ${both.n} (want ${both.want})`);
@@ -306,8 +356,8 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  // accessibility audit (axe-core, WCAG 2 A/AA) in light and dark: details panel, compare, columns picker
  let axeSrc=null;try{axeSrc=require('fs').readFileSync(require.resolve('axe-core/axe.min.js',{paths:[process.cwd(),__dirname]}),'utf8')}catch(e){}
  if(!axeSrc)console.log('SKIP accessibility audit (npm i -D axe-core)');
- else{const audit=async name=>{await p.addScriptTag({content:axeSrc});const v=await p.evaluate(async()=>(await axe.run(document,{runOnly:['wcag2a','wcag2aa']})).violations.map(x=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target.join(' ')}`));ok('accessibility '+name,v.length===0,v.slice(0,3).join(' | '))};
-  for(const scheme of ['light','dark']){await p.emulateMedia({colorScheme:scheme});
+ else{const audit=async(/** @type {string} */ name)=>{await p.addScriptTag({content:axeSrc});const v=await p.evaluate(async()=>(await axe.run(document,{runOnly:['wcag2a','wcag2aa']})).violations.map((/** @type {any} */ x)=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target.join(' ')}`));ok('accessibility '+name,v.length===0,v.slice(0,3).join(' | '))};
+  for(const scheme of /** @type {('light'|'dark')[]} */(['light','dark'])){await p.emulateMedia({colorScheme:scheme});
    await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);await audit(scheme+': table + details');await p.keyboard.press('Escape');
    for(const i of [1,2])await p.click(`#t tbody tr:nth-child(${i}) .cmpb`);await p.click('#cmpgo');await audit(scheme+': compare');await p.keyboard.press('Escape');await p.click('#cmpclr');
    await p.click('#colpick summary');await audit(scheme+': columns');
@@ -316,7 +366,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
    await p.keyboard.press('Escape');
    const hc=await p.evaluate(()=>COLS.findIndex(c=>(c.n||c.sel)&&!hidden.has(c.k)));if(hc>=0){await p.focus(`#t thead tr.h th:nth-child(${hc+1})`);await p.keyboard.press('ArrowDown');await audit(scheme+': histogram');await p.keyboard.press('Escape')}}
   // a theme forced against the system setting uses the data-theme rules, not the media query: audit those too
-  for(const [sys,th] of [['light','dark'],['dark','light']]){await p.emulateMedia({colorScheme:sys});await p.evaluate(t=>setTheme(t),th);
+  for(const [sys,th] of /** @type {['light'|'dark','light'|'dark'][]} */([['light','dark'],['dark','light']])){await p.emulateMedia({colorScheme:sys});await p.evaluate(t=>setTheme(t),th);
    const bg=await p.evaluate(()=>getComputedStyle(document.body).backgroundColor);
    ok(`forced ${th} on a ${sys} system: the page really is ${th}`,bg===(th==='dark'?'rgb(20, 20, 24)':'rgb(247, 247, 248)'),bg);
    const name=`forced ${th} on ${sys}`;
@@ -327,10 +377,10 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   await p.evaluate(()=>setTheme('auto'));
   // source-disagreement cells (purple, ≠) over every heat tint: give the first rows one value in each heat band plus a disagreement, audit, restore
   const hk=await p.evaluate(()=>{const c=COLS.find(c=>c.heat&&!hidden.has(c.k));if(!c)return null;const rows=window._shown.slice(0,5);
-   window._heatDis={k:c.k,saved:rows.map(d=>[d,d[c.k],d.dis,d.disShown])};
-   rows.forEach((d,i)=>{const v=+(c.heat*[0.15,0.4,0.57,0.72,0.9][i]).toFixed(2);d[c.k]=v;d.dis=Object.assign({},d.dis,{[c.k]:[{s:'Selftest A',v},{s:'Selftest B',v:v+1}]})});render();return c.k});
-  if(hk)for(const scheme of ['light','dark']){await p.emulateMedia({colorScheme:scheme});await audit(scheme+': disagreement cells over heat tints')}
-  if(hk)await p.evaluate(()=>{const {k,saved}=window._heatDis;saved.forEach(([d,v,dis,ds])=>{d[k]=v;if(dis===undefined)delete d.dis;else d.dis=dis;if(ds===undefined)delete d.disShown;else d.disShown=ds});render()});}
+   window._heatDis={k:c.k,saved:rows.map((/** @type {any} */ d)=>[d,d[c.k],d.dis,d.disShown])};
+   rows.forEach((/** @type {any} */ d,/** @type {number} */ i)=>{const v=+(c.heat*[0.15,0.4,0.57,0.72,0.9][i]).toFixed(2);d[c.k]=v;d.dis=Object.assign({},d.dis,{[c.k]:[{s:'Selftest A',v},{s:'Selftest B',v:v+1}]})});render();return c.k});
+  if(hk)for(const scheme of /** @type {('light'|'dark')[]} */(['light','dark'])){await p.emulateMedia({colorScheme:scheme});await audit(scheme+': disagreement cells over heat tints')}
+  if(hk)await p.evaluate(()=>{const {k,saved}=window._heatDis;saved.forEach((/** @type {any[]} */ [d,v,dis,ds])=>{d[k]=v;if(dis===undefined)delete d.dis;else d.dis=dis;if(ds===undefined)delete d.disShown;else d.disShown=ds});render()});}
  await p.emulateMedia({colorScheme:null});
  ok('no console errors',errs.length===0,errs.slice(0,3).join(' | '));
  await b.close();console.log(fails?`${fails} FAILED`:'ALL PASSED');process.exit(fails?1:0)})();
