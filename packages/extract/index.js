@@ -57,6 +57,17 @@ async function pool(items, worker, { concurrency = 1, delayMs = 0 } = {}) {
   return out;
 }
 
+/** One OData row: drops @odata.* annotations (also prop@odata.type) and turns Decimal / Int64 strings into numbers for the `numeric` fields (an Int64 beyond 2^53 stays a string). */
+function odataRow(r, numeric) {
+  const o = {};
+  for (const [k, v] of Object.entries(r)) {
+    if (k.includes('@odata.')) continue;
+    const s = typeof v === 'string' ? v.trim() : '';
+    o[k] = numeric.has(k) && s !== '' && Number.isFinite(Number(s)) && (!/^-?\d+$/.test(s) || Number.isSafeInteger(Number(s))) ? Number(s) : v;
+  }
+  return o;
+}
+
 /** Reads records from a file saved by hand (a site that blocks scripts): a snapshot file, or a bare JSON array or object. */
 function importFrom(file) {
   const j = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -112,6 +123,48 @@ function createExtractor(opts = {}) {
 
   /** get() that refuses to touch the network in offline mode, so a source that forgot `cached` fails loudly. */
   const netGet = async (url, as, o) => { if (settings.mode === 'offline') throw new Error(`${url}: offline, and this call is not cached`); return get(url, as, o) };
+
+  /**
+   * Reads an OData v4 entity set: GET url with $select, $filter, $orderby and $top, follows @odata.nextLink, and returns the records
+   * with every @odata.* annotation dropped. Each page goes through `cached` (key = page URL, never the headers), so --precache,
+   * --offline and resuming work. opts: {select (array or string), filter, orderby, top, pageSize (Prefer: odata.maxpagesize),
+   * maxPages (default 1000; more throws, so a truncated table is never saved quietly), headers (credentials: sent, never cached or
+   * saved), source (cache folder, default 'odata'), schema (an odataSpec result or its fields: Decimal and Int64 that arrive as
+   * strings become numbers)}.
+   */
+  async function odata(url, o = {}) {
+    const list = v => encodeURIComponent(Array.isArray(v) ? v.join(',') : v).replace(/%2C/g, ',');
+    const q = [];
+    if (o.select) q.push('$select=' + list(o.select));
+    if (o.filter) q.push('$filter=' + encodeURIComponent(o.filter));
+    if (o.orderby) q.push('$orderby=' + list(o.orderby));
+    if (o.top != null) q.push('$top=' + Number(o.top));
+    let next = q.length ? url + (url.includes('?') ? '&' : '?') + q.join('&') : url;
+    const headers = { Accept: 'application/json', ...(o.pageSize ? { Prefer: 'odata.maxpagesize=' + o.pageSize } : {}), ...o.headers };
+    const fields = (o.schema && (o.schema.schema ? o.schema.schema.fields : o.schema.fields || o.schema)) || [];
+    const numeric = new Set(fields.filter(f => f.type === 'number' || f.type === 'integer').map(f => f.name));
+    const maxPages = o.maxPages || 1000, out = [];
+    for (let page = 1; next; page++) {
+      if (page > maxPages) throw new Error(`${url}: more than ${maxPages} pages (raise maxPages)`);
+      const at = next;
+      const got = await cached(o.source || 'odata', at, async () => {
+        const j = await netGet(at, 'json', { headers });
+        if (!j || !Array.isArray(j.value)) throw new Error(`${at}: no "value" array in the response`);
+        const nl = j['@odata.nextLink'];
+        return { rows: j.value.map(r => odataRow(r, numeric)), next: nl ? new URL(nl, at).href : null };
+      });
+      out.push(...got.rows);
+      if (o.top != null && out.length >= o.top) return out.slice(0, o.top);
+      next = got.next;
+    }
+    return out;
+  }
+  /** Table Schema fields for an entity type from $metadata (CSDL), through schema-from.js. url: the service root or the $metadata URL. opts: {entity, headers, source}. */
+  async function odataSpec(url, o = {}) {
+    const meta = /\$metadata$/.test(url) ? url : url.replace(/\/+$/, '') + '/$metadata';
+    const xml = await cached(o.source || 'odata', meta, () => netGet(meta, 'text', { headers: { Accept: 'application/xml', ...o.headers } }));
+    return require('../model/schema-from.js').schemaFrom(xml, { format: 'csdl', entity: o.entity });
+  }
 
   /**
    * Runs one fetch, saves data/<name>.json and records how it was fetched.
@@ -176,7 +229,7 @@ function createExtractor(opts = {}) {
     }
   }
 
-  return { save, cached, run, get: netGet, pool, importFrom, date, dir, dataDir, packageFile, cacheDir, settings };
+  return { save, cached, run, odata, odataSpec, get: netGet, pool, importFrom, date, dir, dataDir, packageFile, cacheDir, settings };
 }
 
 module.exports = { createExtractor, get, pool, importFrom, date, commit, duration };

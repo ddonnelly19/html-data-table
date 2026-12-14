@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
+## Unreleased
+
+### Added
+- `ex.odata(url, opts)` and `ex.odataSpec(url, opts)` in `packages/extract`: an OData v4 entity set as a fetch function (`$select`, `$filter`, `$orderby`, `$top`, `@odata.nextLink`, a page cap, `@odata.*` dropped, Decimal and Int64 strings to numbers when a schema is given), and the columns from `$metadata` through `schema-from.js`. Every page goes through `cached`, so `--precache` and `--offline` work; credentials in `headers` never reach the cache or the snapshot. Types in `index.d.ts`; covered by `selftest-extract.js` against a mock service (#111).
+
 ## 1.10.0 (2026-12-14)
 
 ### Added

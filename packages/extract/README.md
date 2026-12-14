@@ -47,6 +47,22 @@ Without flags a run uses cached items and fetches the missing ones. Add `.cache/
 
 The snapshot is only as fresh as its oldest item, so with cached items `x-retrieved` is the date of the oldest one (survivorship's stale-loses-first rule reads it), and `x-fetch.cache` records `{fresh, cached, oldest}`: how many items came from the network in this run, how many from the cache, and the oldest fetch time.
 
+## OData v4 sources
+
+An OData service is one more source. `ex.odata(url, opts)` reads an entity set and follows `@odata.nextLink` (relative links too), and each page goes through `cached` (key = page URL), so the snapshot gets `x-fetch`, `--precache` and `--offline` like any other source:
+
+```js
+const spec = await ex.odataSpec("https://example.org/odata", { entity: "Orders" });   // $metadata -> Table Schema fields
+ex.save("orders", { method: "GET Orders", endpoints: [url], arguments: { orderby: "ID" } },
+  () => ex.odata(url, { select: ["ID", "Name", "Total"], orderby: "ID", pageSize: 500, schema: spec, headers: { Authorization: "Bearer " + process.env.ODATA_TOKEN } }));
+```
+
+- Options: `select`, `filter`, `orderby`, `top` (stops paging at that many rows), `pageSize` (`Prefer: odata.maxpagesize`), `maxPages` (default 1000; more throws, so a cut-off table is never saved), `headers`, `source` (cache folder, default `odata`), `schema`.
+- Records: `@odata.*` annotations (`@odata.etag`, `Prop@odata.type`) are dropped; Edm.Date and DateTimeOffset arrive as ISO strings and stay as they are; `Collection(...)` stays an array. With `schema` (the `odataSpec` result), Decimal and Int64 values that arrive as strings in number or integer fields become numbers; an Int64 beyond 2^53 stays a string. Without `schema` the service's values are kept as sent.
+- `odataSpec(url, {entity})` reads `$metadata` (the service root or the `$metadata` URL) through `schema-from.js` and returns `{name, title, schema: {fields, primaryKey}, notes}`. It is cached too. Write the fields into `datapackage.json` once; it is not part of every fetch.
+- Credentials go in `headers`: they are sent, never put in the cache key, the cache or the snapshot. Pass them from the environment, and give `save` the URL without credentials as the endpoint.
+- Not here: OData in the browser, and column filters turned into `$filter` (a follow-up on the run-time loader).
+
 ## Helpers
 
 | | |
@@ -54,7 +70,8 @@ The snapshot is only as fresh as its oldest item, so with cached items `x-retrie
 | `get(url, "json" \| "text", {headers, retries, delayMs})` | GET with retries on 429, 5xx and network errors (growing wait); any other status fails at once. Headers can carry credentials, so use it in scripts, never in a page |
 | `pool(items, worker, {concurrency, delayMs})` | worker per item, at most `concurrency` at once, `delayMs` after each call, results in item order; the first error stops new work |
 | `importFrom(file)` | records from a file saved by hand (a site that blocks scripts): a snapshot file or a bare JSON array. Pass its `retrieved` and `endpoints` on to `save` so the date stays the file's own |
+| `odata(url, opts)`, `odataSpec(url, opts)` | an OData v4 entity set as records, and its columns from `$metadata` (above) |
 | `cached(source, key, fn)` | one item through the cache (above) |
 | `run(sources, argv)` | command line: `script [name ...] [--from file] [--precache \| --offline] [--refresh] [--max-age 7d]`. Runs the named sources (all when none), one failing does not stop the rest and sets `exitCode` 1 |
 
-Checked by [selftest-extract.js](selftest-extract.js) (`npm test`): retries, pool limits, the snapshot and `x-fetch` write-back, an import, the command line, and that `merge.js` reads the result.
+Checked by [selftest-extract.js](selftest-extract.js) (`npm test`): retries, pool limits, the snapshot and `x-fetch` write-back, an import, OData paging, annotations, types and offline mode against a mock service, the command line, and that `merge.js` reads the result.
