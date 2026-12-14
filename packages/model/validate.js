@@ -35,6 +35,9 @@ function validate(spec,rows){
     if(!Array.isArray(cfg.idCols)||!cfg.idCols.length)E.push('config.idCols: a non-empty list of column keys is required');
     else for(const k of cfg.idCols)if(keys.size&&!keys.has(k))E.push(`config.idCols: "${k}" is not a column`);
     if(cfg.keyCol!=null&&!isStr(cfg.keyCol))E.push('config.keyCol: must be a data field name');
+    if(cfg.parentCol!=null){if(!isStr(cfg.parentCol))E.push('config.parentCol: must be a data field name');else if(!isStr(cfg.keyCol))E.push('config.parentCol: needs config.keyCol, the unique data field its values refer to')}
+    if(cfg.childrenOpen!=null&&typeof cfg.childrenOpen!=='boolean')E.push('config.childrenOpen: must be true or false');
+    if(cfg.childLabel!=null&&!isStr(cfg.childLabel))E.push('config.childLabel: must be text');
     if(cfg.presets!=null){if(!isObj(cfg.presets))E.push('config.presets: must be {name: [column keys]}');
       else for(const[n,l]of Object.entries(cfg.presets)){if(!Array.isArray(l))E.push(`config.presets.${n}: must be a list of column keys`);
         else for(const k of l)if(keys.size&&!keys.has(k))W.push(`config.presets.${n}: "${k}" is not a column`)}}
@@ -82,6 +85,11 @@ function validate(spec,rows){
       if(r.claims!=null&&!(isObj(r.claims)&&Object.values(r.claims).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&RANKS.includes(x.rank)&&Array.isArray(x.refs)&&x.refs.every(f=>isObj(f)&&isStr(f.source))))))
         err(at+': claims must be {column: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}]}]}');
     });
+    if(isObj(cfg)&&isStr(cfg.parentCol)&&isStr(cfg.keyCol)){  // parents must be rows, and must not loop
+      const by=new Map(rows.filter(isObj).map(r=>[String(r[cfg.keyCol]),r])),par=r=>{const v=r[cfg.parentCol];return v==null||v===''||v==='—'?null:by.get(String(v))||null};
+      const lost=rows.filter(r=>isObj(r)&&r[cfg.parentCol]!=null&&r[cfg.parentCol]!==''&&r[cfg.parentCol]!=='—'&&!par(r));
+      if(lost.length)W.push(`config.parentCol: ${lost.length} row(s) name a parent that is not a row (shown as top-level rows), e.g. ${JSON.stringify(lost[0][cfg.parentCol])}`);
+      if(rows.some(r=>{if(!isObj(r))return false;let p=par(r),n=0;while(p&&p!==r&&n++<1000)p=par(p);return p===r}))err('config.parentCol: rows are their own ancestor (a loop in parent links)')}
     if(shown>20)E.push(`… and ${shown-20} more row errors`);
   }
   return{errors:E,warnings:[...new Set(W)].slice(0,20)};

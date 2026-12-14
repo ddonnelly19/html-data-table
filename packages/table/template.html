@@ -99,6 +99,8 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 /* details panel */
 #t tbody tr{cursor:pointer}#t tbody tr.sel td{background-color:color-mix(in srgb,var(--acc) 14%,var(--card))!important}
 .cmpb{margin:0 6px 0 0;vertical-align:-2px;cursor:pointer}
+.tw{white-space:nowrap}.tw.tsp{display:inline-block;width:18px}.tgl{font:inherit;font-size:12px;line-height:1;padding:0 6px 0 0;border:0;background:none;color:var(--acc);cursor:pointer}.tgl .kc{color:var(--mute);font-size:11px}
+#t tbody tr.ch td:first-child{box-shadow:inset 3px 0 color-mix(in srgb,var(--acc) 45%,transparent)}#t tbody tr.ctx td{opacity:.7;font-style:italic}
 #detail{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:92vw;background:var(--card);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.18);z-index:40;overflow:auto;transform:translateX(105%);transition:transform .18s}
 #detail.open{transform:none}
 .dhead{display:flex;align-items:flex-start;gap:8px;padding:14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
@@ -219,6 +221,7 @@ a.ref{color:var(--acc)}
 <label>Row density <select id="densesel"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label></div></details>
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
 <label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
+<label id="treelbl" hidden title="Show the rows under each parent row (every parent has its own arrow too)"><input type="checkbox" id="treeon"> <span id="treetxt">Show children</span></label>
 <button id="fbtn" type="button" aria-expanded="false" title="Show the filter fields">Filters</button>
 <button id="pbtn" type="button" aria-pressed="true" title="Show or hide the data status, sources, last checked date, source disagreements and per-value statements">Provenance</button>
 <button id="reset">Clear filters</button>
@@ -248,6 +251,8 @@ const off=c=>hidden.has(c.k)||(noProv&&isProv(c));  // not shown in the table: h
 const statusColor=v=>{for(const [re,col] of (CONFIG.status&&CONFIG.status.colors)||[])if(new RegExp(re).test(v))return col;return "#868e96"};
 const titleOf=d=>[esc(ID.slice(0,2).map(k=>d[k]).join(" ")),esc(ID.slice(2).map(k=>d[k]).join(" "))];
 const badge=c=>c.badge?`<span class="wk" title="${esc(c.badge.tip||"")}">${esc(c.badge.t)}</span>`:"";
+// Parent rows (CONFIG.parentCol): treeOpen is the default for every parent (CONFIG.childrenOpen), treeFlip holds the parents whose state differs from it; TREE maps each shown row to {depth, n (children shown), total, open, ctx}
+const PCOL=CONFIG.parentCol||null,DEF_TREE=CONFIG.childrenOpen!==false;let treeOpen=DEF_TREE;const treeFlip=new Set(),TREE=new Map();
 let sortL=[];const filt={};  // sort keys in order: [[colKey, 1 asc | -1 desc], ...]; empty = identity columns
 const h=document.querySelector("tr.h"),f=document.querySelector("tr.f"),tb=document.querySelector("tbody");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -358,7 +363,7 @@ function drawChips(){const box=document.getElementById("chips");if(!box)return;c
 let virtNow=false,printing=false,rowH=0,vC=1,vCards=false,paintedFrom=0,paintedTo=0,vRaf=0;const VBUF=20,VGAP=8;  // rowH: pixels per row of the table, or per row of cards (card + gap); vC: cards per row
 // A column with link:"<data field>" shows its value as a link when that field holds an address.
 const linked=(c,d,html)=>c.link&&d[c.link]&&d[c.k]!=="—"?`<a class="ref" href="${esc(d[c.link])}" target="_blank" rel="noopener">${html}</a>`:html;
-const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
+const rowHtml=d=>{const m=TREE.get(d);return `<tr data-k="${esc(rowKey(d))}"${m&&(m.depth||m.ctx)?` class="${m.depth?"ch":""}${m.ctx?" ctx":""}"`:""}${m&&m.ctx?' title="Shown for context: a row under it matches the filter"':""}>`+COLS.map(c=>{const v=d[c.k];
   if(c.src)return "<td class=\"srcl\">"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
   if(c.list){const t=itemsTip(c,d);return `<td class="lc"${t?` title="${esc(t)}"`:""}>${listHtml(c,d,cardsNow&&!virtNow,virtNow)}</td>`}
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
@@ -368,14 +373,14 @@ const rowHtml=d=>`<tr data-k="${esc(rowKey(d))}">`+COLS.map(c=>{const v=d[c.k];
   if(c.n)return `<td class="n">${txt}</td>`;
   if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td style="white-space:normal;min-width:260px">${linked(c,d,esc(v))}</td>`;
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
-  return `<td>${linked(c,d,esc(v))}</td>`}).join("")+"</tr>";
+  return `<td>${linked(c,d,esc(v))}</td>`}).join("")+"</tr>"};
 const useVirt=()=>!printing&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
  const show=(c,d)=>{const v=d[c.k],L=listOf(c,d);if(L)return L.length?L.slice(0,listMax(c)).map(x=>x.v).join(", ")+(L.length>listMax(c)?" +"+(L.length-listMax(c))+" more":""):"—";return v==null?"—":c.money?money(c,v):c.n?(c.int?intf(c,v):v.toFixed(c.dec??1)):String(v)};
  return COLS.map((c,ci)=>{if(c.src)return 170;let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
   sm.forEach(d=>{let w=tw(show(c,d),sz+" "+fam);if(c.k===STATUS)w=tw(show(c,d)+" ⓘ","11px "+fam)+16;if(w>m)m=w});
-  return Math.round(Math.min(c.wide?260:240,Math.max(70,m+pad))+(ci===first?24:0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
+  return Math.round(Math.min(c.wide?260:240,Math.max(70,m+pad))+(ci===first?24+(PCOL?30+18*treeDepth():0):0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
 // The scroll box is .wrap for the table, the window for cards. Offset of the first row/card row from the top of the view, and the height of the view.
 const vTop=()=>vCards?Math.max(0,-tb.getBoundingClientRect().top):document.querySelector(".wrap").scrollTop,vView=()=>vCards?innerHeight:document.querySelector(".wrap").clientHeight;
 function paintRows(full){const rows=window._shown,t=document.getElementById("t");virtNow=useVirt();
@@ -421,21 +426,43 @@ function rowPass(d,q,F,skip){if(q&&!COLS.some(c=>!c.src&&cellText(c,d).toLowerCa
  if(!COLS.every(c=>{const e=F[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||cellVals(c,d).some(v=>e.includes(v));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);
   if(c.list&&/^#/.test(e))return numMatch(d[c.k].length,e.slice(1));return cellText(c,d).toLowerCase().includes(e.toLowerCase())}))return false;
  return groupPass(d,skip)}
+// ---- Parent/child rows: children nest under their parent (the row whose keyCol value is in the child's parentCol field) ----
+const parentOf=d=>{if(!PCOL)return null;const v=d[PCOL];if(v==null||v===""||v==="—")return null;const p=BYKEY.get(String(v));return p&&p!==d?p:null};
+let _ak=null;const allKids=()=>{if(!_ak){_ak=new Map();DATA.forEach(d=>{const p=parentOf(d);if(p){const k=rowKey(p);if(!_ak.has(k))_ak.set(k,[]);_ak.get(k).push(d)}})}return _ak};
+let _td=-1;function treeDepth(){if(_td<0){_td=0;DATA.forEach(d=>{let n=0,p=parentOf(d);while(p&&n<50){n++;p=parentOf(p)}if(n>_td)_td=n})}return _td}
+// rows that match, plus their parents (and theirs), so a matching child is never shown without its parent; the added ones are marked ctx
+function withParents(rows){const have=new Set(rows),ctx=new Set(),out=rows.slice();
+ rows.forEach(d=>{let p=parentOf(d),n=0;while(p&&!have.has(p)&&n++<50){have.add(p);ctx.add(p);out.push(p);p=parentOf(p)}});
+ window._ctx=ctx;return out}
+// rows (already sorted) -> {shown: rows in tree order without the rows under a closed parent, all: every row in tree order (context parents left out)}
+function arrange(rows){const ctx=window._ctx||new Set(),inSet=new Set(rows),kids=new Map(),tops=[];TREE.clear();
+ rows.forEach(d=>{const p=parentOf(d);if(p&&inSet.has(p)){const k=rowKey(p);if(!kids.has(k))kids.set(k,[]);kids.get(k).push(d)}else tops.push(d)});
+ const shown=[],all=[],seen=new Set();
+ const walk=(d,depth)=>{if(seen.has(d))return;seen.add(d);const k=rowKey(d),ks=kids.get(k)||[],c=ctx.has(d),open=ks.length&&(treeFlip.has(k)?!(c||treeOpen):(c||treeOpen));
+  TREE.set(d,{depth,n:ks.length,total:(allKids().get(k)||[]).length,open:!!open,ctx:c});shown.push(d);if(!c)all.push(d);
+  ks.forEach(x=>open?walk(x,depth+1):walkQuiet(x,depth+1))};
+ const walkQuiet=(d,depth)=>{if(seen.has(d))return;seen.add(d);const ks=kids.get(rowKey(d))||[];TREE.set(d,{depth,n:ks.length,total:ks.length,open:false,ctx:ctx.has(d)});if(!ctx.has(d))all.push(d);ks.forEach(x=>walkQuiet(x,depth+1))};
+ tops.forEach(d=>walk(d,0));rows.forEach(d=>{if(!seen.has(d))walk(d,0)});  // a cycle in the data: show what is left as top-level rows
+ return {shown,all}}
+function syncTreeBox(){const b=document.getElementById("treeon");if(b){b.parentElement.hidden=!PCOL;b.checked=treeOpen}}
+function toggleParent(k){treeFlip.has(k)?treeFlip.delete(k):treeFlip.add(k);render()}
 function render(){
  const q=document.getElementById("q").value.toLowerCase();
- let rows=DATA.filter(d=>rowPass(d,q,filt,null));
+ let rows=DATA.filter(d=>rowPass(d,q,filt,null));const matched=rows.length;if(PCOL)rows=withParents(rows);
  const mk=x=>x==="—"?"\uffff":x;const dflt=(a,b)=>{for(const k of ID){const r=String(mk(sortVal(COLBY[k],a)??"—")).localeCompare(String(mk(sortVal(COLBY[k],b)??"—")),undefined,{numeric:true});if(r)return r}return 0};
  rows.sort((a,b)=>{for(const [k,dir] of sortL){const sc=COLBY[k],x=sortVal(sc,a),y=sortVal(sc,b);if(x==null||y==null){if(x==null&&y==null)continue;return x==null?1:-1}const r=typeof x==="number"?x-y:String(x).localeCompare(String(y));if(r)return r*dir}return dflt(a,b)});
  [...h.children].forEach((th,i)=>{const c=COLS[i];th.title=thTitle(c);const si=sortL.findIndex(x=>x[0]===c.k);th.innerHTML=esc(c.l)+badge(c)+(si>=0?`<span class="arr">${sortL[si][1]>0?"▲":"▼"}${sortL.length>1?`<sup>${si+1}</sup>`:""}</span>`:!sortL.length&&ID.includes(c.k)?`<span class="arr">▲</span>`:"")});
- window._shown=rows;
+ let exportRows=rows;if(PCOL){const t=arrange(rows);rows=t.shown;exportRows=t.all}
+ window._shown=rows;window._export=exportRows;
  if(typeof buildSummary==="function")buildSummary(rows);
  paintRows(true);
 
- document.getElementById("count").textContent=`Showing ${rows.length} of ${DATA.length}`;
+ document.getElementById("count").textContent=`Showing ${matched} of ${DATA.length}`+(PCOL&&exportRows.length>rows.length?` (${exportRows.length-rows.length} more in closed groups)`:"");syncTreeBox();
  if(typeof applyCols==="function")applyCols();
  drawChips();labelCells();
 }
 document.getElementById("q").oninput=render;
+{const b=document.getElementById("treeon");if(b){if(CONFIG.childLabel)document.getElementById("treetxt").textContent=CONFIG.childLabel;b.onchange=()=>{treeOpen=b.checked;treeFlip.clear();render()}}}
 document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];tgOn.clear();f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
 var hidden=new Set(JSON.parse(localStorage.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
 function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>off(c)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
@@ -479,19 +506,21 @@ if(colsDiv){drawCols();
   else if(t.id==="tdone"){editTag=null;drawCols()}});
  colsDiv.addEventListener("keydown",e=>{if(e.target.id==="tnew"&&e.key==="Enter"){e.preventDefault();addTag()}});
 }
-document.getElementById("csv").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));const q=v=>{const s=v==null?"":String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+// exports hold every matching row, also those under a closed parent, and a Parent column when rows have parents
+const xRows=()=>window._export||window._shown,xCols=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));return PCOL&&!COLS.some(c=>c.k===PCOL)?[...cols,{k:PCOL,l:"Parent"}]:cols};
+document.getElementById("csv").onclick=()=>{const cols=xCols();const q=v=>{const s=v==null?"":String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>s.n+": "+s.u).join("; ");if(c.list)return cellText(c,d);if(c.k===STATUS&&d.note)return v+" ("+d.note+")";return v};
- const lines=[cols.map(c=>q(c.l)).join(","),...window._shown.map(d=>cols.map(c=>q(val(d,c))).join(","))];
+ const lines=[cols.map(c=>q(c.l)).join(","),...xRows().map(d=>cols.map(c=>q(val(d,c))).join(","))];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
-document.getElementById("json").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));
- const out=window._shown.map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):c.list?listJson(v||[]):c.bool&&(v==="Yes"||v==="No")?v==="Yes":(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
+document.getElementById("json").onclick=()=>{const cols=xCols();
+ const out=xRows().map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):c.list?listJson(v||[]):c.bool&&(v==="Yes"||v==="No")?v==="Yes":(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
   // statements: every source value per column, with references (source id and title, record, field, original, retrieved)
   if(d.claims){const N=(META&&META.sourceIds)||{},st={};cols.forEach(c=>{const C=d.claims[c.k];if(Array.isArray(C)&&C.length)st[c.l]=C.map(x=>({...x,refs:(x.refs||[]).map(r=>({...r,sourceTitle:N[r.source]||r.source}))}))});if(Object.keys(st).length)o.Statements=st}
   return o});
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
-document.getElementById("md").onclick=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));const cell=v=>(v==null?"—":String(v)).replace(/\|/g,"\\|").replace(/[\r\n]+/g," ");
+document.getElementById("md").onclick=()=>{const cols=xCols();const cell=v=>(v==null?"—":String(v)).replace(/\|/g,"\\|").replace(/[\r\n]+/g," ");
  const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>"["+s.n+"]("+s.u+")").join(", ");if(c.list)return v.length?cellText(c,d):"—";if(c.money&&v!=null)return money(c,v);if(c.n&&!c.int&&v!=null)return v.toFixed(c.dec??1);return v};
- const lines=["| "+cols.map(c=>cell(c.l)).join(" | ")+" |","| "+cols.map(c=>c.n?"---:":"---").join(" | ")+" |",...window._shown.map(d=>"| "+cols.map(c=>c.src?val(d,c).replace(/\|/g,"\\|"):cell(val(d,c))).join(" | ")+" |")];
+ const lines=["| "+cols.map(c=>cell(c.l)).join(" | ")+" |","| "+cols.map(c=>c.n?"---:":"---").join(" | ")+" |",...xRows().map(d=>"| "+cols.map(c=>c.src?val(d,c).replace(/\|/g,"\\|"):cell(val(d,c))).join(" | ")+" |")];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\n")+"\n"],{type:"text/markdown;charset=utf-8"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".md";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
 ["csv","json","md"].forEach(id=>document.getElementById(id).addEventListener("click",()=>document.getElementById("exp").open=false));
 document.addEventListener("click",e=>{const x=document.getElementById("exp");if(x.open&&!x.contains(e.target))x.open=false});
@@ -529,7 +558,7 @@ const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
- if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];return st}
+ if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
 function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];tgOn.clear();(Array.isArray(st.g)?st.g:[]).forEach(x=>tgOn.add(String(x)));Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
  const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
@@ -541,6 +570,7 @@ function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  frz=st.z??DEF_FRZ;frzSel.value=String(frz);localStorage.setItem(K("freeze"),frz);
  smOn=st.sm!==0;smBox.checked=smOn;localStorage.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
  if(st.ly)setLayout(st.ly);if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);
+ if(PCOL){treeOpen=st.xo==null?DEF_TREE:!!st.xo;treeFlip.clear();(Array.isArray(st.xf)?st.xf:[]).forEach(k=>treeFlip.add(String(k)))}
  closeMS();buildHeader();render()}
 const viewUrl=st=>{const base=location.href.split("#")[0];return Object.keys(st).length?base+"#view="+encodeURIComponent(JSON.stringify(st)):base};
 function syncHash(){const st=getState(),u=viewUrl(st);if(u!==location.href)history.replaceState(null,"",u);const vu=document.getElementById("vurl");if(vu)vu.value=u}
@@ -643,7 +673,14 @@ function markRows(){tb.querySelectorAll("tr[data-k]").forEach(tr=>{const k=tr.da
  cbar.classList.toggle("open",cmp.size>0);if(!cbar.classList.contains("warn"))cbar.querySelector(".cmsg").textContent=`${cmp.size} of ${CMP_MAX} picked to compare`}
 function addCmpBoxes(){const first=COLS.findIndex(c=>!hidden.has(c.k));if(first<0)return;
  tb.querySelectorAll("tr[data-k]").forEach(tr=>{tr.querySelectorAll(".cmpb").forEach(b=>b.remove());const td=tr.children[first];if(!td)return;
-  const b=document.createElement("input");b.type="checkbox";b.className="cmpb";b.title="Pick to compare (up to "+CMP_MAX+")";td.prepend(b)});markRows()}
+  const b=document.createElement("input");b.type="checkbox";b.className="cmpb";b.title="Pick to compare (up to "+CMP_MAX+")";td.prepend(b);
+  const m=PCOL&&TREE.get(BYKEY.get(tr.dataset.k));if(m&&(m.depth||m.n||m.total)){const w=document.createElement("span");w.className="tw";w.style.marginLeft=m.depth*18+"px";
+   if(m.n||m.total){const g=document.createElement("button");g.type="button";g.className="tgl";g.setAttribute("aria-expanded",m.open);const nm=ID.map(k=>BYKEY.get(tr.dataset.k)[k]).join(" ");
+    g.setAttribute("aria-label",(m.open?"Hide":"Show")+" the "+m.n+" row"+(m.n===1?"":"s")+" under "+nm);g.title=(m.open?"Hide":"Show")+" the rows under this one"+(m.total>m.n?" ("+m.n+" of "+m.total+" match the filter)":"");
+    g.innerHTML=(m.open?"▾":"▸")+' <span class="kc">'+(m.n||0)+"</span>";w.append(g)}else w.className+=" tsp";td.prepend(w)}});markRows()}
+tb.addEventListener("click",e=>{const g=e.target.closest(".tgl");if(!g)return;e.stopPropagation();const k=g.closest("tr").dataset.k;toggleParent(k);const n=rowEl(k);const nb=n&&n.querySelector(".tgl");if(nb)nb.focus()},true);
+tb.addEventListener("keydown",e=>{if(!PCOL||(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")||e.ctrlKey||e.metaKey||e.altKey)return;const tr=e.target;if(!tr.matches||!tr.matches("tr[data-k]"))return;
+ const m=TREE.get(BYKEY.get(tr.dataset.k));if(!m||!m.n&&!m.total)return;if(e.key==="ArrowRight"===m.open)return;e.preventDefault();e.stopPropagation();const k=tr.dataset.k;toggleParent(k);const n=rowEl(k);if(n)focusRow(n)});
 document.getElementById("cmpgo").onclick=()=>{drawCmp();cmpModal.classList.add("open")};
 document.getElementById("cmpclr").onclick=()=>{cmp.clear();markRows();if(typeof syncHash==="function")syncHash()};
 cmpModal.addEventListener("click",e=>{if(e.target===cmpModal||e.target.dataset.a==="x")cmpModal.classList.remove("open");
