@@ -3,17 +3,21 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const { createExtractor, get, pool, importFrom } = require('./index.js');
 const { merge } = require('../model/merge.js');
 let bad = 0;
+/** @param {any} c @param {string} m @param {any} [x] */
 const ok = (c, m, x) => { console.log((c ? 'PASS ' : 'FAIL ') + m + (c || x === undefined ? '' : '  ' + JSON.stringify(x))); if (!c) bad++ };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hdt-extract-'));
+/** @param {() => any} f */
 const quiet = async f => { const l = console.log; console.log = () => {}; try { return await f() } finally { console.log = l } };
 
+/** @type {Record<string, number>} */
 let hits = {};
-const srv = http.createServer((q, s) => {
-  hits[q.url] = (hits[q.url] || 0) + 1;
+const srv = http.createServer((/** @type {import('http').IncomingMessage} */ q, /** @type {import('http').ServerResponse} */ s) => {
+  const qurl = /** @type {string} */ (q.url);
+  hits[qurl] = (hits[qurl] || 0) + 1;
   if (q.url === '/flaky') return hits[q.url] < 3 ? (s.statusCode = 503, s.end('busy')) : s.end(JSON.stringify([{ id: 'a', n: 'Alpha' }, { id: 'b', n: 'Beta' }]));
   if (q.url === '/missing') return (s.statusCode = 404, s.end('no'));
   if (q.url === '/auth') return q.headers.authorization === 'Bearer t' ? s.end('{"ok":1}') : (s.statusCode = 401, s.end('no'));
-  const u = new URL(q.url, 'http://x');
+  const u = new URL(qurl, 'http://x');
   if (u.pathname === '/odata/Orders') {
     if (q.headers.authorization !== 'Bearer o') return (s.statusCode = 401, s.end(JSON.stringify({ error: { code: '401', message: 'no token' } })));
     const skip = Number(u.searchParams.get('skip') || 0), top = Number(u.searchParams.get('$top') || 100), size = 2, all = [1, 2, 3, 4, 5].map(n => ({ '@odata.etag': 'W/"' + n + '"', ID: n, Name: 'o' + n, Total: String(n) + '.50', Big: n === 5 ? '9007199254740993' : String(n), 'Date@odata.type': '#Date', Date: '2026-01-0' + n, Tags: ['a', 'b'], Note: u.searchParams.get('$select') || null }));
@@ -28,8 +32,8 @@ const srv = http.createServer((q, s) => {
 });
 
 (async () => {
-  await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  const base = 'http://127.0.0.1:' + srv.address().port;
+  await new Promise(r => srv.listen(0, '127.0.0.1', /** @type {any} */ (r)));
+  const base = 'http://127.0.0.1:' + /** @type {import('net').AddressInfo} */ (srv.address()).port;
 
   // get
   ok((await get(base + '/flaky', 'json', { delayMs: 1 })).length === 2 && hits['/flaky'] === 3, 'get retries a 503 and returns JSON');
@@ -78,24 +82,25 @@ const srv = http.createServer((q, s) => {
 
   const before = fs.readFileSync(path.join(dir, 'data', 'one.json'), 'utf8');
   ok(await ex.save('one', { method: 'm', endpoints: ['u'] }, async () => { throw new Error('down') }).then(() => false, e => e.message === 'down') && fs.readFileSync(path.join(dir, 'data', 'one.json'), 'utf8') === before, 'a failed fetch leaves the snapshot as it was');
-  ok(await ex.save('one', { endpoints: [] }, async () => []).then(() => false, e => /method and at least one endpoint/.test(e.message)), 'save refuses a call without method or endpoint');
+  ok(await ex.save('one', /** @type {any} */ ({ endpoints: [] }), async () => []).then(() => false, e => /method and at least one endpoint/.test(e.message)), 'save refuses a call without method or endpoint');
   ok(await ex.save('one', { method: 'm', endpoints: ['u'] }, async () => null).then(() => false, e => /no records/.test(e.message)), 'save refuses an empty result');
-  ok(await Promise.resolve().then(() => createExtractor({ dir })).then(() => false, e => /agent/.test(e.message)), 'createExtractor needs an agent');
+  ok(await Promise.resolve().then(() => createExtractor(/** @type {any} */ ({ dir }))).then(() => false, e => /agent/.test(e.message)), 'createExtractor needs an agent');
 
   // import a saved file
   const saved = path.join(tmp, 'saved.json');
   fs.writeFileSync(saved, JSON.stringify([{ id: 'c', n: 'Gamma' }]));
-  ok(importFrom(saved).records.length === 1, 'importFrom reads a bare array');
+  ok(/** @type {any[]} */ (importFrom(saved).records).length === 1, 'importFrom reads a bare array');
   fs.writeFileSync(saved, '\uFEFF' + JSON.stringify({ source: 'two', url: 'https://example.org/two', retrieved: '2026-01-02', fetch: {}, records: [{ id: 'c', n: 'Gamma' }, { id: 'd', n: 'Delta' }] }));
-  const im = importFrom(saved);
+  const im = /** @type {{ records: any[], retrieved: string, endpoints: string[] }} */ (importFrom(saved));
   ok(im.records.length === 2 && im.retrieved === '2026-01-02' && im.endpoints[0] === 'https://example.org/two', 'importFrom reads a snapshot file (and a BOM)');
   await quiet(() => ex.save('two', { method: 'import of a file saved in a browser', endpoints: im.endpoints, retrieved: im.retrieved }, async () => im.records));
   const two = JSON.parse(fs.readFileSync(pkgFile, 'utf8')).resources[2];
   ok(two['x-retrieved'] === '2026-01-02' && two['x-fetch'].method.startsWith('import'), 'an imported file keeps its own retrieved date');
 
   // command line
+  /** @type {any[]} */
   const ran = [];
-  const sources = { one: async f => { ran.push(['one', f]) }, two: async f => { ran.push(['two', f]) }, bad: async () => { throw new Error('nope') } };
+  const sources = { one: async (/** @type {any} */ f) => { ran.push(['one', f]) }, two: async (/** @type {any} */ f) => { ran.push(['two', f]) }, bad: async () => { throw new Error('nope') } };
   const err = console.error; console.error = () => {};
   process.exitCode = 0;
   await ex.run(sources, []);
@@ -115,8 +120,8 @@ const srv = http.createServer((q, s) => {
   fs.mkdirSync(cdir);
   const cx = createExtractor({ dir: cdir, agent: { name: 'selftest', version: '1' } });
   const slugs = ['a', 'b', 'c', 'd'];
-  let calls = 0, failOn = null;
-  const car = slug => cx.cached('cars', slug, async () => { calls++; if (slug === failOn) throw new Error('page down'); return { slug, n: slug.toUpperCase() } });
+  let calls = 0, /** @type {string | null} */ failOn = null;
+  const car = (/** @type {string} */ slug) => cx.cached('cars', slug, async () => { calls++; if (slug === failOn) throw new Error('page down'); return { slug, n: slug.toUpperCase() } });
   const fetchCars = () => cx.save('cars', { method: 'listCars, then getCar(slug)', endpoints: ['https://example.org/'] }, () => cx.pool(slugs, car));
   failOn = 'c';
   ok(await quiet(fetchCars).then(() => false, e => e.message === 'page down') && !fs.existsSync(path.join(cdir, 'data', 'cars.json')), 'a failed run writes no snapshot');
@@ -172,7 +177,7 @@ const srv = http.createServer((q, s) => {
   const O = base + '/odata/Orders', auth = { authorization: 'Bearer o' };
   const spec = await ox.odataSpec(base + '/odata', { entity: 'Orders' });
   ok(spec.schema.fields.map(f => f.type).join() === 'integer,string,number,integer,array' && spec.schema.primaryKey[0] === 'ID', 'odataSpec reads $metadata into Table Schema fields', spec.schema.fields);
-  const rows = await ox.odata(O, { headers: auth, schema: spec });
+  const rows = /** @type {any[]} */ (await ox.odata(O, { headers: auth, schema: spec }));
   ok(rows.length === 5 && rows[4].ID === 5, 'odata follows @odata.nextLink (a relative link) to the last page', rows.length);
   ok(rows.every(r => Object.keys(r).every(k => !k.includes('@odata'))) && rows[0].Date === '2026-01-01' && rows[0].Tags.length === 2, 'odata drops @odata.* annotations and keeps dates and collections');
   ok(rows[0].Total === 1.5 && rows[0].Big === 1 && rows[4].Big === '9007199254740993', 'odata turns Decimal and Int64 strings into numbers when the schema says so (an unsafe Int64 stays a string)', rows.map(r => [r.Total, r.Big]));

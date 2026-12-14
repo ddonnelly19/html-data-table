@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // Extract step for a multi-source table. A project's fetch script gets each source's records however it likes (a REST API, a scraped page,
 // a ServiceNow table through a bridge, a file saved from a browser) and hands them to save(), which writes the snapshot file
 // data/<source>.json = {source, url, retrieved, fetch, records} and sets that resource's x-retrieved and x-fetch in datapackage.json.

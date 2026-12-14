@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/// <reference types="node" />
 'use strict';
 // Data management page for a merged table (merge.js --manage manage.html): one self-contained HTML page with the
 // sources (id, priority, trust, staleness, fetch date and how it was fetched, records read and matched), the
@@ -6,14 +7,15 @@
 // fields, value and key problems, conflicts (rows where sources disagree) and deprecated values.
 //   manage(pkg, result, {tableHref})  ->  HTML string     (result = merge(pkg, ...))
 
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const days=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5);
-const show=v=>v==null||v===''?'—':Array.isArray(v)?v.map(x=>x&&typeof x==='object'?x.v??x.name:x).join('; '):typeof v==='object'?JSON.stringify(v):String(v);
+const esc=(/** @type {any} */ s)=>String(s??'').replace(/[&<>"']/g,c=>(/** @type {Record<string,string>} */ ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}))[c]);
+const days=(/** @type {any} */ a,/** @type {any} */ b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5);
+const show=(/** @type {any} */ v)=>v==null||v===''?'—':Array.isArray(v)?v.map(x=>x&&typeof x==='object'?x.v??x.name:x).join('; '):typeof v==='object'?JSON.stringify(v):String(v);
+/** @type {Record<string,string>} */
 const WHY={priority:'source priority',majority:'most sources agree',fresh:'other values are stale',recency:'most recently fetched',
   completeness:'most complete source',trust:'highest trust',order:'tie: first source in the list',agree:'all sources agree',single:'only one source',formula:'computed',union:'combined from every source'};
 
 // a mapping in a few words: pointer(s), template or constant, then the steps it applies
-function mapText(m){
+function mapText(/** @type {any} */ m){
   if(m==null)return'';if(typeof m==='string')return m;
   const from=m.template?`template ${m.template}`:'const' in m?`const ${JSON.stringify(m.const)}`:[].concat(m.from||[]).join(' | ');
   const steps=[m.match&&`match /${m.match}/`,m.map&&`map (${Object.keys(m.map).length})`,m.lookup&&`lookup ${m.lookup}`,m.case,
@@ -21,25 +23,25 @@ function mapText(m){
     m.missing&&`missing ${JSON.stringify(m.missing)}`].filter(Boolean);
   return from+(steps.length?' · '+steps.join(' · '):'');
 }
-const table=(id,head,rows,empty)=>rows.length
-  ?`<table id="${id}"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>c&&c.html!=null?`<td${c.cls?` class="${c.cls}"`:''}>${c.html}</td>`:`<td${typeof c==='number'?' class="n"':''}>${esc(show(c))}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+const table=(/** @type {any} */ id,/** @type {any} */ head,/** @type {any} */ rows,/** @type {any} */ empty)=>rows.length
+  ?`<table id="${id}"><thead><tr>${head.map((/** @type {any} */ h)=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((/** @type {any} */ r)=>`<tr>${r.map((/** @type {any} */ c)=>c&&c.html!=null?`<td${c.cls?` class="${c.cls}"`:''}>${c.html}</td>`:`<td${typeof c==='number'?' class="n"':''}>${esc(show(c))}</td>`).join('')}</tr>`).join('')}</tbody></table>`
   :`<p class="empty">${esc(empty)}</p>`;
-const h=s=>({html:s}),plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+const h=(/** @type {any} */ s)=>({html:s}),plural=(/** @type {any} */ n,/** @type {any} */ w)=>`${n} ${w}${n===1?'':'s'}`;
 
-function manage(pkg,result,opts={}){
-  const{rows,report}=result,R=new Map(pkg.resources.map(r=>[r.name,r]));
-  const T=pkg.resources.find(r=>r['x-merge']),X=T['x-merge'],S=X.survivorship||{},F=T.schema.fields;
-  const K=[].concat(T.schema.primaryKey)[0],label=F.find(f=>f.name!==K&&(f.type||'string')==='string'&&f['x-formula']==null);
-  const asOf=result.spec.meta.asOf,src=X.from.map(n=>R.get(n)),title=n=>(R.get(n)||{}).title||n;
-  const rowName=r=>esc(r[K])+(label&&r[label.name]&&r[label.name]!=='—'?` <span class="mute">${esc(r[label.name])}</span>`:'');
-  const fieldTitle=n=>{const f=F.find(f=>f.name===n)||{};return(f['x-table']||{}).l||f.title||n};
+function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tableHref?:string,maxRows?:number}} */ opts={}){
+  const{rows,report}=result,R=new Map(pkg.resources.map((/** @type {any} */ r)=>[r.name,r]));
+  const T=pkg.resources.find((/** @type {any} */ r)=>r['x-merge']),X=T['x-merge'],S=X.survivorship||{},F=T.schema.fields;
+  const K=/** @type {any} */ ([].concat(T.schema.primaryKey))[0],label=F.find((/** @type {any} */ f)=>f.name!==K&&(f.type||'string')==='string'&&f['x-formula']==null);
+  const asOf=result.spec.meta.asOf,src=X.from.map((/** @type {any} */ n)=>R.get(n)),title=(/** @type {any} */ n)=>(R.get(n)||{}).title||n;
+  const rowName=(/** @type {any} */ r)=>esc(r[K])+(label&&r[label.name]&&r[label.name]!=='—'?` <span class="mute">${esc(r[label.name])}</span>`:'');
+  const fieldTitle=(/** @type {any} */ n)=>{const f=F.find((/** @type {any} */ f)=>f.name===n)||{};return(f['x-table']||{}).l||f.title||n};
   // a merged value as the table shows it: numbers to the field's decimals (x-table.dec, else 2), integers with separators
-  const fmt=(n,v)=>{if(typeof v!=='number')return show(v);const f=F.find(x=>x.name===n)||{};
+  const fmt=(/** @type {any} */ n,/** @type {any} */ v)=>{if(typeof v!=='number')return show(v);const f=F.find((/** @type {any} */ x)=>x.name===n)||{};
     return f.type==='integer'||Number.isInteger(v)?v.toLocaleString('en-US'):v.toFixed((f['x-table']||{}).dec??2)};
 
   // sources
-  const stale=s=>{const a=s['x-staleDays']??S.maxAgeDays;return a!=null&&days(asOf,s['x-retrieved'])>a};
-  const srcRows=src.map(s=>{const r=report.sources[s.name]||{},f=s['x-fetch'],link=s.sources&&s.sources[0]&&s.sources[0].path;
+  const stale=(/** @type {any} */ s)=>{const a=s['x-staleDays']??S.maxAgeDays;return a!=null&&days(asOf,s['x-retrieved'])>a};
+  const srcRows=src.map((/** @type {any} */ s)=>{const r=report.sources[s.name]||{},f=s['x-fetch'],link=s.sources&&s.sources[0]&&s.sources[0].path;
     const probs=Object.values(r.issues||{}).reduce((a,x)=>a+x.count,0);
     return[{html:`<b>${esc(s.name)}</b>`,cls:'nw'},h(link&&/^https?:/.test(link)?`<a href="${esc(link)}" target="_blank" rel="noopener">${esc(s.title||s.name)}</a>`:esc(s.title||s.name)),
       s['x-priority']??'—',s['x-trust']??'—',s['x-staleDays']??S.maxAgeDays??'—',{html:esc(s['x-retrieved']),cls:'nw'},{html:`${days(asOf,s['x-retrieved'])}${stale(s)?' <span class="tag bad">stale</span>':''}`,cls:'n'},
@@ -48,7 +50,7 @@ function manage(pkg,result,opts={}){
       {html:(r.unmapped||[]).length?`<a href="#unmapped">${r.unmapped.length}</a>`:'0',cls:'n'},{html:probs?`<a href="#problems" class="warn">${probs}</a>`:'0',cls:'n'}]});
 
   // rules
-  const ruleText=r=>[r.rules&&'rules: '+r.rules.join(' → '),r.priority&&'priority: '+Object.entries(r.priority).map(([k,v])=>k+' '+v).join(', '),
+  const ruleText=(/** @type {any} */ r)=>[r.rules&&'rules: '+r.rules.join(' → '),r.priority&&'priority: '+Object.entries(r.priority).map(([k,v])=>k+' '+v).join(', '),
     r.trust&&'trust: '+Object.entries(r.trust).map(([k,v])=>k+' '+v).join(', '),r.decay&&`decay: half-life ${r.decay.halfLifeDays} d${r.decay.min!=null?', min '+r.decay.min:''}`,
     r.maxAgeDays!=null&&`stale after ${r.maxAgeDays} d`,r.tolerance!=null&&'tolerance '+r.tolerance,r.compare&&'compare '+r.compare,r.flag===false&&'never flagged'].filter(Boolean).join(' · ');
   const ruleRows=[['Whole table',ruleText({...S,rules:S.rules||['fresh','priority','recency']})||'—']];
@@ -57,19 +59,19 @@ function manage(pkg,result,opts={}){
     for(const[k,r]of Object.entries(c.fields||{}))ruleRows.push([`${fieldTitle(S.classes.field)} = ${v}: ${fieldTitle(k)}`,ruleText(r)||'—'])}
 
   // field mapping, with how many rows each source fills (from the statements)
-  const filled={};for(const r of rows)for(const[k,C]of Object.entries(r.claims||{}))for(const c of C)for(const ref of c.refs||[]){const x=filled[k]=filled[k]||{};x[ref.source]=(x[ref.source]||0)+1}
-  const mapRows=F.map(f=>{const n=f.name,fx=f['x-formula'];
+  const filled=/** @type {Record<string,any>} */ ({});for(const r of rows)for(const[k,C]of Object.entries(r.claims||{}))for(const c of C)for(const ref of c.refs||[]){const x=filled[k]=filled[k]||{};x[ref.source]=(x[ref.source]||0)+1}
+  const mapRows=F.map((/** @type {any} */ f)=>{const n=f.name,fx=f['x-formula'];
     const x=f['x-table']||{},lab=x.l||f.title||n,col=x.column===false?'not a column':x.dh?'hidden by default':'';
     return[h(`<b>${esc(lab)}</b><div class="mute">${esc(n)}${col?' · '+col:''}</div>`),[f.type||'string',f.unit].filter(Boolean).join(' · '),
-      h((x.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join(' ')),
-      ...src.map(s=>{const M=s['x-map']||{},m=n===K?M.key:(M.fields||{})[n];if(fx!=null)return h('<span class="mute">—</span>');
+      h((x.tags||[]).map((/** @type {any} */ t)=>`<span class="tag">${esc(t)}</span>`).join(' ')),
+      ...src.map((/** @type {any} */ s)=>{const M=s['x-map']||{},m=n===K?M.key:(M.fields||{})[n];if(fx!=null)return h('<span class="mute">—</span>');
         if(m==null)return h('<span class="mute">not mapped</span>');const c=n===K?(report.sources[s.name]||{}).matched:(filled[n]||{})[s.name]||0;
         return h(`<code>${esc(mapText(m))}</code><div class="mute">${c} of ${rows.length} rows</div>`)}),
       fx!=null?h(`<code>= ${esc(fx)}</code>`):'']});
 
   // unmapped fields and problems
-  const unRows=src.flatMap(s=>((report.sources[s.name]||{}).unmapped||[]).map(u=>[s.name,h(`<code>${esc(u.field)}</code>`),u.count,u.sample]));
-  const probRows=src.flatMap(s=>{const r=report.sources[s.name]||{};return[
+  const unRows=src.flatMap((/** @type {any} */ s)=>((report.sources[s.name]||{}).unmapped||[]).map((/** @type {any} */ u)=>[s.name,h(`<code>${esc(u.field)}</code>`),u.count,u.sample]));
+  const probRows=src.flatMap((/** @type {any} */ s)=>{const r=report.sources[s.name]||{};return[
     ...Object.entries(r.issues||{}).map(([k,x])=>[s.name,k,x.count,x.samples.map(show).join(', ')]),
     ...(r.unmatchedCount?[[s.name,'record without a key',r.unmatchedCount,(r.unmatched||[]).map(show).join(', ')]]:[]),
     ...(r.duplicates?[[s.name,'duplicate key (later records skipped)',r.duplicates.length,r.duplicates.slice(0,10).map(show).join(', ')]]:[])]});
@@ -77,18 +79,18 @@ function manage(pkg,result,opts={}){
   // conflicts and deprecated values, from the statements
   const conflicts=[],deprecated=[];
   for(const r of rows)for(const[k,C]of Object.entries(r.claims||{})){
-    const live=C.filter(c=>c.rank!=='deprecated'),win=live.find(c=>c.rank==='preferred');
-    if(live.length>1&&!live.some(c=>c.why==='union'))conflicts.push([h(rowName(r)),fieldTitle(k),h(live.map(c=>`${c.rank==='preferred'?'✓ ':''}${esc(fmt(k,c.value))} <span class="mute">(${c.refs.map(x=>esc(title(x.source))).join(', ')})</span>`).join('<br>')),win?(WHY[win.why]||win.why||'')+(win.refs[0]&&!['agree','single','formula'].includes(win.why)?' → '+title(win.refs[0].source):''):'']);
+    const live=C.filter((/** @type {any} */ c)=>c.rank!=='deprecated'),win=live.find((/** @type {any} */ c)=>c.rank==='preferred');
+    if(live.length>1&&!live.some((/** @type {any} */ c)=>c.why==='union'))conflicts.push([h(rowName(r)),fieldTitle(k),h(live.map((/** @type {any} */ c)=>`${c.rank==='preferred'?'✓ ':''}${esc(fmt(k,c.value))} <span class="mute">(${c.refs.map((/** @type {any} */ x)=>esc(title(x.source))).join(', ')})</span>`).join('<br>')),win?(WHY[win.why]||win.why||'')+(win.refs[0]&&!['agree','single','formula'].includes(win.why)?' → '+title(win.refs[0].source):''):'']);
     for(const c of C)if(c.rank==='deprecated')for(const x of c.refs)deprecated.push([h(rowName(r)),fieldTitle(k),title(x.source),h(`<s>${esc(fmt(k,c.value))}</s>`),x.original,c.reason])}
   const byField=Object.entries(report.disagreements).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[fieldTitle(k),n,`${Math.round(n/rows.length*1000)/10}%`]);
-  const MAX=opts.maxRows||1000,cap=(a)=>a.length>MAX?a.slice(0,MAX):a,more=a=>a.length>MAX?`<p class="mute">Showing the first ${MAX} of ${a.length}.</p>`:'';
+  const MAX=opts.maxRows||1000,cap=(/** @type {any} */ a)=>a.length>MAX?a.slice(0,MAX):a,more=(/** @type {any} */ a)=>a.length>MAX?`<p class="mute">Showing the first ${MAX} of ${a.length}.</p>`:'';
 
   const sections=[
     ['sources','Sources',`${src.length} sources, as of ${esc(asOf)}. Lower priority wins; stale means older than its limit before the as-of date.`,
       table('t-sources',['Id','Title','Priority','Trust','Stale after (days)','Retrieved','Age (days)','Fetched by','Records','Matched','Without key','Duplicate keys','Unmapped fields','Value problems'],srcRows,'No sources.')],
     ['rules','Survivorship rules','Most specific wins: whole table, class, field, field within the class.',table('t-rules',['Applies to','Rules'],ruleRows,'')],
     ['mapping','Field mapping','Each field of the merged table and where every source takes it from, with how many rows it fills.',
-      table('t-mapping',['Field','Type · unit','Tags',...src.map(s=>s.title||s.name),'Formula'],mapRows,'')],
+      table('t-mapping',['Field','Type · unit','Tags',...src.map((/** @type {any} */ s)=>s.title||s.name),'Formula'],mapRows,'')],
     ['unmapped','Unmapped source fields','Source fields that no mapping reads (leave them out with x-map.ignore).',table('t-unmapped',['Source','Field','Records','Sample'],unRows,'Every source field is mapped or ignored.')],
     ['problems','Value and key problems','Values that could not be read, values missing from a map or lookup, and records that could not be joined.',table('t-problems',['Source','Problem','Count','Samples'],probRows,'No problems.')],
     ['conflicts','Conflicts',`${plural(conflicts.length,'value')} where sources disagree, in ${plural(new Set(conflicts.map(c=>c[0].html)).size,'row')}.`,
@@ -114,7 +116,7 @@ td.nw{white-space:nowrap}td.n{text-align:right;font-variant-numeric:tabular-nums
 p.desc{color:var(--mute);margin:0}
 </style></head><body>
 <header><h1>${esc(name)}: data management</h1><div class="mute">${opts.tableHref?`<a href="${esc(opts.tableHref)}">Open the table</a> · `:''}Built from <code>${esc(pkg.name||'datapackage.json')}</code> as of ${esc(asOf)}</div>
-<div class="sum"><div><b>${rows.length}</b>rows</div><div><b>${src.length}</b>sources</div><div><b>${F.length}</b>fields</div><div><b>${conflicts.length}</b>conflicting values</div><div><b>${report.deprecated}</b>deprecated values</div><div><b>${unRows.length}</b>unmapped source fields</div><div><b>${probRows.reduce((a,r)=>a+r[2],0)}</b>value and key problems</div></div></header>
+<div class="sum"><div><b>${rows.length}</b>rows</div><div><b>${src.length}</b>sources</div><div><b>${F.length}</b>fields</div><div><b>${conflicts.length}</b>conflicting values</div><div><b>${report.deprecated}</b>deprecated values</div><div><b>${unRows.length}</b>unmapped source fields</div><div><b>${probRows.reduce((/** @type {any} */ a,/** @type {any} */ r)=>a+r[2],0)}</b>value and key problems</div></div></header>
 <nav>${sections.map(([id,t])=>`<a href="#${id}">${t}</a>`).join('')}<input id="q" type="search" placeholder="Filter every table…" aria-label="Filter every table"></nav>
 <main>${sections.map(([id,t,d,body])=>`<section id="${id}"><h2>${t}</h2><p class="desc">${d}</p>${body}</section>`).join('')}</main>
 <script>

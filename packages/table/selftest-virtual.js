@@ -1,7 +1,30 @@
 #!/usr/bin/env node
+/// <reference types="node" />
 // Self-test for virtualized rows: builds a 20,000-row table from template.html and checks that only the rows in view are in the DOM.
 // Usage: node selftest-virtual.js [screenshot.png]   (needs Playwright, like selftest.js)
 const path=require('path'),fs=require('fs'),os=require('os'),cp=require('child_process');
+// Page-side globals used inside page.evaluate callbacks (serialized, run in the browser); declared only so the type checker knows them.
+/** @type {any} */ var document;
+/** @type {any} */ var window;
+/** @type {any} */ var BYKEY;
+/** @type {any} */ var COLS;
+/** @type {any} */ var CONFIG;
+/** @type {any} */ var DATA;
+/** @type {any} */ var VGAP;
+/** @type {any} */ var _ev;
+/** @type {any} */ var cmp;
+/** @type {any} */ var detKey;
+/** @type {any} */ var hidden;
+/** @type {any} */ var render;
+/** @type {any} */ var rowEl;
+/** @type {any} */ var rowH;
+/** @type {any} */ var rowKey;
+/** @type {any} */ var sortL;
+/** @type {any} */ var step;
+/** @type {any} */ var tb;
+/** @type {any} */ var vC;
+/** @type {any} */ var vCards;
+/** @type {any} */ var virtNow;
 const pw=require('playwright');
 const N=20000,dir=fs.mkdtempSync(path.join(os.tmpdir(),'hdt-virtual-'));
 const cats=['Alpha','Beta','Gamma','Delta','Epsilon','Zeta','Eta','Theta','Iota','Kappa'];
@@ -11,21 +34,21 @@ const spec={title:'Large table',subtitle:'{count} generated rows',notes:'',confi
 fs.writeFileSync(path.join(dir,'spec.json'),JSON.stringify(spec));fs.writeFileSync(path.join(dir,'data.json'),JSON.stringify(rows));
 const out=path.join(dir,'large.html');
 cp.execFileSync(process.execPath,[path.join(__dirname,'build.js'),path.join(dir,'spec.json'),path.join(dir,'data.json'),out],{stdio:'inherit'});
-let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
+let fails=0;const ok=(/** @type {string} */ name,/** @type {any} */ cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 // HDT_BROWSER picks the engine (chromium, firefox, webkit). Only Chromium can make a PDF; the others just fire the print events.
-const ENGINE=process.env.HDT_BROWSER||'chromium';
-const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate(()=>{dispatchEvent(new Event('beforeprint'));dispatchEvent(new Event('afterprint'))});return null};
+const ENGINE=/** @type {'chromium'|'firefox'|'webkit'} */ (process.env.HDT_BROWSER||'chromium');
+const toPdf=async(/** @type {import('playwright').Page} */ p,/** @type {any} */ o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate(()=>{dispatchEvent(new Event('beforeprint'));dispatchEvent(new Event('afterprint'))});return null};
 (async()=>{const b=await pw[ENGINE].launch();const ctx=await b.newContext({viewport:{width:1400,height:850}});const p=await ctx.newPage();
- const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+ const errs=/** @type {string[]} */ ([]);p.on('pageerror',(/** @type {Error} */ e)=>errs.push(e.message));p.on('console',(/** @type {import('playwright').ConsoleMessage} */ m)=>{if(m.type()==='error')errs.push(m.text())});
  const t0=Date.now();await p.goto('file://'+out);await p.evaluate(()=>localStorage.clear());await p.reload();const load=Date.now()-t0;
  const dom=()=>p.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr[data-k]').length,first:(document.querySelector('#t tbody tr[data-k]')||{}).dataset?.k,last:[...document.querySelectorAll('#t tbody tr[data-k]')].pop()?.dataset.k,virt:document.getElementById('t').classList.contains('virt'),h:document.querySelector('.wrap').scrollHeight,rowH:rowH,view:document.querySelector('.wrap').clientHeight}));
- const scrollTo=async f=>{await p.evaluate(f);await p.waitForTimeout(200)};
+ const scrollTo=async (/** @type {any} */ f)=>{await p.evaluate(f);await p.waitForTimeout(200)};
  const d0=await dom();
  ok('virtual mode on above 3000 rows',d0.virt);
  ok('chip bar is hidden with no quick filters and no active filters',await p.evaluate(()=>document.getElementById('chipbar').hidden));
  ok('only the rows in view are in the DOM',d0.rows>10&&d0.rows<200,`${d0.rows} of ${N}`);
  ok('page loads in a sensible time',load<8000,`${load} ms`);
- ok('count shows every row',await p.evaluate(n=>document.getElementById('count').textContent.includes(String(n)),N));
+ ok('count shows every row',await p.evaluate((/** @type {any} */ n)=>document.getElementById('count').textContent.includes(String(n)),N));
  ok('scroll height covers all rows',d0.h>N*d0.rowH&&d0.h<N*d0.rowH+400,`${d0.h} px for ${N} x ${d0.rowH}`);
  ok('rows all have the fixed height',await p.evaluate(()=>[...document.querySelectorAll('#t tbody tr[data-k]')].every(r=>Math.abs(r.getBoundingClientRect().height-rowH)<=0.6)));
  // scroll to the middle
@@ -34,7 +57,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  const mid=await p.evaluate(()=>{const w=document.querySelector('.wrap'),wb=w.getBoundingClientRect(),hh=document.querySelector('#t thead').offsetHeight;const tr=[...document.querySelectorAll('#t tbody tr[data-k]')].find(r=>{const b=r.getBoundingClientRect();return b.top>=wb.top+hh-1&&b.top<wb.bottom});return tr&&tr.dataset.k});
  if(process.argv[2])await p.screenshot({path:process.argv[2]});  // optional: node selftest-virtual.js out.png
  ok('scrolling swaps in the rows for that position',d1.rows<200&&/^Item 100\d\d$/.test(mid||''),`${mid}`);
- ok('rows stay aligned after a long scroll',await p.evaluate(()=>{const tr=document.querySelector('#t tbody tr[data-k]');const i=window._shown.findIndex(d=>rowKey(d)===tr.dataset.k);const sp=document.querySelector('#t tbody tr.vsp');return Math.abs((sp?sp.getBoundingClientRect().height:0)-i*rowH)<1}));
+ ok('rows stay aligned after a long scroll',await p.evaluate(()=>{const tr=document.querySelector('#t tbody tr[data-k]');const i=window._shown.findIndex((/** @type {any} */ d)=>rowKey(d)===tr.dataset.k);const sp=document.querySelector('#t tbody tr.vsp');return Math.abs((sp?sp.getBoundingClientRect().height:0)-i*rowH)<1}));
  ok('frozen column applies to new rows',await p.evaluate(()=>[...document.querySelectorAll('#t tbody tr[data-k]')].every(r=>r.children[0].classList.contains('fz'))));
  // end of the table
  await scrollTo(()=>{const w=document.querySelector('.wrap');w.scrollTop=w.scrollHeight});
@@ -68,7 +91,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  // sort by a number column
  await scrollTo(()=>{document.querySelector('.wrap').scrollTop=0});
  await p.click('#t thead tr.h th:nth-child(4)');await p.waitForTimeout(250);
- ok('sort works in virtual mode',await p.evaluate(()=>{const f=document.querySelector('#t tbody tr[data-k]');const d=BYKEY.get(f.dataset.k);return d.n1===(sortL[0][1]>0?Math.min:Math.max)(...DATA.map(x=>x.n1))}));
+ ok('sort works in virtual mode',await p.evaluate(()=>{const f=document.querySelector('#t tbody tr[data-k]');const d=BYKEY.get(f.dataset.k);return d.n1===(sortL[0][1]>0?Math.min:Math.max)(...DATA.map((/** @type {any} */ x)=>x.n1))}));
  // cards mode is virtualized too (the window scrolls, not the table box)
  await p.click('#reset');await scrollTo(()=>{window.scrollTo(0,0)});
  await p.evaluate(()=>{document.getElementById('disp').open=true});await p.selectOption('#layoutsel','cards');await p.waitForTimeout(500);
@@ -94,7 +117,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  ok('cards: Auto goes back to a virtual table',await p.evaluate(()=>virtNow&&!vCards&&document.getElementById('t').classList.contains('virt')&&!document.documentElement.classList.contains('cards')));
  // filtering below the threshold drops back to a plain table
  await p.click('#reset');await p.waitForTimeout(100);
- await p.evaluate(()=>{const i=COLS.findIndex(c=>c.k==='n1');const inp=document.querySelector(`#t thead tr.f th:nth-child(${i+1}) input`);inp.value='<2000';inp.dispatchEvent(new Event('input',{bubbles:true}))});await p.waitForTimeout(250);
+ await p.evaluate(()=>{const i=COLS.findIndex((/** @type {any} */ c)=>c.k==='n1');const inp=document.querySelector(`#t thead tr.f th:nth-child(${i+1}) input`);inp.value='<2000';inp.dispatchEvent(new Event('input',{bubbles:true}))});await p.waitForTimeout(250);
  const d2=await dom();const cnt=await p.evaluate(()=>window._shown.length);
  ok('few matching rows: plain table again',!d2.virt&&d2.rows===cnt&&cnt>0&&cnt<3000,`${cnt} rows`);
  // printing a virtual table: every row is painted for the print, then the window comes back

@@ -4,37 +4,45 @@
 const path=require('path'),fs=require('fs'),os=require('os'),http=require('http');
 const pw=require('playwright');
 const {build}=require('./build.js');
-let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
+let fails=0;
+/** @param {string} name @param {any} cond @param {string} [info] */
+const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hdt-source-'));
 const items=[{id:'a',kind:'Rock',mass:{kg:'1,200'},tags:'x;y'},{id:'b',kind:'Gas',mass:{kg:'30'},tags:''},{id:'c',kind:'Rock',mass:{kg:'450.5'},tags:'z'}];
 const csv='id,kind,mass\r\nd,Ice,"2,000"\r\ne,Rock,15\r\n';
 const dups=[{id:'a',kind:'Rock'},{id:'a',kind:'Gas'}];
+/** @type {Record<string, string[]>} */
+/** @type {Record<string, string[]>} */
 const files={'/data.json':[JSON.stringify({items}),'application/json'],'/data.csv':[csv,'text/csv'],'/dups.json':[JSON.stringify(dups),'application/json'],
   '/data.ndjson':[items.map(i=>JSON.stringify(i)).join('\n'),'application/x-ndjson']};
-const server=http.createServer((req,res)=>{const f=files[req.url.split('?')[0]];if(!f){res.writeHead(404);res.end('nope');return}
+const server=http.createServer((/** @type {import('http').IncomingMessage} */ req,/** @type {import('http').ServerResponse} */ res)=>{const f=files[/** @type {string} */ (req.url).split('?')[0]];if(!f){res.writeHead(404);res.end('nope');return}
   res.writeHead(200,{'content-type':f[1],'access-control-allow-origin':'*'});res.end(f[0])});
 const cols=[{k:'id',l:'Id'},{k:'kind',l:'Kind',sel:1},{k:'mass',l:'Mass',n:1,int:1,unit:'kg'}];
 const snapshot=[{id:'old1',kind:'Old',mass:1},{id:'old2',kind:'Old',mass:2}];
+/** @param {string} name @param {any} source @param {Record<string, any>} [extra] */
+/** @param {string} name @param {any} source @param {Record<string, any>} [extra] */
 const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
   fs.writeFileSync(f,build({title:name,notes:'',config:Object.assign({key:name,idCols:['id'],source},extra),cols,meta:{asOf:'2026-01-01',sources:{}}},snapshot));return f};
 (async()=>{
- await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
- const browser=await pw[process.env.HDT_BROWSER||'chromium'].launch();
- const open=async(file,hash='')=>{const ctx=await browser.newContext(),p=await ctx.newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await new Promise(r=>server.listen(0,'127.0.0.1',()=>r(undefined)));const base='http://127.0.0.1:'+/** @type {import('net').AddressInfo} */ (server.address()).port;
+ const browser=await pw[/** @type {'chromium'} */ (process.env.HDT_BROWSER||'chromium')].launch();
+ /** @param {string} file */
+ const open=async(file,hash='')=>{const ctx=await browser.newContext(),p=await ctx.newPage(),/** @type {string[]} */ errs=[];p.on('pageerror',e=>errs.push(e.message));
    await p.goto(base+'/__page/'+path.basename(file)+hash);return{ctx,p,errs}};
  // serve the built pages from the same server (fetch needs http, and a relative URL then works)
  server.removeAllListeners('request');
- server.on('request',(req,res)=>{const u=req.url.split(/[?#]/)[0];
+ server.on('request',(/** @type {import('http').IncomingMessage} */ req,/** @type {import('http').ServerResponse} */ res)=>{const u=/** @type {string} */ (req.url).split(/[?#]/)[0];
    if(u.startsWith('/__page/')){const f=path.join(dir,decodeURIComponent(u.slice(8)));res.writeHead(200,{'content-type':'text/html'});res.end(fs.readFileSync(f));return}
    const f=files[u];if(!f){res.writeHead(404);res.end('nope');return}res.writeHead(200,{'content-type':f[1]});res.end(f[0])});
- const rowsOf=p=>p.evaluate(()=>window._shown.map(d=>d.id).join());
+ /** @param {import('playwright').Page} p */
+ const rowsOf=p=>p.evaluate(()=>/** @type {any} */ (window)._shown.map((/** @type {any} */ d)=>d.id).join());
 
  // JSON, records pointer, nested field, text number with a thousands comma, list column
  let f=page('json',{url:'/data.json',records:'/items',fields:{mass:'/mass/kg'}});
  let s=await open(f);await s.p.waitForSelector('#t tbody tr');
  ok('JSON: rows come from the URL, not the snapshot',await rowsOf(s.p)==='a,b,c',await rowsOf(s.p));
- ok('JSON: "1,200" becomes the number 1200, and filters as one',await s.p.evaluate(()=>window._shown[0].mass===1200&&window._shown[2].mass===451));
- ok('JSON: freshness line names the host and today',await s.p.evaluate(()=>/Data as of/.test(document.getElementById('fresh').textContent)&&/127\.0\.0\.1/.test(document.getElementById('fresh').textContent)));
+ ok('JSON: "1,200" becomes the number 1200, and filters as one',await s.p.evaluate(()=>/** @type {any} */ (window)._shown[0].mass===1200&&/** @type {any} */ (window)._shown[2].mass===451));
+ ok('JSON: freshness line names the host and today',await s.p.evaluate(()=>/Data as of/.test(/** @type {any} */ (document.getElementById('fresh')).textContent)&&/127\.0\.0\.1/.test(/** @type {any} */ (document.getElementById('fresh')).textContent)));
  ok('JSON: no banner when everything loads',await s.p.locator('#hdt-load').count()===0);
  ok('JSON: no page errors',s.errs.length===0,s.errs.join('; '));
  await s.p.fill('thead tr.f th:nth-child(3) input','>100');
@@ -43,7 +51,7 @@ const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
 
  // CSV
  f=page('csv',{url:'/data.csv'});s=await open(f);await s.p.waitForSelector('#t tbody tr');
- ok('CSV: rows loaded and numbers read',await s.p.evaluate(()=>window._shown.map(d=>d.id+':'+d.mass).join())==='d:2000,e:15');await s.ctx.close();
+ ok('CSV: rows loaded and numbers read',await s.p.evaluate(()=>/** @type {any} */ (window)._shown.map((/** @type {any} */ d)=>d.id+':'+d.mass).join())==='d:2000,e:15');await s.ctx.close();
 
  // NDJSON, format guessed from the file name
  f=page('nd',{url:'/data.ndjson',fields:{mass:'/mass/kg'}});s=await open(f);await s.p.waitForSelector('#t tbody tr');
@@ -67,7 +75,7 @@ const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
  // default view: saved view, star it, reopen with no hash
  f=page('dv',{url:'/data.json',records:'/items',fields:{mass:'/mass/kg'}});
  const ctx=await browser.newContext(),p=await ctx.newPage();await p.goto(base+'/__page/dv.html');await p.waitForSelector('#t tbody tr');
- await p.fill('#q','rock');await p.evaluate(()=>{document.getElementById('views').open=true});
+ await p.fill('#q','rock');await p.evaluate(()=>{/** @type {any} */ (document.getElementById('views')).open=true});
  await p.fill('#vname','Rocks');await p.click('#vsave');
  await p.click('#vlist button[data-f="0"]');
  const star=await p.locator('#vlist button[data-f="0"]').textContent();ok('default view: the star shows it is the default',star==='★',JSON.stringify(star));
@@ -75,15 +83,15 @@ const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
  ok('default view: a fresh open applies it',await rowsOf(p)==='a,c'&&await p.inputValue('#q')==='rock',await rowsOf(p));
  await p.goto(base+'/__page/dv.html#view='+encodeURIComponent(JSON.stringify({q:'gas'})));await p.waitForSelector('#t tbody tr');
  ok('default view: a #view= link wins',await rowsOf(p)==='b',await rowsOf(p));
- await p.goto(base+'/__page/dv.html');await p.waitForSelector('#t tbody tr');await p.evaluate(()=>{document.getElementById('views').open=true});
+ await p.goto(base+'/__page/dv.html');await p.waitForSelector('#t tbody tr');await p.evaluate(()=>{/** @type {any} */ (document.getElementById('views')).open=true});
  await p.click('#vlist button[data-f="0"]');await p.goto(base+'/__page/dv.html');await p.waitForSelector('#t tbody tr');
  ok('default view: clicking the star again clears it',await rowsOf(p)==='a,b,c',await rowsOf(p));
  await ctx.close();
 
  // default view written in the spec, no source needed
  f=page('dv2',undefined,{defaultView:{f:{kind:['Gas']}}});
- s=await open(f);await s.p.waitForFunction(()=>window._shown);
- ok('spec default view: applies on a first open (here the saved snapshot rows are shown)',await s.p.evaluate(()=>window._shown.length===0&&document.getElementById('count').textContent.includes('of 2')));
+ s=await open(f);await s.p.waitForFunction(()=>/** @type {any} */ (window)._shown);
+ ok('spec default view: applies on a first open (here the saved snapshot rows are shown)',await s.p.evaluate(()=>/** @type {any} */ (window)._shown.length===0&&/** @type {any} */ (document.getElementById('count')).textContent.includes('of 2')));
  await s.ctx.close();
 
  await browser.close();server.close();
