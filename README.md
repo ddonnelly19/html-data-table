@@ -38,6 +38,7 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 ## Layout
 - `packages/model/`: the data model. Source mapping and merge with survivorship and provenance (`merge.js`), validation (`validate.js`), schema import from OData and CAP CDS (`schema-from.js`) and the JSON schemas. It has no UI code and does not depend on `table`. See [docs/data-model.md](docs/data-model.md).
 - `packages/table/`: the table UI. The template, `build.js` (spec and rows into one page), `manage.js` (data management page) and the browser self-tests. It uses `model` only for `validate`.
+- `packages/extract/`: the extract step. `save()` writes each source as a snapshot file and records how it was fetched (`x-fetch`) in the Data Package, plus `get`, `pool` and `importFrom` helpers. Source-specific fetchers stay in the project that owns the table. See [packages/extract/README.md](packages/extract/README.md).
 - Root: the `merge.js` command (runs `model` and then `table`), the skill and plugin files, `examples/`, `poc/`, `docs/` and CI.
 
 ## Use
