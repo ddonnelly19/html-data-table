@@ -2,7 +2,7 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
-## Unreleased
+## 1.10.0 (2026-12-14)
 
 ### Added
 - `packages/extract` (`html-data-table/extract.js`): the shared extract step of forzagarage and gta6-vehicles. `save()` writes `data/<source>.json` and sets `x-retrieved` and `x-fetch` in the Data Package; `get` (retries), `pool`, `importFrom` and a command-line `run` come with it. An item cache (`cached`) makes a long fetch resumable: `--precache` fills it from the network and writes no snapshot, `--offline` builds the snapshot from it with no network, `--refresh` and `--max-age` refetch; the snapshot's `x-retrieved` is the date of its oldest cached item and `x-fetch.cache` counts fresh and cached items. Covered by `selftest-extract.js` (#112).

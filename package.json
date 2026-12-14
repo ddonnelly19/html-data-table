@@ -1,6 +1,6 @@
 {
   "name": "html-data-table",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
   "exports": {
     "./merge.js": "./packages/model/merge.js",
