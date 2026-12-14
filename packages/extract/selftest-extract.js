@@ -98,6 +98,62 @@ const srv = http.createServer((q, s) => {
   ok(await ex.run(sources, ['--from', saved]).then(() => false, e => /exactly one/.test(e.message)), 'run refuses --from without one named source');
   console.error = err;
 
+
+  // cache: precache first, then build offline
+  const cdir = path.join(tmp, 'cache-proj');
+  fs.mkdirSync(cdir);
+  const cx = createExtractor({ dir: cdir, agent: { name: 'selftest', version: '1' } });
+  const slugs = ['a', 'b', 'c', 'd'];
+  let calls = 0, failOn = null;
+  const car = slug => cx.cached('cars', slug, async () => { calls++; if (slug === failOn) throw new Error('page down'); return { slug, n: slug.toUpperCase() } });
+  const fetchCars = () => cx.save('cars', { method: 'listCars, then getCar(slug)', endpoints: ['https://example.org/'] }, () => cx.pool(slugs, car));
+  failOn = 'c';
+  ok(await quiet(fetchCars).then(() => false, e => e.message === 'page down') && !fs.existsSync(path.join(cdir, 'data', 'cars.json')), 'a failed run writes no snapshot');
+  const kept = fs.readdirSync(path.join(cdir, '.cache', 'cars')).length;
+  ok(kept === 2, 'the items fetched before the failure are cached', kept);
+  failOn = null; calls = 0;
+  const done = await quiet(fetchCars);
+  ok(done.length === 4 && calls === 2, 'the next run fetches only the missing items', calls);
+  const csnap = JSON.parse(fs.readFileSync(path.join(cdir, 'data', 'cars.json'), 'utf8'));
+  ok(csnap.fetch.cache.fresh === 2 && csnap.fetch.cache.cached === 2 && !!csnap.fetch.cache.oldest, 'x-fetch.cache counts fresh and cached items', csnap.fetch.cache);
+  calls = 0; await quiet(fetchCars);
+  ok(calls === 0, 'a second run fetches nothing');
+
+  // an old item makes the snapshot as old as that item
+  const old = fs.readdirSync(path.join(cdir, '.cache', 'cars'))[0], of = path.join(cdir, '.cache', 'cars', old), oj = JSON.parse(fs.readFileSync(of, 'utf8'));
+  oj.fetchedAt = '2026-01-05T10:00:00.000Z'; fs.writeFileSync(of, JSON.stringify(oj));
+  await quiet(fetchCars);
+  const c2 = JSON.parse(fs.readFileSync(path.join(cdir, 'data', 'cars.json'), 'utf8'));
+  ok(c2.retrieved === ex.date('2026-01-05T10:00:00.000Z') && c2.fetch.cache.oldest === '2026-01-05T10:00:00.000Z', 'retrieved is the date of the oldest cached item', c2.retrieved);
+
+  cx.settings.maxAge = 1000 * 60 * 60 * 24; calls = 0;
+  await quiet(fetchCars);
+  ok(calls === 1, 'an item older than maxAge is fetched again', calls);
+  cx.settings.maxAge = Infinity; cx.settings.refresh = true; calls = 0;
+  await quiet(fetchCars);
+  ok(calls === 4, 'refresh fetches every item again', calls);
+  cx.settings.refresh = false;
+
+  // precache and offline, as the command line sets them
+  fs.rmSync(path.join(cdir, '.cache', 'cars'), { recursive: true }); fs.rmSync(path.join(cdir, 'data'), { recursive: true });
+  const src = { cars: () => fetchCars() };
+  calls = 0;
+  await quiet(() => cx.run(src, ['--precache']));
+  ok(calls === 4 && !fs.existsSync(path.join(cdir, 'data', 'cars.json')) && fs.readdirSync(path.join(cdir, '.cache', 'cars')).length === 4, '--precache fills the cache and writes no snapshot');
+  calls = 0;
+  await quiet(() => cx.run(src, ['--offline']));
+  ok(calls === 0 && JSON.parse(fs.readFileSync(path.join(cdir, 'data', 'cars.json'), 'utf8')).records.length === 4, '--offline builds the snapshot from the cache with no fetch');
+  fs.rmSync(path.join(cdir, '.cache', 'cars', fs.readdirSync(path.join(cdir, '.cache', 'cars'))[0]));
+  process.exitCode = 0;
+  await quiet(() => cx.run(src, ['--offline']));
+  ok(process.exitCode === 1 && calls === 0, '--offline with a missing item fails and does not fetch'); process.exitCode = 0;
+  ok(await cx.get(base + '/flaky', 'json').then(() => false, e => /offline/.test(e.message)), 'get refuses the network offline');
+  cx.settings.mode = 'live';
+  ok(await cx.run(src, ['--precache', '--offline']).then(() => false, e => /cannot be combined/.test(e.message)), '--precache and --offline cannot be combined');
+  ok(await cx.run(src, ['--max-age']).then(() => false, e => /needs a value/.test(e.message)), '--max-age needs a value');
+  ok(await cx.run(src, ['--max-age', 'soon']).then(() => false, e => /bad duration/.test(e.message)), '--max-age takes 30s, 10m, 24h or 7d');
+  cx.settings.mode = 'live'; cx.settings.maxAge = Infinity;
+
   // merge reads what was saved
   const res = merge(JSON.parse(fs.readFileSync(pkgFile, 'utf8')), { baseDir: dir });
   ok(res.rows.length === 3, 'merge.js reads the snapshots', res.rows.length);

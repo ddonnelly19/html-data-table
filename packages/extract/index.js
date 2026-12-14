@@ -8,11 +8,18 @@
 //   ex.run({ mysource: () => ex.save('mysource', { method: 'GET /cars', endpoints: [url] }, () => ex.get(url, 'json')) }, process.argv.slice(2));
 //
 // Node 18 or later, no dependencies.
-const fs = require('fs'), path = require('path'), cp = require('child_process');
+const fs = require('fs'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 /** Local calendar date, YYYY-MM-DD: the value of x-retrieved. */
 const date = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
+/** '30s', '10m', '24h', '7d' as milliseconds; a number is taken as milliseconds. */
+function duration(v) {
+  if (typeof v === 'number') return v;
+  const m = /^(\d+(?:\.\d+)?)(s|m|h|d)$/.exec(String(v));
+  if (!m) throw new Error(`bad duration "${v}" (use 30s, 10m, 24h or 7d)`);
+  return Number(m[1]) * { s: 1e3, m: 6e4, h: 36e5, d: 864e5 }[m[2]];
+}
 /** The git commit of the project, or undefined outside a repository. */
 const commit = cwd => { try { return cp.execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return undefined } };
 
@@ -58,8 +65,9 @@ function importFrom(file) {
 }
 
 /**
- * opts: {dir (project folder holding data/ and datapackage.json), dataDir, packageFile, agent {name, version, url}, repoDir (for the commit)}.
- * Returns {save, run, get, pool, importFrom, date}.
+ * opts: {dir (project folder holding data/ and datapackage.json), dataDir, packageFile, agent {name, version, url}, repoDir (for the commit),
+ * cacheDir (default <dir>/.cache; keep it out of git), mode, maxAge, refresh}. The cache and its modes are described in the README.
+ * Returns {save, cached, run, get, pool, importFrom, date, settings}.
  */
 function createExtractor(opts = {}) {
   const dir = opts.dir || process.cwd();
@@ -68,6 +76,42 @@ function createExtractor(opts = {}) {
   const repoDir = opts.repoDir || dir;
   if (!opts.agent || !opts.agent.name) throw new Error('createExtractor: agent.name is required (the software that fetched the data)');
   const agent = opts.agent;
+  const cacheDir = opts.cacheDir || path.join(dir, '.cache');
+  // mode: 'live' (default: use the cache, fetch what is missing or stale), 'precache' (fill the cache, write no snapshot), 'offline' (cache only)
+  const settings = { mode: opts.mode || 'live', maxAge: opts.maxAge != null ? duration(opts.maxAge) : Infinity, refresh: !!opts.refresh };
+  const stats = {};  // per source: items fetched now and items taken from the cache, with the oldest fetch time
+  const stat = n => stats[n] || (stats[n] = { fresh: 0, cached: 0, oldest: null });
+  const cacheFile = (source, key) => {
+    const k = String(key), safe = k.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 80);
+    return path.join(cacheDir, source, `${safe}-${crypto.createHash('sha1').update(k).digest('hex').slice(0, 8)}.json`);
+  };
+
+  /**
+   * One item of a long fetch, kept in the cache so a failed run resumes where it stopped and a later run fetches only what is stale.
+   * fn() returns something JSON can hold. Live: a cached item younger than maxAge is used (unless refresh), otherwise fn() runs and
+   * the result is cached. Offline: the cache only; a missing or stale item throws. Items are cached under the source name, and the
+   * next save() of that source records how many came from the cache and the oldest fetch time.
+   */
+  async function cached(source, key, fn) {
+    const file = cacheFile(source, key), st = stat(source), now = Date.now();
+    let hit = null;
+    if (!settings.refresh || settings.mode === 'offline') try { hit = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { }
+    const age = hit ? now - Date.parse(hit.fetchedAt) : 0;
+    if (hit && age <= settings.maxAge) {
+      st.cached++; if (!st.oldest || hit.fetchedAt < st.oldest) st.oldest = hit.fetchedAt;
+      return hit.value;
+    }
+    if (settings.mode === 'offline') throw new Error(`"${key}" is ${hit ? 'older than --max-age' : 'not in the cache'} (offline)`);
+    const value = await fn(), fetchedAt = new Date().toISOString();
+    if (value === undefined) throw new Error(`${source}: "${key}" returned nothing to cache`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ key: String(key), fetchedAt, value }) + '\n');
+    st.fresh++; if (!st.oldest || fetchedAt < st.oldest) st.oldest = fetchedAt;
+    return value;
+  }
+
+  /** get() that refuses to touch the network in offline mode, so a source that forgot `cached` fails loudly. */
+  const netGet = async (url, as, o) => { if (settings.mode === 'offline') throw new Error(`${url}: offline, and this call is not cached`); return get(url, as, o) };
 
   /**
    * Runs one fetch, saves data/<name>.json and records how it was fetched.
@@ -77,13 +121,18 @@ function createExtractor(opts = {}) {
   async function save(name, call, run) {
     if (!call || !call.method || !Array.isArray(call.endpoints) || !call.endpoints.length) throw new Error(`${name}: call needs a method and at least one endpoint`);
     const startedAt = new Date().toISOString();
+    delete stats[name];
     const records = await run();
     if (records == null || typeof records !== 'object') throw new Error(`${name}: the fetch returned no records`);
     const count = Array.isArray(records) ? records.length : Object.keys(records).length;
+    if (settings.mode === 'precache') { console.log(`${name}: cached ${stat(name).fresh} fetched now, ${stat(name).cached} already cached; no snapshot written`); return records }
     const { retrieved: given, ...rest } = call;
+    const cs = stats[name];
     const sha = commit(repoDir);
-    const fetched = { agent, ...rest, startedAt, endedAt: new Date().toISOString(), ...(sha ? { commit: sha } : {}), records: count };
-    const retrieved = given || date(startedAt);
+    const fetched = { agent, ...rest, startedAt, endedAt: new Date().toISOString(), ...(sha ? { commit: sha } : {}), records: count,
+      ...(cs && cs.fresh + cs.cached ? { cache: { fresh: cs.fresh, cached: cs.cached, oldest: cs.oldest } } : {}) };
+    // with cached items the data is only as fresh as the oldest of them, and survivorship reads this date
+    const retrieved = given || date(cs && cs.cached && cs.oldest ? cs.oldest : startedAt);
     fs.mkdirSync(dataDir, { recursive: true });
     fs.writeFileSync(path.join(dataDir, `${name}.json`), JSON.stringify({ source: name, url: call.endpoints[0], retrieved, fetch: fetched, records }) + '\n');
     console.log(`${name}: ${count} records`);
@@ -105,14 +154,19 @@ function createExtractor(opts = {}) {
   }
 
   /**
-   * Command line: `<script> [name ...] [--from <saved file>]`. Runs the named sources (all when none are named), one after another;
+   * Command line: `<script> [name ...] [--from <saved file>] [--precache | --offline] [--refresh] [--max-age 7d]`. Runs the named sources (all when none are named), one after another;
    * a failure is printed, sets exitCode 1 and does not stop the others. sources: {name: () => Promise}. With --from the sources
-   * receive the file as `run(from)`, so a source can import it instead of fetching.
+   * receive the file as `run(from)`, so a source can import it instead of fetching. Cache flags: --precache fills the cache and writes no
+   * snapshot; --offline builds the snapshot from the cache alone and never uses the network; --refresh ignores cached items; --max-age
+   * refetches items older than that (30s, 10m, 24h, 7d).
    */
   async function run(sources, argv = []) {
-    const i = argv.indexOf('--from'), from = i >= 0 ? argv[i + 1] : undefined;
-    if (i >= 0 && !from) throw new Error('--from needs a file');
-    const wanted = argv.filter((a, k) => !a.startsWith('--') && !(i >= 0 && k === i + 1));
+    const val = f => { const j = argv.indexOf(f); if (j >= 0 && (argv[j + 1] === undefined || argv[j + 1].startsWith('--'))) throw new Error(`${f} needs a value`); return j }, i = val('--from'), from = i >= 0 ? argv[i + 1] : undefined, mi = val('--max-age');
+    if (argv.includes('--precache') && argv.includes('--offline')) throw new Error('--precache and --offline cannot be combined');
+    if (argv.includes('--precache')) settings.mode = 'precache'; else if (argv.includes('--offline')) settings.mode = 'offline';
+    if (argv.includes('--refresh')) settings.refresh = true;
+    if (mi >= 0) settings.maxAge = duration(argv[mi + 1]);
+    const wanted = argv.filter((a, k) => !a.startsWith('--') && !(i >= 0 && k === i + 1) && !(mi >= 0 && k === mi + 1));
     const unknown = wanted.filter(n => !(n in sources));
     if (unknown.length) throw new Error(`unknown source: ${unknown.join(', ')} (have: ${Object.keys(sources).join(', ')})`);
     if (from && wanted.length !== 1) throw new Error('--from needs exactly one named source');
@@ -122,7 +176,7 @@ function createExtractor(opts = {}) {
     }
   }
 
-  return { save, run, get, pool, importFrom, date, dir, dataDir, packageFile };
+  return { save, cached, run, get: netGet, pool, importFrom, date, dir, dataDir, packageFile, cacheDir, settings };
 }
 
-module.exports = { createExtractor, get, pool, importFrom, date, commit };
+module.exports = { createExtractor, get, pool, importFrom, date, commit, duration };

@@ -5,7 +5,7 @@ When the template or skill changes in a release, raise the version in `.claude-p
 ## Unreleased
 
 ### Added
-- `packages/extract` (`html-data-table/extract.js`): the shared extract step of forzagarage and gta6-vehicles. `save()` writes `data/<source>.json` and sets `x-retrieved` and `x-fetch` in the Data Package; `get` (retries), `pool`, `importFrom` and a command-line `run` come with it. Covered by `selftest-extract.js` (#112).
+- `packages/extract` (`html-data-table/extract.js`): the shared extract step of forzagarage and gta6-vehicles. `save()` writes `data/<source>.json` and sets `x-retrieved` and `x-fetch` in the Data Package; `get` (retries), `pool`, `importFrom` and a command-line `run` come with it. An item cache (`cached`) makes a long fetch resumable: `--precache` fills it from the network and writes no snapshot, `--offline` builds the snapshot from it with no network, `--refresh` and `--max-age` refetch; the snapshot's `x-retrieved` is the date of its oldest cached item and `x-fetch.cache` counts fresh and cached items. Covered by `selftest-extract.js` (#112).
 
 ### Fixed
 - `package.json` `exports` map `html-data-table/merge.js`, `build.js`, `manage.js`, `validate.js` and `schema-from.js` to their files under `packages/`, so projects that `require` them (forzagarage, gta6-vehicles) keep working after the #108 layout change (#112).
