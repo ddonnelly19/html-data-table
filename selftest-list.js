@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+// Self-test for multi-value (list) columns: cells, search, filters, sort, details, cards, virtual rows, export, validation and merge.js.
+// Usage: node selftest-list.js   (needs Playwright, like selftest.js)
+const path=require('path'),fs=require('fs'),os=require('os'),url=require('url');
+const pw=require('playwright');
+const {build}=require('./build.js'),{validate}=require('./validate.js'),{merge}=require('./merge.js');
+let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hdt-list-'));
+const cols=[{k:'name',l:'Name'},{k:'spots',l:'Spots',list:1,listMax:2},{k:'sellers',l:'Sellers',list:1,sel:1},{k:'n',l:'Count',n:1,int:1}];
+const rows=[
+ {name:'Vitello',spots:['Little Havana','Vice Beach','Port Gellhorn','Grassrivers',{v:'Ocean Beach',url:'https://example.com/ocean',note:'night only'}],sellers:['Legendary','Southern SA'],n:5},
+ {name:'Banshee',spots:['Vice Beach'],sellers:['Legendary'],n:1},
+ {name:'Comet',spots:[],sellers:['Benny'],n:0},
+ {name:'Sentinel',spots:'Downtown',sellers:[],n:1},
+ {name:'Faggio',spots:null,sellers:['Southern SA','Benny'],n:0}];
+const spec=extra=>({title:'Lists',notes:'',config:Object.assign({key:'lists',idCols:['name'],fileName:'lists',freeze:1,toggles:[{label:'Benny',filter:{col:'sellers',match:'^Benny$'}}]},extra),cols,meta:{asOf:'2026-12-14',sources:{}}});
+const file=path.join(dir,'lists.html'),vfile=path.join(dir,'lists-virtual.html');
+fs.writeFileSync(file,build(spec(),JSON.parse(JSON.stringify(rows))));
+fs.writeFileSync(vfile,build(spec({virtual:true}),JSON.parse(JSON.stringify(rows))));
+// validation
+const bad=validate(spec(),[{name:'x',spots:[{note:'no v'}],sellers:'ok',n:1}]);
+ok('validate: a list item needs a value',bad.errors.some(e=>/spots must be a list/.test(e)),bad.errors.join('; '));
+const bad2=validate(Object.assign(spec(),{cols:[{k:'name',l:'Name'},{k:'x',l:'X',list:1,n:1,listMax:0}]}),[{name:'a',x:[]}]);
+ok('validate: list cannot be a number column; listMax above 0',bad2.errors.some(e=>/list \(several values/.test(e))&&bad2.errors.some(e=>/listMax/.test(e)));
+ok('validate: strings, {v, url, note}, a lone string and null are fine',!validate(spec(),rows).errors.length,validate(spec(),rows).errors.join('; '));
+// merge.js: a type:array field becomes a list column; x-map split makes items
+{const msDir=path.join(__dirname,'examples','multisource'),pkg=JSON.parse(fs.readFileSync(path.join(msDir,'datapackage.json'),'utf8'));
+ const T=pkg.resources.find(r=>r['x-merge']);T.schema.fields.push({name:'owners',title:'Owners',type:'array'});
+ pkg.resources.find(r=>r.name==='network-a')['x-map'].fields.owners={from:'/owner',split:'/'};
+ const {spec:ms,rows:mr}=merge(pkg,{baseDir:msDir,now:'2026-12-14T00:00:00Z'});const c=ms.cols.find(c=>c.k==='owners');
+ ok('merge.js: array field is a list column',!!c&&c.list===1&&!ms.cols.find(c=>c.src).list);
+ ok('merge.js: array values are lists',mr.every(r=>Array.isArray(r.owners)),JSON.stringify(mr.map(r=>r.owners)))}
+(async()=>{
+ const b=await pw[process.env.HDT_BROWSER||'chromium'].launch(),ctx=await b.newContext({viewport:{width:1300,height:800},acceptDownloads:true}),p=await ctx.newPage(),errs=[];
+ p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+ await p.goto(url.pathToFileURL(file).href);await p.evaluate(()=>localStorage.clear());await p.reload();
+ const q=f=>p.evaluate(f),shown=()=>q(()=>window._shown.map(d=>d.name).join());
+ const cell=(name,k)=>p.evaluate(([n,k])=>{const i=COLS.findIndex(c=>c.k===k);const td=document.querySelector(`#t tbody tr[data-k="${n}"]`).children[i];return {text:td.innerText.replace(/\s+/g,' ').trim(),title:td.title,items:td.querySelectorAll('li').length}},[name,k]);
+ const v=await cell('Vitello','spots');
+ ok('cell: first listMax items, then "+N more"',v.items===2&&/\+3 more/.test(v.text),v.text);
+ ok('cell: tooltip counts and lists every item',/^5 items: Little Havana; .*Ocean Beach$/.test(v.title),v.title);
+ ok('cell: empty list and null show a dash',(await cell('Comet','spots')).text==='—'&&(await cell('Faggio','spots')).text==='—');
+ ok('cell: a lone string is one item',(await cell('Sentinel','spots')).items===1);
+ // search and text filter
+ await p.fill('#q','grassrivers');ok('search matches any item',await shown()==='Vitello');await p.fill('#q','');
+ const setF=v=>p.evaluate(v=>{const i=COLS.findIndex(c=>c.k==='spots');const inp=document.querySelector(`#t thead tr.f th:nth-child(${i+1}) input`);inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}))},v);
+ await setF('beach');ok('text filter matches any item',await shown()==='Banshee,Vitello',await shown());
+ await setF('#>1');ok('text filter #>1: rows with more than one item',await shown()==='Vitello');
+ await setF('#0');ok('text filter #0: rows with no items',await shown()==='Comet,Faggio',await shown());
+ await setF('');
+ // choice filter on a list column
+ const si=await q(()=>COLS.findIndex(c=>c.k==='sellers'));
+ await p.click(`#t thead tr.f th:nth-child(${si+1}) button.ms`);
+ const opts=await q(()=>[...document.querySelectorAll('.mspop .mslist label')].map(l=>l.textContent.replace(/\s+/g,' ').trim()).join('|'));
+ ok('choice filter offers each distinct item with counts',opts==='Benny 2|Legendary 2|Southern SA 2|— 1',opts);
+ await p.check('.mspop .mslist input[value="Benny"]');ok('choice filter matches rows holding the item',await shown()==='Comet,Faggio');
+ await p.check('.mspop .mslist input[value="Legendary"]');ok('choice filter: any ticked item',await shown()==='Banshee,Comet,Faggio,Vitello',await shown());
+ await p.keyboard.press('Escape');
+ ok('view link carries the list filter',await q(()=>decodeURIComponent(location.hash).includes('"sellers":["Benny","Legendary"]')));
+ await p.click('#reset');
+ await p.check('#toggles input[data-t="0"]');ok('filter toggle on a list column',await shown()==='Comet,Faggio'&&await q(()=>document.querySelector('#toggles .tcnt').textContent==='2'));
+ await p.click('#reset');
+ // breakdown
+ await p.focus(`#t thead tr.h th:nth-child(${si+1})`);await p.keyboard.press('ArrowDown');
+ ok('breakdown counts each item',await q(()=>[...document.querySelectorAll('.histpop .hrow')].map(r=>r.querySelector('.hl').textContent+' '+r.querySelector('.hn').textContent).join('|'))==='Benny 2|Legendary 2|Southern SA 2|— 1');
+ await p.keyboard.press('Escape');
+ // sort by the first item, empty lists last
+ const pi=await q(()=>COLS.findIndex(c=>c.k==='spots'));
+ await p.click(`#t thead tr.h th:nth-child(${pi+1})`);ok('sort uses the first item, empty last',await shown()==='Sentinel,Vitello,Banshee,Comet,Faggio',await shown());
+ await p.click(`#t thead tr.h th:nth-child(${pi+1})`);ok('sort descending keeps empty last',(await shown()).startsWith('Banshee,Vitello,Sentinel'),await shown());
+ await p.click('#reset');
+ ok('summary row counts distinct items',await p.evaluate(i=>document.querySelector('#t tfoot tr').children[i].textContent==='6 values',pi));
+ // details panel and compare
+ await p.click('#t tbody tr[data-k="Vitello"] td:nth-child(4)');await p.waitForTimeout(150);
+ ok('details panel lists every item, with notes',await q(()=>{const li=[...document.querySelectorAll('#detail li')].map(l=>l.textContent);return li.length===7&&li.includes('Ocean Beach (night only)')&&!/more/.test(document.getElementById('detail').textContent)}));
+ await p.keyboard.press('Escape');
+ // export
+ const dl=async id=>{const [d]=await Promise.all([p.waitForEvent('download'),p.evaluate(id=>{document.getElementById('exp').open=true;document.getElementById(id).click()},id)]);return fs.readFileSync(await d.path(),'utf8')};
+ const csv=await dl('csv');ok('CSV joins items with "; "',csv.includes('Little Havana; Vice Beach; Port Gellhorn; Grassrivers; Ocean Beach'),csv.split('\n')[1]);
+ const md=await dl('md');ok('Markdown joins items with "; "',md.includes('| Little Havana; Vice Beach; Port Gellhorn; Grassrivers; Ocean Beach |')&&/\| Comet \| — \|/.test(md));
+ const js=JSON.parse(await dl('json')),jv=js.find(r=>r.Name==='Vitello');
+ ok('JSON keeps the list; items with a url or note are {name, url, note}',Array.isArray(jv.Spots)&&jv.Spots[0]==='Little Havana'&&jv.Spots[4].name==='Ocean Beach'&&jv.Spots[4].url==='https://example.com/ocean'&&jv.Spots[4].note==='night only'&&Array.isArray(js.find(r=>r.Name==='Comet').Spots));
+ // cards show every item
+ await q(()=>{document.getElementById('disp').open=true});await p.selectOption('#layoutsel','cards');await p.waitForTimeout(150);
+ const cv=await cell('Vitello','spots');ok('cards list every item',cv.items===5&&!/more/.test(cv.text),cv.text);
+ await q(()=>{document.getElementById('disp').open=true});await p.selectOption('#layoutsel','table');
+ // virtual rows: one line per row, items inline
+ const p2=await ctx.newPage();p2.on('pageerror',e=>errs.push(e.message));await p2.goto(url.pathToFileURL(vfile).href);
+ const vv=await p2.evaluate(()=>{const i=COLS.findIndex(c=>c.k==='spots');const td=document.querySelector('#t tbody tr[data-k="Vitello"]').children[i];const hs=[...document.querySelectorAll('#t tbody tr[data-k]')].map(r=>Math.round(r.getBoundingClientRect().height));return {virt:virtNow,text:td.textContent,same:new Set(hs).size===1}});
+ ok('virtual rows: items inline on one line',vv.virt&&vv.text==='Little Havana, Vice Beach +3 more'&&vv.same,vv.text);
+ await p2.close();
+ ok('no console errors',!errs.length,errs.join('; '));
+ await b.close();
+ console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
+})().catch(e=>{console.error(e);process.exit(1)});

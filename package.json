@@ -7,9 +7,9 @@
     "example": "node build.js examples/planets/spec.json examples/planets/data.json examples/planets/planets.html",
     "example:multisource": "node merge.js examples/multisource/datapackage.json examples/multisource/stations.html --manage examples/multisource/manage.html",
     "example:orders": "node examples/orders/gen.js && node build.js examples/orders/spec.json examples/orders/data.json examples/orders/orders.html",
-    "test": "npm run example && node selftest.js examples/planets/planets.html && node selftest-build.js && node selftest-merge.js && node selftest-schema.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
-    "test:ci": "npm run example && node selftest.js examples/planets/planets.html --shots shots && node selftest-build.js && node selftest-merge.js && node selftest-schema.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
-    "test:browsers": "npm run example && node selftest.js examples/planets/planets.html && node selftest-build.js && node selftest-merge.js && node selftest-schema.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
+    "test": "npm run example && node selftest.js examples/planets/planets.html && node selftest-build.js && node selftest-list.js && node selftest-merge.js && node selftest-schema.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
+    "test:ci": "npm run example && node selftest.js examples/planets/planets.html --shots shots && node selftest-build.js && node selftest-list.js && node selftest-merge.js && node selftest-schema.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
+    "test:browsers": "npm run example && node selftest.js examples/planets/planets.html && node selftest-build.js && node selftest-list.js && node selftest-merge.js && node selftest-schema.js && node selftest-virtual.js && node selftest-print.js && npm run example:orders && node selftest-orders.js",
     "screenshots": "npm run example && node selftest.js examples/planets/planets.html --shots docs/screenshots"
   },
   "devDependencies": {

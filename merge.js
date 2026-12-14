@@ -362,7 +362,7 @@ function toSpec(pkg,T,X,asOf){
   const D=T['x-table']||{},cols=[];
   for(const f of T.schema.fields){const x=f['x-table']||{};if(x.column===false)continue;
     const c={k:f.name,l:f.title||f.name};
-    if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;if(f.type==='boolean')c.bool=1;
+    if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;if(f.type==='boolean')c.bool=1;if(f.type==='array'&&!x.src)c.list=1;
     if(f.description)c.tip=f.description;
     if(f['x-formula']!=null)c.tip=(c.tip?c.tip+' · ':'')+'Computed: '+String(f['x-formula']).replace(/\{([^}]+)\}/g,(_,n)=>(T.schema.fields.find(x=>x.name===n.trim())||{}).title||n);
     if(f.unit&&symbol(f.unit))c.unit=symbol(f.unit);  // x-table.unit overrides; false hides it

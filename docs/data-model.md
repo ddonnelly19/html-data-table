@@ -178,6 +178,7 @@ A table of one CI's per-source values and the reconciled value can be built from
 | `tip` | `description`, `Core.Description` |
 | `n`, `int` | `type: number` / `integer` |
 | `bool` | `type: boolean` (set by merge.js; `trueValues` / `falseValues` give the spellings read as true and false, default yes/no, y/n, true/false, 1/0, on/off) |
+| `list`, `listMax` | `type: array` (set by merge.js for array fields other than source links; `x-map` `split` turns a joined string into items), OData `Collection(...)` |
 | `sel` | `Common.ValueList` |
 | `dh` | `UI.Hidden` |
 | `idCols` | `primaryKey`, `UI.HeaderInfo` |

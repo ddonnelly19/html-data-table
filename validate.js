@@ -28,6 +28,8 @@ function validate(spec,rows){
     for(const k of['link','tip','unit'])if(c[k]!=null&&!isStr(c[k]))E.push(`${at}: ${k} must be a string`);
     if(c.badge!=null&&!(isObj(c.badge)&&isStr(c.badge.t)))E.push(at+': badge must be {t, tip}');
     if(c.n&&c.sel)W.push(at+': n and sel together; numbers get range filters, not a choice list');
+    if(c.list&&(c.n||c.money||c.heat||c.bool||c.src))E.push(at+': list (several values per cell) cannot also be a number, yes/no or source-links column');
+    if(c.listMax!=null&&!(Number.isInteger(c.listMax)&&c.listMax>0))E.push(at+': listMax must be a whole number above 0 (items shown in the table)');
   });
   if(isObj(cfg)){
     if(!Array.isArray(cfg.idCols)||!cfg.idCols.length)E.push('config.idCols: a non-empty list of column keys is required');
@@ -52,13 +54,15 @@ function validate(spec,rows){
   }
   if(!Array.isArray(rows))E.push('data: must be a list of row objects');
   else{
-    const num=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.n&&!c.src):[],src=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.src):[];
+    const num=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.n&&!c.src&&!c.list):[],lists=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.list):[],src=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.src):[];
     const ids=isObj(cfg)&&Array.isArray(cfg.idCols)?cfg.idCols:[];
     let shown=0;const err=m=>{if(shown++<20)E.push(m)};
     rows.forEach((r,i)=>{
       const at=`row ${i}`+(isObj(r)&&ids.length?' ('+ids.map(k=>r[k]).join(', ')+')':'');
       if(!isObj(r)){err(at+': must be an object');return}
       for(const c of num){const v=r[c.k];if(!(v==null||v==='—'||(typeof v==='number'&&isFinite(v))))err(`${at}: ${c.k} must be a number or null, got ${JSON.stringify(v)}`)}
+      const item=x=>isStr(x)||typeof x==='number'||(isObj(x)&&(isStr(x.v)||typeof x.v==='number')&&(x.url==null||isStr(x.url))&&(x.note==null||isStr(x.note)));
+      for(const c of lists){const v=r[c.k];if(!(v==null||isStr(v)||typeof v==='number'||(Array.isArray(v)&&v.every(item))))err(`${at}: ${c.k} must be a list of strings or {v, url, note}, got ${JSON.stringify(v)}`)}
       for(const c of src){const v=r[c.k];if(v!=null&&!(Array.isArray(v)&&v.every(s=>isObj(s)&&isStr(s.n))))err(`${at}: ${c.k} must be a list of {n, u}`)}
       if(r.dis!=null){if(!isObj(r.dis)||!Object.values(r.dis).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&'s' in x)))err(at+': dis must be {column: [{s, v}]}');
         else for(const k in r.dis)if(keys.size&&!keys.has(k))W.push(`${at}: dis.${k} is not a column`)}
