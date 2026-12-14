@@ -1,9 +1,11 @@
 // Source mapping that runs in Node and in the page: units (UCUM), JSON Pointer, CSV / NDJSON / JSON text, one value mapped by
 // an x-map entry, and mapRows for a run-time source (CONFIG.source in the table). No Node APIs. merge.js (sources into one table)
 // and the table page (live rows from a URL) both use it, so the same mapping gives the same rows.
-(function(root,factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.HDTMapping=factory()})(typeof self!=="undefined"?self:this,function(){
+(function(/** @type {any} */ root,/** @type {() => any} */ factory){if(typeof module==="object"&&module.exports)module.exports=factory();else root.HDTMapping=factory()})(typeof self!=="undefined"?self:this,function(){
 // ---- Units: UCUM codes, factor to the dimension's base unit ----
+/** @type {Record<string,{d:string,f?:number}>} */
 const UNITS={};
+/** @param {string} d @param {Record<string,number>} m */
 const dim=(d,m)=>{for(const[u,f]of Object.entries(m))UNITS[u]={d,f}};
 dim('mass',{kg:1,g:1e-3,t:1000,'[lb_av]':0.45359237,'[oz_av]':0.028349523125});
 dim('length',{m:1,km:1000,cm:0.01,mm:0.001,'[mi_i]':1609.344,'[yd_i]':0.9144,'[ft_i]':0.3048,'[in_i]':0.0254});
@@ -15,42 +17,55 @@ dim('time',{s:1,ms:0.001,min:60,h:3600,d:86400});
 dim('volume',{m3:1,L:0.001,cm3:1e-6,'[gal_us]':0.003785411784});
 dim('pressure',{Pa:1,kPa:1000,bar:1e5,'[psi]':6894.757293168});
 dim('fraction',{'%':0.01,'1':1});
+/** @type {Record<string,number[]>} */
 const TEMP={Cel:[1,273.15],'[degF]':[5/9,273.15-32*5/9],K:[1,0]};
 for(const u in TEMP)UNITS[u]={d:'temperature'};
 // Common spellings accepted for the UCUM codes
+/** @type {Record<string,string>} */
 const ALIAS={lb:'[lb_av]',lbs:'[lb_av]',oz:'[oz_av]',mi:'[mi_i]',yd:'[yd_i]',ft:'[ft_i]',in:'[in_i]',mph:'[mi_i]/h',kph:'km/h',kmh:'km/h',
   kn:'[kn_i]',kt:'[kn_i]','m/s²':'m/s2',g0:'[g]',hp:'[HP]',bhp:'[HP]',Nm:'N.m','N·m':'N.m','N m':'N.m','N-m':'N.m',
   'lb·ft':'[lbf_av].[ft_i]','lb-ft':'[lbf_av].[ft_i]','lb ft':'[lbf_av].[ft_i]',lbft:'[lbf_av].[ft_i]','ft·lb':'[lbf_av].[ft_i]','ft-lb':'[lbf_av].[ft_i]',
   sec:'s','m³':'m3',l:'L',cc:'cm3',gal:'[gal_us]',psi:'[psi]','°C':'Cel',C:'Cel',degC:'Cel','°F':'[degF]',F:'[degF]',degF:'[degF]',ratio:'1'};
+/** @param {any} u @returns {string|null} */
 const unit=u=>u==null?null:UNITS[u]?u:ALIAS[u]||null;
 // How a UCUM code is shown in the page ('' shows no unit); codes not listed show as written
+/** @type {Record<string,string>} */
 const SYMBOL={'[lb_av]':'lb','[oz_av]':'oz','[mi_i]':'mi','[yd_i]':'yd','[ft_i]':'ft','[in_i]':'in','[mi_i]/h':'mph','[kn_i]':'kn','m/s2':'m/s²',
   '[g]':'g','[HP]':'hp','N.m':'N·m','[lbf_av].[ft_i]':'lb·ft',m3:'m³',cm3:'cm³','[gal_us]':'gal','[psi]':'psi',Cel:'°C','[degF]':'°F','1':''};
+/** @param {any} u @returns {string} */
 const symbol=u=>{const c=unit(u)||u;return c in SYMBOL?SYMBOL[c]:c};
+/** @param {number} v @param {any} from @param {any} to @returns {number} */
 function convert(v,from,to){
-  const a=unit(from),b=unit(to);if(a===b)return v;
+  const a=/** @type {string} */ (unit(from)),b=/** @type {string} */ (unit(to));if(a===b)return v;
   if(UNITS[a].d==='temperature'){const[fa,oa]=TEMP[a],[fb,ob]=TEMP[b];return(v*fa+oa-ob)/fb}
-  return v*UNITS[a].f/UNITS[b].f;
+  return v*(/** @type {number} */ (UNITS[a].f))/(/** @type {number} */ (UNITS[b].f));
 }
 
 // ---- JSON Pointer (RFC 6901); "@key" is the record's key in its file (object property or array index) ----
+/** @param {string} p @returns {string[]} */
 const seg=p=>p===''?[]:p.slice(1).split('/').map(s=>s.replace(/~1/g,'/').replace(/~0/g,'~'));
+/** @param {any[]} segs @returns {string} */
 const ptr=segs=>segs.map(s=>'/'+String(s).replace(/~/g,'~0').replace(/\//g,'~1')).join('');
+/** @typedef {{key?:any, v:any}} Rec */
+/** @param {Rec} rec @param {string} p @returns {any} */
 function get(rec,p){
   if(p==='@key')return rec.key;
-  let o=rec.v;for(const s of seg(p)){if(o==null||typeof o!=='object')return undefined;o=o[s]}return o;
+  /** @type {any} */ let o=rec.v;for(const s of seg(p)){if(o==null||typeof o!=='object')return undefined;o=o[s]}return o;
 }
 // getAll: a pointer with "*" segments matches every element (array item or object property) at that level; returns the values found
+/** @param {Rec} rec @param {string} p @returns {any[]} */
 function getAll(rec,p){
   if(!p.includes('*'))return[get(rec,p)];
-  let cur=[rec.v];for(const s of seg(p)){const nx=[];for(const o of cur){if(o==null||typeof o!=='object')continue;if(s==='*')nx.push(...Object.values(o));else nx.push(o[s])}cur=nx}
+  /** @type {any[]} */ let cur=[rec.v];for(const s of seg(p)){/** @type {any[]} */ const nx=[];for(const o of cur){if(o==null||typeof o!=='object')continue;if(s==='*')nx.push(...Object.values(o));else nx.push(o[s])}cur=nx}
   return cur;
 }
 // "*" matches within one level, "**" any number of levels
+/** @param {string} g @returns {RegExp} */
 const glob=g=>new RegExp('^'+g.split('/').slice(1).map(x=>x==='**'?'(?:/[^/]*)*':'/'+x.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'[^/]*')).join('')+'$');
 
+/** @param {string} text @returns {Record<string,string>[]} */
 function parseCSV(text){
-  const rows=[];let row=[],f='',q=false;
+  /** @type {string[][]} */ const rows=[];/** @type {string[]} */ let row=[],f='',q=false;
   for(let i=0;i<text.length;i++){const c=text[i];
     if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
     else if(c==='"')q=true;else if(c===','){row.push(f);f=''}
@@ -59,25 +74,33 @@ function parseCSV(text){
   if(f!==''||row.length){row.push(f);rows.push(row)}
   const[h=[],...rest]=rows;return rest.map(r=>Object.fromEntries(h.map((k,i)=>[k.replace(/^﻿/,''),r[i]??''])));
 }
+/** @param {any} data @param {string} [p] @returns {Rec[]} */
 function records(data,p){
   const o=p?get({v:data},p):data;
   if(Array.isArray(o))return o.map((v,i)=>({key:i,v}));
   if(o&&typeof o==='object')return Object.entries(o).map(([key,v])=>({key,v}));
   throw new Error('x-records '+JSON.stringify(p||'')+' is not an array or object');
 }
+/** @param {any} v @param {string[]} missing @returns {boolean} */
 const isBlank=(v,missing)=>v==null||(typeof v==='string'&&missing.includes(v.trim()))||(typeof v==='number'&&!isFinite(v));
+/** @param {any} v @returns {number|null} */
 function num(v){
   if(typeof v==='number')return v;if(typeof v==='boolean')return null;
   const m=String(v).replace(/[,  _]/g,'').match(/[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i);return m?Number(m[0]):null;
 }
 const TRUE=/^(true|yes|y|1|on)$/i,FALSE=/^(false|no|n|0|off)$/i;
+/** @param {any} m @returns {any} */
 const norm=m=>typeof m==='string'?{from:m}:m;
 // Returns {v, f, raw} or {blank, issue}
+/** @typedef {{missing:string[], lookups:Record<string,any>}} MapCtx */
+/** @typedef {{type?:string, unit?:string, trueValues?:any, falseValues?:any}} MapField */
+/** @typedef {{v?:any, f?:string|null, raw?:any, blank?:number, issue?:string}} MapResult */
+/** @param {any} m @param {Rec} rec @param {MapField} field @param {MapCtx} ctx @returns {MapResult} */
 function mapValue(m,rec,field,ctx){
-  let raw,f=null;
+  /** @type {any} */ let raw;/** @type {string|null} */ let f=null;
   if('const' in m)raw=m.const;
-  else if(m.template){const used=[];raw=m.template.replace(/\{([^}]*)\}/g,(_,p)=>{const x=get(rec,p);used.push(p);return isBlank(x,ctx.missing)?'':String(x)}).replace(/\s+/g,' ').trim();f=used.join(' ')}
-  else for(const p of[].concat(m.from)){
+  else if(m.template){const used=/** @type {string[]} */ ([]);raw=m.template.replace(/\{([^}]*)\}/g,(/** @type {string} */ _,/** @type {string} */ p)=>{const x=get(rec,p);used.push(p);return isBlank(x,ctx.missing)?'':String(x)}).replace(/\s+/g,' ').trim();f=used.join(' ')}
+  else for(const p of(/** @type {string[]} */ ([])).concat(m.from)){
     // "*" in the pointer: every non-blank match is an item of an array field; other fields take the first match
     if(p.includes('*')){const xs=getAll(rec,p).filter(x=>!isBlank(x,ctx.missing));if(xs.length){raw=field.type==='array'?xs:xs[0];f=p;break}continue}
     const x=get(rec,p);if(!isBlank(x,ctx.missing)){raw=x;f=p;break}}
@@ -105,6 +128,7 @@ function mapValue(m,rec,field,ctx){
 }
 
 // ---- Text in a known format to data ----
+/** @param {string} text @param {string} [format] @returns {any} */
 function parseText(text,format){
   if(format==="csv")return parseCSV(text);
   if(format==="ndjson"||format==="jsonl")return text.split(/\r?\n/).filter(l=>l.trim()).map(l=>JSON.parse(l));
@@ -113,10 +137,11 @@ function parseText(text,format){
 // ---- Run-time source: records of any shape into table rows ----
 // src: {records: pointer, fields: {columnKey: mapping or pointer}, missing: [strings that mean blank], lookups: {name: {from: to}}}
 // cols: the table columns. A column with no entry in src.fields reads the record property of the same name.
+/** @param {any} src @param {any} data @param {any[]} cols @returns {{rows:Record<string,any>[], issues:Record<string,{count:number,sample:any}>}} */
 function mapRows(src,data,cols){
-  const ctx={missing:src.missing||["","—","n/a","N/A"],lookups:src.lookups||{}},issues={};
+  const ctx={missing:src.missing||["","—","n/a","N/A"],lookups:src.lookups||{}},/** @type {Record<string,{count:number,sample:any}>} */ issues={};
   const rows=records(data,src.records||"").map(rec=>{
-    const row={};
+    /** @type {Record<string,any>} */ const row={};
     for(const c of cols){
       if(c.src){row[c.k]=[];continue}
       if(c.k==="chk")continue;
