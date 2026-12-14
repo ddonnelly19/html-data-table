@@ -3,8 +3,8 @@
 // validate.js, then the merged example page in a browser.
 // Usage: node selftest-merge.js   (needs Playwright, like selftest.js)
 const path=require('path'),fs=require('fs'),os=require('os'),url=require('url'),cp=require('child_process');
-const {merge,convert,unit,parseCSV,checkPackage}=require('./merge.js');
-const {validate}=require('./validate.js');
+const {merge,convert,unit,parseCSV,checkPackage}=require('../model/merge.js');
+const {validate}=require('../model/validate.js');
 const {build}=require('./build.js');
 let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 const near=(a,b,e=1e-6)=>Math.abs(a-b)<=e;
@@ -18,7 +18,7 @@ ok('mph to km/h',near(convert(60,'mph','km/h'),96.56064));
 ok('CSV with quotes, commas and newlines',JSON.stringify(parseCSV('a,b\n"x, ""y""",2\r\n"multi\nline",\n'))===JSON.stringify([{a:'x, "y"',b:'2'},{a:'multi\nline',b:''}]));
 
 // the example: two sources, different names, formats and units
-const dir=path.join(__dirname,'examples','multisource'),pkg=JSON.parse(fs.readFileSync(path.join(dir,'datapackage.json'),'utf8'));
+const dir=path.join(__dirname,'..','..','examples','multisource'),pkg=JSON.parse(fs.readFileSync(path.join(dir,'datapackage.json'),'utf8'));
 const res=merge(pkg,{baseDir:dir,now:'2026-12-13T00:00:00Z'}),{spec,rows,report}=res;
 const by=Object.fromEntries(rows.map(r=>[r.id,r]));
 ok('one row per station across both sources',rows.length===5&&by['ST-005']&&by['ST-003']);
@@ -37,8 +37,8 @@ ok('row sources and Last Checked',by['ST-001'].src.map(s=>s.id).join()==='networ
 ok('unmapped source fields are reported, ignored ones are not',report.sources['network-a'].unmapped.map(u=>u.field).join()==='/owner'&&!report.sources['network-b'].unmapped.length);
 ok('spec: columns from the schema, status and sources added, source ids in meta',spec.cols.map(c=>c.k).join()==='id,name,status,kind,elev,temp,wind,chill,src'&&spec.cols[4].int===1&&spec.meta.sources['Network B']==='2026-12-03'&&spec.meta.sourceIds['network-b']==='Network B');
 ok('units: UCUM codes shown as symbols, a title that already has the unit is left alone',spec.cols.find(c=>c.k==='elev').unit==='m'&&spec.cols.find(c=>c.k==='temp').unit==='°C'&&spec.cols.find(c=>c.k==='wind').unit==='km/h'&&
-  require('./merge.js').symbol('[mi_i]/h')==='mph'&&require('./merge.js').symbol('1')===''&&require('./merge.js').symbol('lb')==='lb');
-{const {parseFormula,evalFormula,checkPackage}=require('./merge.js');
+  require('../model/merge.js').symbol('[mi_i]/h')==='mph'&&require('../model/merge.js').symbol('1')===''&&require('../model/merge.js').symbol('lb')==='lb');
+{const {parseFormula,evalFormula,checkPackage}=require('../model/merge.js');
  ok('formula field: computed after the merge from the shown values, rounded, with a statement naming its inputs',by['ST-001'].chill===2.7&&by['ST-001'].claims.chill[0].formula.includes('{wind}')&&by['ST-001'].claims.chill[0].inputs.join()==='temp,wind');
  ok('formula field: blank when an input is blank',by['ST-003'].chill===null&&!by['ST-003'].claims.chill);
  ok('formula parser: precedence, power is right-associative, functions, unary minus',evalFormula(parseFormula('1 + 2 * 3 ^ 2 ^ 1 - -{a} / 2').ast,{a:4})===21&&evalFormula(parseFormula('max(1, {a}, round(2.345, 2))').ast,{a:-1})===2.35);
@@ -170,7 +170,7 @@ ok('validation names each problem',v.errors.some(e=>/duplicate k/.test(e))&&v.er
   await page.fill('#q','owner');
   ok('manage: the filter box filters every table',await page.evaluate(()=>[...document.querySelectorAll('tbody tr')].filter(tr=>!tr.hidden).length)===1);
   fs.mkdirSync(path.join(path.dirname(file),'m'),{recursive:true});
-  const cli=cp.execFileSync(process.execPath,[path.join(__dirname,'merge.js'),path.join(dir,'datapackage.json'),path.join(path.dirname(file),'cli.html'),'--manage',path.join(path.dirname(file),'m','cli-manage.html')]).toString();
+  const cli=cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),path.join(dir,'datapackage.json'),path.join(path.dirname(file),'cli.html'),'--manage',path.join(path.dirname(file),'m','cli-manage.html')]).toString();
   ok('merge.js --manage writes the page and links the table to it',/wrote .*cli-manage\.html/.test(cli)&&/<nav class="hlinks"[^>]*><a href="m\/cli-manage\.html" title="[^"]+">Data management<\/a>/.test(fs.readFileSync(path.join(path.dirname(file),'cli.html'),'utf8'))&&/href="\.\.\/cli\.html"/.test(fs.readFileSync(path.join(path.dirname(file),'m','cli-manage.html'),'utf8')))
   await page.goto(url.pathToFileURL(path.join(path.dirname(file),'cli.html')).href);
   const hb=await page.locator('header .hlinks a').boundingBox();

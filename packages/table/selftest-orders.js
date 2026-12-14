@@ -3,7 +3,7 @@
 // Usage: node selftest-orders.js [screenshot.png]   (run `npm run example:orders` first; needs Playwright and axe-core)
 const path=require('path'),fs=require('fs');
 const pw=require('playwright');
-const file=path.join(__dirname,'examples','orders','orders.html');
+const file=path.join(__dirname,'..','..','examples','orders','orders.html');
 if(!fs.existsSync(file)){console.error('Build it first: npm run example:orders');process.exit(2)}
 let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 // HDT_BROWSER picks the engine (chromium, firefox, webkit). Only Chromium can make a PDF; the others just fire the print events.

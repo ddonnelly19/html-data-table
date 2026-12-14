@@ -3,7 +3,7 @@
 // Usage: node selftest-list.js   (needs Playwright, like selftest.js)
 const path=require('path'),fs=require('fs'),os=require('os'),url=require('url');
 const pw=require('playwright');
-const {build}=require('./build.js'),{validate}=require('./validate.js'),{merge}=require('./merge.js');
+const {build}=require('./build.js'),{validate}=require('../model/validate.js'),{merge}=require('../model/merge.js');
 let fails=0;const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hdt-list-'));
 const cols=[{k:'name',l:'Name'},{k:'spots',l:'Spots',list:1,listMax:2},{k:'sellers',l:'Sellers',list:1,sel:1},{k:'n',l:'Count',n:1,int:1}];
@@ -24,7 +24,7 @@ const bad2=validate(Object.assign(spec(),{cols:[{k:'name',l:'Name'},{k:'x',l:'X'
 ok('validate: list cannot be a number column; listMax above 0',bad2.errors.some(e=>/list \(several values/.test(e))&&bad2.errors.some(e=>/listMax/.test(e)));
 ok('validate: strings, {v, url, note}, a lone string and null are fine',!validate(spec(),rows).errors.length,validate(spec(),rows).errors.join('; '));
 // merge.js: a type:array field becomes a list column; x-map split makes items
-{const msDir=path.join(__dirname,'examples','multisource'),pkg=JSON.parse(fs.readFileSync(path.join(msDir,'datapackage.json'),'utf8'));
+{const msDir=path.join(__dirname,'..','..','examples','multisource'),pkg=JSON.parse(fs.readFileSync(path.join(msDir,'datapackage.json'),'utf8'));
  const T=pkg.resources.find(r=>r['x-merge']);T.schema.fields.push({name:'owners',title:'Owners',type:'array'});
  pkg.resources.find(r=>r.name==='network-a')['x-map'].fields.owners={from:'/owner',split:'/'};
  const {spec:ms,rows:mr}=merge(pkg,{baseDir:msDir,now:'2026-12-14T00:00:00Z'});const c=ms.cols.find(c=>c.k==='owners');

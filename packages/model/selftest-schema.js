@@ -5,7 +5,7 @@ const path=require('path'),fs=require('fs');
 const {schemaFrom}=require('./schema-from.js');
 const {checkPackage}=require('./merge.js');
 let fails=0;const ok=(name,cond,info)=>{console.log((cond?'PASS ':'FAIL ')+name+(cond||info==null?'':'  ('+info+')'));if(!cond)fails++};
-const dir=path.join(__dirname,'examples','schema-from'),read=f=>fs.readFileSync(path.join(dir,f),'utf8');
+const dir=path.join(__dirname,'..','..','examples','schema-from'),read=f=>fs.readFileSync(path.join(dir,f),'utf8');
 const by=r=>Object.fromEntries(r.schema.fields.map(f=>[f.name,f]));
 
 const x=schemaFrom(read('stations.xml')),X=by(x);
