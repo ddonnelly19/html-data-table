@@ -2,7 +2,7 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
-## Unreleased
+## 1.12.0 (2026-12-14)
 
 ### Added
 - Per-value provenance for run-time rows (#120): rows fetched from `config.source` carry `claims` (source, record, field, original value, fetch date), so the details panel, compare view, Source values view and JSON export show where each value came from. After a failed fetch the saved rows' statements name the saved copy. `mapRows` takes an optional fourth argument for this. Self-test: `selftest-source.js`.
