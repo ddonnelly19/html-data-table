@@ -1,6 +1,6 @@
 {
   "name": "@hdt/table",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "private": true,
   "description": "Table UI: template, build and data management page, browser self-tests",
   "main": "build.js",
