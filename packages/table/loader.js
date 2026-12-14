@@ -21,11 +21,11 @@
     if(!res.ok)throw new Error("HTTP "+res.status);
     return res.text().then(text=>({text,format:guess(res)}))
   }).then(({text,format})=>{
-    const out=M.mapRows(S,M.parseText(text,format),C.cols),rows=out.rows;
+    const at=today(),name=S.name||(function(){try{return new URL(url,location.href).host||"source"}catch(e){return"source"}})();
+    const out=M.mapRows(S,M.parseText(text,format),C.cols,{source:name,retrieved:at,idCols:C.idCols,keyCol:C.keyCol}),rows=out.rows;
     const ids=C.idCols,seen=new Set();let dup=0;
     for(const r of rows){const k=JSON.stringify(ids.map((/** @type {any} */ i)=>String(r[i])));if(seen.has(k))dup++;else seen.add(k)}
     if(dup)throw new Error(dup+" of "+rows.length+" rows repeat an id ("+ids.join(", ")+"); refusing to show them");
-    const at=today(),name=S.name||(function(){try{return new URL(url,location.href).host||"source"}catch(e){return"source"}})();
     W.__HDT_ROWS=rows;W.__HDT_META={asOf:at,sources:{[name]:at}};
     const bad=Object.entries(out.issues);
     W.__HDT_LOAD={url,ok:true,rows:rows.length,issues:out.issues};
