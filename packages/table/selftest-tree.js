@@ -100,6 +100,10 @@ ok('validate: childrenOpen must be true or false',validate(spec({childrenOpen:'n
  // details on a child
  await p.evaluate(()=>applyState({}));await p.click('#t tbody tr[data-k="v3"] td:nth-child(2)');await p.waitForTimeout(250);
  ok('details open on a child row',await p.evaluate(()=>detKey==='v3'&&/** @type {any} */ (document.getElementById('detail')).classList.contains('open')));
+ // changing theme or density redraws the decorations without redrawing rows: the arrow must not be added twice
+ await p.evaluate(()=>{/** @type {any} */ (document.getElementById('disp')).open=true});
+ for(const [sel,v] of [['themesel','dark'],['themesel','auto'],['densesel','compact'],['densesel','comfortable']])await p.selectOption('#'+sel,v);
+ ok('changing theme or density does not repeat the parent arrow',await p.evaluate(()=>document.querySelectorAll('#t tbody tr[data-k="v"] .tw').length===1&&document.querySelectorAll('#t tbody tr[data-k="v"] .cmpb').length===1));
  await p.keyboard.press('Escape');
  // default closed
  await open(cfile);ok('childrenOpen:false starts with every parent closed',await shown()==='b,c,o,v',await shown());

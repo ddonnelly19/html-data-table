@@ -694,7 +694,7 @@ function flashCmp(){cbar.classList.add("warn");cbar.querySelector(".cmsg").textC
 function markRows(){tb.querySelectorAll("tr[data-k]").forEach(tr=>{const k=tr.dataset.k;tr.classList.toggle("sel",k===detKey);const b=tr.querySelector(".cmpb");if(b)b.checked=cmp.has(k)});
  cbar.classList.toggle("open",cmp.size>0);if(!cbar.classList.contains("warn"))cbar.querySelector(".cmsg").textContent=`${cmp.size} of ${CMP_MAX} picked to compare`}
 function addCmpBoxes(){const first=COLS.findIndex(c=>!hidden.has(c.k));if(first<0)return;
- tb.querySelectorAll("tr[data-k]").forEach(tr=>{tr.querySelectorAll(".cmpb").forEach(b=>b.remove());const td=tr.children[first];if(!td)return;
+ tb.querySelectorAll("tr[data-k]").forEach(tr=>{tr.querySelectorAll(".cmpb,.tw").forEach(b=>b.remove());const td=tr.children[first];if(!td)return;
   const b=document.createElement("input");b.type="checkbox";b.className="cmpb";b.title="Pick to compare (up to "+CMP_MAX+")";td.prepend(b);
   const m=PCOL&&TREE.get(BYKEY.get(tr.dataset.k));if(m&&(m.depth||m.n||m.total)){const w=document.createElement("span");w.className="tw";w.style.marginLeft=m.depth*18+"px";
    if(m.n||m.total){const g=document.createElement("button");g.type="button";g.className="tgl";g.setAttribute("aria-expanded",m.open);const nm=ID.map(k=>BYKEY.get(tr.dataset.k)[k]).join(" ");
