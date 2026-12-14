@@ -179,7 +179,10 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #t tbody tr.vsp{grid-column:1/-1;border:0;background:none;padding:0}:root.cards #t tbody tr.vsp td{display:block;padding:0}:root.cards #t.virt td.wd{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root.cards #t.virt td.wd::before{display:inline;margin-right:12px}
 :root.cards #t tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px;align-items:start}:root.cards #t tbody tr{margin-bottom:0}
 }
-@media print{
+td.im{padding:3px 8px}.thumb{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border:1px solid var(--line);border-radius:4px;background:var(--card);padding:0;overflow:hidden;color:var(--mute);vertical-align:middle;font:inherit}
+button.thumb{cursor:zoom-in}button.thumb:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.thumb img{width:100%;height:100%;object-fit:contain;display:block}
+#imgm{max-width:min(92vw,900px);max-height:92vh;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}#imgm::backdrop{background:rgba(0,0,0,.55)}#imgm img{max-width:100%;max-height:75vh;display:block;margin:0 auto}#imgm figcaption{margin:8px 0;text-align:center}#imgm form{text-align:right}
+@media print{#imgm{display:none}
 .hlinks{display:none}
 :root:root:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#000;--mute:#444;--line:#bbb;--acc:#a61e4d;--head:#eee;--dis:#6a1b9a;--good:#1b5e20;--warn:#a33a00;--bad:#8e1b1b}
 @page{size:landscape;margin:12mm}
@@ -231,7 +234,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 </div>
 <div id="chipbar"><span id="toggles"></span><span id="chips" role="group" aria-label="Active filters and sort"></span></div>
 <div class="wrap"><table id="t"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
-<div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
+<dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
 <div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
 </main>
 <script>
@@ -298,13 +301,13 @@ const tover=cleanOver(loadLS("tover","{}")),thide=new Set(cleanHide(loadLS("thid
 const saveTags=()=>{localStorage.setItem(K("tags"),JSON.stringify(utags));localStorage.setItem(K("tover"),JSON.stringify(tover));localStorage.setItem(K("thide"),JSON.stringify([...thide]))};
 const tagCols=t=>tover[t]||SPEC_TAGS[t]||utags[t]||[];
 const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>!thide.has(t)&&tagCols(t).includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
-const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
+const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src||c.img?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
 (function(){const saved=JSON.parse(localStorage.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
 let dragK=null;
 function buildHeader(){h.innerHTML="";f.innerHTML="";
 COLS.forEach(c=>{
  const th=document.createElement("th");th.textContent=c.l;if(c.n)th.className="n";th.draggable=true;th.title=thTitle(c);if(c.badge)th.insertAdjacentHTML("beforeend",badge(c));
- if(!c.src)th.onclick=e=>{const d0=c.n?-1:1,i=sortL.findIndex(x=>x[0]===c.k);  // first click: default direction, second: reverse, third: off
+ if(!c.src&&!c.img)th.onclick=e=>{const d0=c.n?-1:1,i=sortL.findIndex(x=>x[0]===c.k);  // first click: default direction, second: reverse, third: off
   if(e&&e.shiftKey){if(i<0)sortL.push([c.k,d0]);else if(sortL[i][1]===d0)sortL[i][1]=-d0;else sortL.splice(i,1)}
   else if(i===0&&sortL.length===1){if(sortL[0][1]===d0)sortL[0][1]=-d0;else sortL=[]}else sortL=[[c.k,d0]];render()};
  th.addEventListener("dragstart",e=>{dragK=c.k;e.dataTransfer.effectAllowed="move";th.style.opacity=".4"});
@@ -315,7 +318,7 @@ COLS.forEach(c=>{
  h.appendChild(th);
  const fh=document.createElement("th");
  if(c.sel){const b=document.createElement("button");b.className="ms";const upd=()=>{const v=filt[c.k]||[];b.textContent=v.length?(v.length===1?v[0]:v.length+" selected"):"All";b.classList.toggle("on",v.length>0);b.setAttribute("aria-label",c.l+" filter: "+b.textContent)};upd();b._upd=upd;b.onclick=e=>{e.stopPropagation();openMS(c,b)};fh.appendChild(b)}
- else if(!c.src){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.list?"filter, #>1":"filter";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";i.oninput=()=>{filt[c.k]=i.value.trim();render()};fh.appendChild(i)}
+ else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.list?"filter, #>1":"filter";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";i.oninput=()=>{filt[c.k]=i.value.trim();render()};fh.appendChild(i)}
  if(!fh.firstChild)fh.innerHTML='<span class="sr">No filter</span>';
  f.appendChild(fh);
 });}
@@ -365,7 +368,17 @@ function drawChips(){const box=document.getElementById("chips");if(!box)return;c
 let virtNow=false,printing=false,rowH=0,vC=1,vCards=false,paintedFrom=0,paintedTo=0,vRaf=0;const VBUF=20,VGAP=8;  // rowH: pixels per row of the table, or per row of cards (card + gap); vC: cards per row
 // A column with link:"<data field>" shows its value as a link when that field holds an address.
 const linked=(c,d,html)=>c.link&&d[c.link]&&d[c.k]!=="—"?`<a class="ref" href="${esc(d[c.link])}" target="_blank" rel="noopener">${html}</a>`:html;
+// A column with img:1 holds an image address; it shows a fixed-size thumbnail that opens a larger view.
+const BADIMG=new Set(),NOIMG='<span aria-hidden="true">—</span><span class="sr">No image</span>';
+const imgUrl=(c,d)=>{const v=d[c.k];if(typeof v!=="string")return null;const u=v.trim();return u&&u!=="—"&&/^(https?:\/\/|\/\/|data:image\/|(?![a-z][a-z0-9+.-]*:)\S+$)/i.test(u)&&!BADIMG.has(u)?u:null};
+const imgSize=(c,big)=>{const w=c.imgW||64,h=c.imgH||48,k=big?Math.max(1,240/w):1;return [Math.round(w*k),Math.round(h*k)]};
+const imgAlt=(c,d)=>{const a=c.alt&&d[c.alt];return a&&a!=="—"?String(a):ID.map(k=>d[k]).filter(x=>x!=null&&x!=="—").join(" ")};
+function thumb(c,d,big){const [w,h]=imgSize(c,big),u=imgUrl(c,d),st=`width:${w}px;height:${h}px`;
+ if(!u)return `<span class="thumb none" style="${st}">${NOIMG}</span>`;
+ const a=imgAlt(c,d);
+ return `<button type="button" class="thumb" style="${st}" data-src="${esc(u)}" data-alt="${esc(a)}" aria-label="View larger image${a?" of "+esc(a):""}"><img src="${esc(u)}" alt="${esc(a)}" loading="lazy" decoding="async" width="${w}" height="${h}"></button>`}
 const rowHtml=d=>{const m=TREE.get(d);return `<tr data-k="${esc(rowKey(d))}"${m&&(m.depth||m.ctx)?` class="${m.depth?"ch":""}${m.ctx?" ctx":""}"`:""}${m&&m.ctx?' title="Shown for context: a row under it matches the filter"':""}>`+COLS.map(c=>{const v=d[c.k];
+  if(c.img)return `<td class="im">${thumb(c,d,false)}</td>`;
   if(c.src)return "<td class=\"srcl\">"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
   if(c.list){const t=itemsTip(c,d);return `<td class="lc"${t?` title="${esc(t)}"`:""}>${listHtml(c,d,cardsNow&&!virtNow,virtNow)}</td>`}
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
@@ -380,7 +393,7 @@ const useVirt=()=>!printing&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&wi
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
  const show=(c,d)=>{const v=d[c.k],L=listOf(c,d);if(L)return L.length?L.slice(0,listMax(c)).map(x=>x.v).join(", ")+(L.length>listMax(c)?" +"+(L.length-listMax(c))+" more":""):"—";return v==null?"—":c.money?money(c,v):c.n?(c.int?intf(c,v):v.toFixed(c.dec??1)):String(v)};
- return COLS.map((c,ci)=>{if(c.src)return 170;let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
+ return COLS.map((c,ci)=>{if(c.src)return 170;if(c.img)return Math.round(Math.max(imgSize(c)[0]+pad+8,tw(c.l,"600 "+sz+" "+fam)+22+pad)+(ci===first?24+(PCOL?30+18*treeDepth():0):0));let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
   sm.forEach(d=>{let w=tw(show(c,d),sz+" "+fam);if(c.k===STATUS)w=tw(show(c,d)+" ⓘ","11px "+fam)+16;if(w>m)m=w});
   return Math.round(Math.min(c.wide?260:240,Math.max(70,m+pad))+(ci===first?24+(PCOL?30+18*treeDepth():0):0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
 // The scroll box is .wrap for the table, the window for cards. Offset of the first row/card row from the top of the view, and the height of the view.
@@ -409,7 +422,11 @@ let vRz=0;window.addEventListener("resize",()=>{if(!virtNow)return;if(!vCards){p
 const PRINT_W=960;
 function printFit(){const wd=colWidths(window._shown||[]);let n=0,wraps=0;COLS.forEach((c,i)=>{if(off(c))return;if(c.src||c.wide||c.list)wraps++;else n+=Math.max(0,wd[i]-20)*11/14+10});
  const raw=PRINT_W/(n+170*wraps||1),fit=raw>=.5,root=document.documentElement;root.classList.toggle("pfit",fit);root.style.setProperty("--pz",(fit?Math.min(1,raw):.6).toFixed(3))}
-window.addEventListener("beforeprint",()=>{printFit();if(!virtNow)return;printing=true;paintRows(true);postPaint()});
+{const imgm=document.getElementById("imgm");
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button.thumb[data-src]");if(b&&imgm.showModal){e.preventDefault();imgm.innerHTML=`<figure style="margin:0"><img src="${esc(b.dataset.src)}" alt="${esc(b.dataset.alt)}"><figcaption>${esc(b.dataset.alt)}</figcaption></figure><form method="dialog"><button>Close</button></form>`;imgm.showModal();return}if(e.target===imgm)imgm.close()});
+imgm.addEventListener("keydown",e=>{if(e.key==="Escape")e.stopPropagation()});
+document.addEventListener("error",e=>{const im=e.target,b=im&&im.tagName==="IMG"&&im.closest&&im.closest(".thumb");if(!b)return;BADIMG.add(im.getAttribute("src"));const n=document.createElement("span");n.className="thumb none";n.style.cssText=b.style.cssText;n.innerHTML=NOIMG;b.replaceWith(n)},true)}
+window.addEventListener("beforeprint",()=>{tb.querySelectorAll('img[loading=lazy]').forEach(i=>i.loading="eager");printFit();if(!virtNow)return;printing=true;paintRows(true);postPaint()});
 window.addEventListener("afterprint",()=>{document.documentElement.style.removeProperty("--pz");document.documentElement.classList.remove("pfit");if(!printing)return;printing=false;paintRows(true);postPaint()});
 // Make row i (index in the shown rows) exist in the DOM and visible; returns its <tr>
 function ensureRow(i){const rows=window._shown;if(i<0||i>=rows.length)return null;if(!virtNow)return tb.children[i]||null;
@@ -424,7 +441,7 @@ const tval=(t,d)=>cellVals(COLBY[t.filter.col],d).some(v=>t.vals.includes(v));
 // skip: a grouped toggle counted on its own (the other toggles of its group are left out)
 function groupPass(d,skip){if(!TGRP)return true;for(const ts of TGRP){if(skip&&ts.includes(skip)){if(!tval(skip,d))return false;continue}
  const on=ts.filter(t=>tgOn.has(t.key));if(on.length&&!on.some(t=>tval(t,d)))return false}return true}
-function rowPass(d,q,F,skip){if(q&&!COLS.some(c=>!c.src&&cellText(c,d).toLowerCase().includes(q)))return false;
+function rowPass(d,q,F,skip){if(q&&!COLS.some(c=>!c.src&&!c.img&&cellText(c,d).toLowerCase().includes(q)))return false;
  if(!COLS.every(c=>{const e=F[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||cellVals(c,d).some(v=>e.includes(v));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);
   if(c.list&&/^#/.test(e))return numMatch(d[c.k].length,e.slice(1));return cellText(c,d).toLowerCase().includes(e.toLowerCase())}))return false;
  return groupPass(d,skip)}
@@ -515,7 +532,7 @@ document.getElementById("csv").onclick=()=>{const cols=xCols();const q=v=>{const
  const lines=[cols.map(c=>q(c.l)).join(","),...xRows().map(d=>cols.map(c=>q(val(d,c))).join(","))];
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
 document.getElementById("json").onclick=()=>{const cols=xCols();
- const out=xRows().map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):c.list?listJson(v||[]):c.bool&&(v==="Yes"||v==="No")?v==="Yes":(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
+ const out=xRows().map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):c.img?(v&&v!=="—"?{url:v}:null):c.list?listJson(v||[]):c.bool&&(v==="Yes"||v==="No")?v==="Yes":(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
   // statements: every source value per column, with references (source id and title, record, field, original, retrieved)
   if(d.claims){const N=(META&&META.sourceIds)||{},st={};cols.forEach(c=>{const C=d.claims[c.k];if(Array.isArray(C)&&C.length)st[c.l]=C.map(x=>({...x,refs:(x.refs||[]).map(r=>({...r,sourceTitle:N[r.source]||r.source}))}))});if(Object.keys(st).length)o.Statements=st}
   return o});
@@ -611,6 +628,7 @@ const cmp=new Set();const CMP_MAX=CONFIG.compareMax||4;let detKey=null;
 function fmtVal(c,d){const v=d[c.k],s=fmtVal0(c,d);return c.unit&&c.n&&!c.money&&v!=null&&v!=="—"&&v!==""?s+'<span class="unit"> '+esc(c.unit)+'</span>':s}
 function fmtVal0(c,d){const v=d[c.k];
  if(c.src)return v&&v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):"—";
+ if(c.img)return thumb(c,d,true);
  if(c.list)return listHtml(c,d,true);
  if(v==null||v==="—"||v==="")return '<span style="color:var(--mute)">—</span>';
  if(c.money)return money(c,v);
@@ -748,7 +766,7 @@ tb.addEventListener("keydown",e=>{const tr=e.target;if(!tr.matches||!tr.matches(
  e.preventDefault();e.stopPropagation();if(!go)return;if(detKey)openDetail(go.dataset.k);focusRow(go)});
 function ariaHead(){[...h.children].forEach((th,i)=>{const c=COLS[i];if(!c)return;
  const s=sortL.length?(c.k===sortL[0][0]?(sortL[0][1]>0?"ascending":"descending"):null):(c.k===ID[0]?"ascending":null);s?th.setAttribute("aria-sort",s):th.removeAttribute("aria-sort");
- if(!c.src)th.tabIndex=0;const a=th.querySelector(".arr");if(a)a.setAttribute("aria-hidden","true")})}
+ if(!c.src&&!c.img)th.tabIndex=0;const a=th.querySelector(".arr");if(a)a.setAttribute("aria-hidden","true")})}
 h.addEventListener("keydown",e=>{const th=e.target.closest("th");if(!th||(e.key!=="Enter"&&e.key!==" "))return;e.preventDefault();e.stopPropagation();
  const i=[...h.children].indexOf(th);th.dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:e.shiftKey}));const n=h.children[i];if(n)n.focus()});
 // dialogs: compare and shortcuts are modal (focus trapped); the details panel is not (rows stay usable). Focus returns to where it came from.
@@ -789,7 +807,7 @@ function showHist(c,th){if(c.sel)return showBreakdown(c,th);hideHist();const row
  placeHist(p,th)}
 function placeHist(p,th){const c=COLS[[...h.children].indexOf(th)];p._th=th;p.setAttribute("role","dialog");p.setAttribute("aria-label",c?(c.sel?"Value breakdown: ":"Histogram: ")+c.l:"Column chart");p.tabIndex=-1;
  const rows=[...p.querySelectorAll(".hrow")];rows.forEach(r=>{r.setAttribute("role","button");r.tabIndex=0;r.setAttribute("aria-label",r.title)});
- if(histHow==="touch"&&c&&!c.src){const b=document.createElement("button");b.className="hsort";b.textContent="Sort by "+c.l;b.onclick=e=>{e.stopPropagation();hideHist();th.onclick&&th.onclick(e)};p.appendChild(b)}
+ if(histHow==="touch"&&c&&!c.src&&!c.img){const b=document.createElement("button");b.className="hsort";b.textContent="Sort by "+c.l;b.onclick=e=>{e.stopPropagation();hideHist();th.onclick&&th.onclick(e)};p.appendChild(b)}
  p.addEventListener("keydown",e=>{const i=rows.indexOf(e.target);
   if(e.key==="Escape"||e.key==="Tab"){e.preventDefault();e.stopPropagation();th.focus();hideHist();return}
   if(i>=0&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopPropagation();e.target.click();return}

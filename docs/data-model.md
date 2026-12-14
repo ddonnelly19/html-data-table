@@ -185,7 +185,7 @@ A table of one CI's per-source values and the reconciled value can be built from
 | `sel` | `Common.ValueList` |
 | `dh` | `UI.Hidden` |
 | `idCols` | `primaryKey`, `UI.HeaderInfo` |
-| `wide`, `heat`, `tags`, `presets`, `badge` | none; kept under `x-table` |
+| `wide`, `heat`, `tags`, `presets`, `badge`, `img` (with `alt`, `imgW`, `imgH`) | none; kept under `x-table` |
 | unit in the label | field `unit` (UCUM), OData `Measures.Unit` |
 
 ## Not done yet (follow-ups)
