@@ -12,122 +12,23 @@
 // --prov writes the same provenance as W3C PROV-O (JSON-LD). Design note: docs/data-model.md.
 const fs=require('fs'),path=require('path');
 
-// ---- Units: UCUM codes, factor to the dimension's base unit ----
-const UNITS={};
-const dim=(d,m)=>{for(const[u,f]of Object.entries(m))UNITS[u]={d,f}};
-dim('mass',{kg:1,g:1e-3,t:1000,'[lb_av]':0.45359237,'[oz_av]':0.028349523125});
-dim('length',{m:1,km:1000,cm:0.01,mm:0.001,'[mi_i]':1609.344,'[yd_i]':0.9144,'[ft_i]':0.3048,'[in_i]':0.0254});
-dim('speed',{'m/s':1,'km/h':1/3.6,'[mi_i]/h':0.44704,'[kn_i]':1852/3600});
-dim('acceleration',{'m/s2':1,'[g]':9.80665});
-dim('power',{W:1,kW:1000,'[HP]':745.6998715822702});
-dim('torque',{'N.m':1,'[lbf_av].[ft_i]':1.3558179483314004});
-dim('time',{s:1,ms:0.001,min:60,h:3600,d:86400});
-dim('volume',{m3:1,L:0.001,cm3:1e-6,'[gal_us]':0.003785411784});
-dim('pressure',{Pa:1,kPa:1000,bar:1e5,'[psi]':6894.757293168});
-dim('fraction',{'%':0.01,'1':1});
-const TEMP={Cel:[1,273.15],'[degF]':[5/9,273.15-32*5/9],K:[1,0]};
-for(const u in TEMP)UNITS[u]={d:'temperature'};
-// Common spellings accepted for the UCUM codes
-const ALIAS={lb:'[lb_av]',lbs:'[lb_av]',oz:'[oz_av]',mi:'[mi_i]',yd:'[yd_i]',ft:'[ft_i]',in:'[in_i]',mph:'[mi_i]/h',kph:'km/h',kmh:'km/h',
-  kn:'[kn_i]',kt:'[kn_i]','m/s²':'m/s2',g0:'[g]',hp:'[HP]',bhp:'[HP]',Nm:'N.m','N·m':'N.m','N m':'N.m','N-m':'N.m',
-  'lb·ft':'[lbf_av].[ft_i]','lb-ft':'[lbf_av].[ft_i]','lb ft':'[lbf_av].[ft_i]',lbft:'[lbf_av].[ft_i]','ft·lb':'[lbf_av].[ft_i]','ft-lb':'[lbf_av].[ft_i]',
-  sec:'s','m³':'m3',l:'L',cc:'cm3',gal:'[gal_us]',psi:'[psi]','°C':'Cel',C:'Cel',degC:'Cel','°F':'[degF]',F:'[degF]',degF:'[degF]',ratio:'1'};
-const unit=u=>u==null?null:UNITS[u]?u:ALIAS[u]||null;
-// How a UCUM code is shown in the page ('' shows no unit); codes not listed show as written
-const SYMBOL={'[lb_av]':'lb','[oz_av]':'oz','[mi_i]':'mi','[yd_i]':'yd','[ft_i]':'ft','[in_i]':'in','[mi_i]/h':'mph','[kn_i]':'kn','m/s2':'m/s²',
-  '[g]':'g','[HP]':'hp','N.m':'N·m','[lbf_av].[ft_i]':'lb·ft',m3:'m³',cm3:'cm³','[gal_us]':'gal','[psi]':'psi',Cel:'°C','[degF]':'°F','1':''};
-const symbol=u=>{const c=unit(u)||u;return c in SYMBOL?SYMBOL[c]:c};
-function convert(v,from,to){
-  const a=unit(from),b=unit(to);if(a===b)return v;
-  if(UNITS[a].d==='temperature'){const[fa,oa]=TEMP[a],[fb,ob]=TEMP[b];return(v*fa+oa-ob)/fb}
-  return v*UNITS[a].f/UNITS[b].f;
-}
+const {UNITS,unit,symbol,convert,seg,ptr,get,getAll,glob,parseCSV,parseText,records,isBlank,num,norm,mapValue}=require('./mapping.js');
 
-// ---- JSON Pointer (RFC 6901); "@key" is the record's key in its file (object property or array index) ----
-const seg=p=>p===''?[]:p.slice(1).split('/').map(s=>s.replace(/~1/g,'/').replace(/~0/g,'~'));
-const ptr=segs=>segs.map(s=>'/'+String(s).replace(/~/g,'~0').replace(/\//g,'~1')).join('');
-function get(rec,p){
-  if(p==='@key')return rec.key;
-  let o=rec.v;for(const s of seg(p)){if(o==null||typeof o!=='object')return undefined;o=o[s]}return o;
-}
-// getAll: a pointer with "*" segments matches every element (array item or object property) at that level; returns the values found
-function getAll(rec,p){
-  if(!p.includes('*'))return[get(rec,p)];
-  let cur=[rec.v];for(const s of seg(p)){const nx=[];for(const o of cur){if(o==null||typeof o!=='object')continue;if(s==='*')nx.push(...Object.values(o));else nx.push(o[s])}cur=nx}
-  return cur;
-}
-// "*" matches within one level, "**" any number of levels
-const glob=g=>new RegExp('^'+g.split('/').slice(1).map(x=>x==='**'?'(?:/[^/]*)*':'/'+x.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'[^/]*')).join('')+'$');
-
-// ---- Reading resources ----
-function parseCSV(text){
-  const rows=[];let row=[],f='',q=false;
-  for(let i=0;i<text.length;i++){const c=text[i];
-    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
-    else if(c==='"')q=true;else if(c===','){row.push(f);f=''}
-    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}
-    else f+=c}
-  if(f!==''||row.length){row.push(f);rows.push(row)}
-  const[h=[],...rest]=rows;return rest.map(r=>Object.fromEntries(h.map((k,i)=>[k.replace(/^﻿/,''),r[i]??''])));
-}
 function readResource(r,base){
   if(r.data!==undefined)return typeof r.data==='string'?(r.format==='csv'?parseCSV(r.data):JSON.parse(r.data)):r.data;
   const files=[].concat(r.path),all=[];
   for(const p of files){
     const f=path.resolve(base,p),text=fs.readFileSync(f,'utf8');
     const format=r.format||(/\.csv$/i.test(f)?'csv':/\.(ndjson|jsonl)(\.txt)?$/i.test(f)?'ndjson':'json');
-    const d=format==='csv'?parseCSV(text):format==='ndjson'||format==='jsonl'?text.split(/\r?\n/).filter(l=>l.trim()).map(l=>JSON.parse(l)):JSON.parse(text);
+    const d=parseText(text,format);
     if(files.length===1)return d;all.push(...[].concat(d));
   }
   return all;
 }
-function records(data,p){
-  const o=p?get({v:data},p):data;
-  if(Array.isArray(o))return o.map((v,i)=>({key:i,v}));
-  if(o&&typeof o==='object')return Object.entries(o).map(([key,v])=>({key,v}));
-  throw new Error('x-records '+JSON.stringify(p||'')+' is not an array or object');
-}
 
 // ---- Mapping one value ----
 const ID=/^[a-z0-9][a-z0-9_.-]*$/,DATE=/^\d{4}-\d{2}-\d{2}$/;
-const isBlank=(v,missing)=>v==null||(typeof v==='string'&&missing.includes(v.trim()))||(typeof v==='number'&&!isFinite(v));
-function num(v){
-  if(typeof v==='number')return v;if(typeof v==='boolean')return null;
-  const m=String(v).replace(/[,  _]/g,'').match(/[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i);return m?Number(m[0]):null;
-}
-const TRUE=/^(true|yes|y|1|on)$/i,FALSE=/^(false|no|n|0|off)$/i;
-const norm=m=>typeof m==='string'?{from:m}:m;
-// Returns {v, f, raw} or {blank, issue}
-function mapValue(m,rec,field,ctx){
-  let raw,f=null;
-  if('const' in m)raw=m.const;
-  else if(m.template){const used=[];raw=m.template.replace(/\{([^}]*)\}/g,(_,p)=>{const x=get(rec,p);used.push(p);return isBlank(x,ctx.missing)?'':String(x)}).replace(/\s+/g,' ').trim();f=used.join(' ')}
-  else for(const p of[].concat(m.from)){
-    // "*" in the pointer: every non-blank match is an item of an array field; other fields take the first match
-    if(p.includes('*')){const xs=getAll(rec,p).filter(x=>!isBlank(x,ctx.missing));if(xs.length){raw=field.type==='array'?xs:xs[0];f=p;break}continue}
-    const x=get(rec,p);if(!isBlank(x,ctx.missing)){raw=x;f=p;break}}
-  if(isBlank(raw,ctx.missing)||(m.missing&&m.missing.map(String).includes(String(raw).trim())))return{blank:1};
-  let v=raw;
-  if(m.match){const r=String(v).match(new RegExp(m.match,m.flags||''));if(!r)return{blank:1,issue:'no match for '+m.match,raw};v=r[1]??r[0]}
-  if(m.map){const k=String(v);if(Object.prototype.hasOwnProperty.call(m.map,k))v=m.map[k];else if('*' in m.map)v=m.map['*'];else return{blank:1,issue:'value not in map',raw};if(v==null)return{blank:1}}
-  if(m.lookup){const t=ctx.lookups[m.lookup],k=String(v);if(!t||!(k in t))return{blank:1,issue:'not in lookup '+m.lookup,raw};v=t[k]}
-  const t=field.type||'string';
-  if(t==='number'||t==='integer'){
-    const n=num(v);if(n==null)return{blank:1,issue:'not a number',raw};v=n;
-    if(m.scale!=null)v*=m.scale;if(m.offset!=null)v+=m.offset;
-    if(m.unit&&field.unit)v=convert(v,m.unit,field.unit);
-    v=t==='integer'?Math.round(v):m.round!=null?Number(v.toFixed(m.round)):Number(v.toPrecision(12));
-  }else if(t==='boolean'){
-    // Table Schema trueValues / falseValues on the field replace the default spellings (true/yes/y/1/on, false/no/n/0/off)
-    if(typeof v!=='boolean'){const x=String(v).trim(),tv=field.trueValues,fv=field.falseValues;
-      const isT=Array.isArray(tv)?tv.map(String).includes(x):TRUE.test(x),isF=Array.isArray(fv)?fv.map(String).includes(x):FALSE.test(x);
-      if(isT&&!isF)v=true;else if(isF&&!isT)v=false;else return{blank:1,issue:'not a boolean',raw}}
-  }else if(t==='date'){
-    const d=String(v).match(/^\d{4}-\d{2}-\d{2}/);if(!d)return{blank:1,issue:'not an ISO date',raw};v=d[0];
-  }else if(t==='array'){if(!Array.isArray(v))v=m.split!=null?String(v).split(m.split).map(s=>s.trim()).filter(Boolean):[v]}
-  else{v=String(v).trim();if(m.case==='upper')v=v.toUpperCase();else if(m.case==='lower')v=v.toLowerCase()}
-  return{v,f,raw};
-}
+
 
 // ---- Package checks ----
 const RULES=['fresh','priority','recency','majority','completeness','trust'];

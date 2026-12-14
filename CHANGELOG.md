@@ -11,6 +11,13 @@ When the template or skill changes in a release, raise the version in `.claude-p
 ### Fixed
 - `package.json` `exports` map `html-data-table/merge.js`, `build.js`, `manage.js`, `validate.js` and `schema-from.js` to their files under `packages/`, so projects that `require` them (forzagarage, gta6-vehicles) keep working after the #108 layout change (#112).
 
+## 1.9.0 (2026-12-14)
+
+### Added
+- Run-time data: `config.source` (`{url, format, records, fields, missing, lookups, credentials, name}`) makes the page fetch its rows when it opens (JSON, NDJSON or CSV; `format` is guessed from the extension or content type). Records are mapped with the same steps as merge.js (`from`, `template`, `map`, `unit`, `scale`, `split`, ...). The freshness line shows the fetch date and host. If the fetch fails, or rows repeat an id, a banner says so and the rows built into the page are shown. `config.source` takes no headers: the page is a public file, so it must not hold secrets (#107).
+- Default view: a saved view can be starred (★) to open with the page; a `#view=` link still wins. `config.defaultView` (a view state) is the default when the browser has chosen none (#107).
+- `packages/model/mapping.js`: the mapping steps, units, JSON Pointer and CSV parsing as one module with no Node APIs, used by merge.js and by the page (#107).
+
 ## 1.8.0 (2026-12-14)
 
 ### Added

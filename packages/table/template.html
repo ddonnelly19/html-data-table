@@ -234,7 +234,9 @@ a.ref{color:var(--acc)}
 <script>
 // Generic data table template. build.js fills the placeholders listed in the README.
 const DATA=__DATA__;
+if(window.__HDT_ROWS){DATA.length=0;for(const r of window.__HDT_ROWS)DATA.push(r)}  // rows loaded from CONFIG.source by the loader build.js adds; else the rows built into the page stay
 const META=__META__;
+Object.assign(META,window.__HDT_META||{});
 const CONFIG=__CONFIG__;
 const COLS=__COLS__;
 for(const c of COLS)if(c.unit&&!c.l.includes("("+c.unit+")"))c.l+=" ("+c.unit+")";  // unit: shown after the label once
@@ -553,13 +555,16 @@ frzSel.onchange=()=>{frz=+frzSel.value;localStorage.setItem(K("freeze"),frz);aft
 smBox.onchange=()=>{smOn=smBox.checked;localStorage.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);afterRender()};
 window.addEventListener("resize",()=>{clearTimeout(_fzT);_fzT=setTimeout(freeze,100)});
 window.addEventListener("hashchange",()=>{const st=readHash();if(st)applyState(st)});
-// named views
+// named views. The default view is applied when the page opens without a #view= link: the one this browser chose (K("defview"), a saved view's name), else CONFIG.defaultView (a view state written in the spec).
 const loadViews=()=>{try{return JSON.parse(localStorage.getItem(K("views"))||"[]")}catch(e){return []}};
+const defName=()=>{try{return localStorage.getItem(K("defview"))||""}catch(e){return ""}};
+function defaultState(){const n=defName();const v=n&&loadViews().find(x=>x.name===n);if(v)return v.state;const d=CONFIG.defaultView;return d&&typeof d==="object"&&!Array.isArray(d)?d:null}
 function drawViews(){const L=loadViews(),box=document.getElementById("vlist");
- box.innerHTML=L.length?L.map((v,i)=>`<div><a href="#" data-i="${i}" title="Apply this view">${esc(v.name)}</a><button data-d="${i}" title="Delete this saved view">×</button></div>`).join(""):'<span class="vmute">None yet. Set up filters, sort and columns, then name and save the view.</span>'}
+ box.innerHTML=L.length?L.map((v,i)=>`<div><a href="#" data-i="${i}" title="Apply this view">${esc(v.name)}</a><button data-f="${i}" aria-pressed="${v.name===defName()}" title="${v.name===defName()?"This view opens with the page. Click to stop.":"Open the page with this view"}" aria-label="${v.name===defName()?"Stop using":"Use"} ${esc(v.name)} as the default view">${v.name===defName()?"★":"☆"}</button><button data-d="${i}" title="Delete this saved view">×</button></div>`).join(""):'<span class="vmute">None yet. Set up filters, sort and columns, then name and save the view.</span>'}
 document.getElementById("vlist").addEventListener("click",e=>{const t=e.target;const L=loadViews();
  if(t.dataset.i!==undefined){e.preventDefault();applyState(L[+t.dataset.i].state);document.getElementById("views").open=false}
- else if(t.dataset.d!==undefined){L.splice(+t.dataset.d,1);localStorage.setItem(K("views"),JSON.stringify(L));drawViews()}});
+ else if(t.dataset.f!==undefined){const n=L[+t.dataset.f].name;try{if(defName()===n)localStorage.removeItem(K("defview"));else localStorage.setItem(K("defview"),n)}catch(x){}drawViews()}
+ else if(t.dataset.d!==undefined){const dn=L[+t.dataset.d].name;if(dn===defName())try{localStorage.removeItem(K("defview"))}catch(x){}L.splice(+t.dataset.d,1);localStorage.setItem(K("views"),JSON.stringify(L));drawViews()}});
 document.getElementById("vsave").onclick=()=>{const n=document.getElementById("vname").value.trim();if(!n){document.getElementById("vname").focus();return}
  const L=loadViews().filter(v=>v.name!==n);L.push({name:n,state:getState()});L.sort((a,b)=>a.name.localeCompare(b.name));localStorage.setItem(K("views"),JSON.stringify(L));document.getElementById("vname").value="";drawViews()};
 document.getElementById("vname").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("vsave").click()});
@@ -809,7 +814,7 @@ function syncToggles(){document.querySelectorAll("#toggles input[data-t]").forEa
   const g=TOGGLES.filter(t=>t.group&&t.id&&st[t.id]).map(t=>t.key);if(g.length)st=Object.assign({},st,{g:[...new Set([...(Array.isArray(st.g)?st.g:[]),...g])]});
   if(Object.keys(add).length)st=Object.assign({},st,{f:Object.assign({},st.f,add)});_as(st)};
  syncToggles();toggleCounts()})();
-{const st=readHash();if(st)applyState(st)}
+{const st=readHash()||defaultState();if(st)applyState(st)}  // a #view= link wins over the default view
 render();
 (function(){const w=document.querySelector(".wrap");const fit=()=>{const top=w.getBoundingClientRect().top+window.scrollY;w.style.maxHeight=Math.max(320,window.innerHeight-top-12)+"px"};fit();window.addEventListener("resize",fit);if(window.ResizeObserver)new ResizeObserver(fit).observe(document.querySelector("header")||document.body.firstElementChild)})();
 </script>
