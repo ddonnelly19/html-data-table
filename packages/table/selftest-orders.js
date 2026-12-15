@@ -54,7 +54,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   await p.click('#reset');await p.waitForTimeout(150)}
  // phone: the first card starts within the first half of the screen (#159)
  {const ph=await ctx.newPage();await ph.setViewportSize({width:390,height:800});await ph.goto('file://'+file);await ph.waitForTimeout(300);
-  const top=await ph.evaluate(()=>Math.round(/** @type {any} */ (document.querySelector('#t tbody tr[data-k]')).getBoundingClientRect().top));ok('phone: first card within the top 400 px',top>0&&top<=400,top+' px');await ph.close()}
+  const top=await ph.evaluate(()=>Math.round(/** @type {any} */ (document.querySelector('#t tbody tr[data-k]')).getBoundingClientRect().top));ok('phone: first card within the top 400 px',top>0&&top<=400,top+' px');const cc=await ph.evaluate(()=>{const e=/** @type {any} */ (document.querySelector('#csort .ccount'));return e&&e.offsetParent?e.textContent:''});ok('phone: the row count sits on the Sort by line',/^\d+ of 5000$/.test(cc),cc);await ph.close()}
  // toggle: problem orders
  await p.check('#toggles input[data-t="0"]');await p.waitForTimeout(200);
  ok('Problem orders toggle',await q(()=>/** @type {any} */ (window)._shown.length>0&&/** @type {any} */ (window)._shown.every((/** @type {any} */ d)=>/^(Backordered|Returned|Cancelled)/.test(d.status))));

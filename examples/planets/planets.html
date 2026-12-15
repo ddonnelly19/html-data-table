@@ -152,8 +152,8 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 #fbtn{display:none}
 #csort{display:none;align-items:center;gap:6px;padding:0 14px 8px;font-size:13px;color:var(--mute)}#csort select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 6px;max-width:60vw}
 #csort button{font:inherit;min-width:32px;min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
-:root.cards #csort{display:flex}:root.cards #t thead tr.h{display:none!important}  /* cards: one Sort by list instead of a button per column */
-@media (max-width:500px){:root.cards header{padding:10px 12px 4px}:root.cards header h1{font-size:19px}:root.cards .bar{gap:6px;padding:4px 12px 8px}
+:root.cards #csort{display:flex}#csort .ccount{display:none;margin-left:auto;white-space:nowrap}:root.cards #t thead tr.h{display:none!important}  /* cards: one Sort by list instead of a button per column */
+@media (max-width:500px){:root.cards .bar .count{display:none}:root.cards #csort .ccount{display:inline}:root.cards header{padding:10px 12px 4px}:root.cards header h1{font-size:19px}:root.cards .bar{gap:6px;padding:4px 12px 8px}
  :root.cards .bar>details>summary,:root.cards .bar>button{padding:5px 9px!important;font-size:13px}:root.cards #fresh{font-size:11px}}
 @media screen{
 :root.cards header{padding:14px 14px 6px}
@@ -241,7 +241,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <details id="exp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Download the rows and columns currently shown">Export ▾</summary><div style="position:absolute;z-index:6;right:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:150px;box-shadow:0 6px 20px rgba(0,0,0,.15)"><button id="csv">CSV (Excel, Sheets)</button><button id="json">JSON (Claude, code)</button><button id="md">Markdown (notes, chat)</button></div></details>
 <span class="count" id="count"></span><span class="sr" id="live" role="status" aria-live="polite"></span>
 </div>
-<div id="csort"><label for="csel">Sort by</label><select id="csel"></select><button id="cdir" type="button" aria-label="Reverse the sort order">▲</button></div>
+<div id="csort"><label for="csel">Sort by</label><select id="csel"></select><button id="cdir" type="button" aria-label="Reverse the sort order">▲</button><span class="ccount" aria-hidden="true"></span></div>
 <div id="chipbar"><span id="toggles"></span><span id="chips" role="group" aria-label="Active filters and sort"></span></div>
 <div class="wrap"><table id="t" aria-labelledby="ttl"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
@@ -542,7 +542,7 @@ function render(){
  if(typeof buildSummary==="function")buildSummary(rows);
  paintRows(true);
 
- const cnt=document.getElementById("count"),ctxt=`Showing ${matched} of ${DATA.length}`+(PCOL&&exportRows.length>rows.length?` (${exportRows.length-rows.length} more in closed groups)`:"");if(cnt.textContent!==ctxt){const first=!cnt.textContent;cnt.textContent=ctxt;if(!first)announce(ctxt)};syncTreeBox();
+ const cnt=document.getElementById("count"),ctxt=`Showing ${matched} of ${DATA.length}`+(PCOL&&exportRows.length>rows.length?` (${exportRows.length-rows.length} more in closed groups)`:"");if(cnt.textContent!==ctxt){const first=!cnt.textContent;cnt.textContent=ctxt;if(!first)announce(ctxt)};document.querySelector("#csort .ccount").textContent=`${matched} of ${DATA.length}`;syncTreeBox();
  if(typeof applyCols==="function")applyCols();
  drawChips();labelCells();syncCsort();syncStarBox();
 }
