@@ -205,3 +205,13 @@ A table of one CI's per-source values and the reconciled value can be built from
 
 ## Not done yet (follow-ups)
 - Build a table from `cmdb_multisource_data` in the ServiceNow PoC (#71).
+
+## OData output
+
+`node merge.js datapackage.json [out.html] --odata DIR` publishes the sources and the merged table as static OData v4 files, so OData clients (Excel, Power BI, SAP tools, scripts) can read them:
+
+- `DIR/$metadata`: one CSDL document with an entity type and entity set per source and one for the merged table. Table Schema types become Edm types (`string` → `Edm.String`, `integer` → `Edm.Int64`, `number` → `Edm.Decimal`, `boolean` → `Edm.Boolean`, `date` → `Edm.Date`, `datetime` → `Edm.DateTimeOffset`, `array` → `Collection(Edm.String)`); the primary key is the `Key`, titles are `Common.Label`, descriptions `Core.Description` and UCUM units `Measures.Unit`. It is the reverse of `schema-from.js`, which reads the same fields back.
+- `DIR/<set>.json`: `{"@odata.context": "$metadata#<set>", "value": [...]}`. A source's set holds the values it gave, after mapping and unit conversion, keyed by the merged key (`<field>@hdt.deprecated` marks a deprecated one). The merged set holds the shown values, with `@hdt.sources`, `@hdt.checked` and `<field>@hdt.disagree` as instance annotations.
+- `DIR/index.json`: the service document.
+
+Names that are not OData identifiers have other characters turned into `_` (`network-a` → `network_a`). Static files take no query options (`$filter`, `$top`, `$orderby`): a client reads the whole set.

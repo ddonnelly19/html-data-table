@@ -6,6 +6,7 @@
     "./merge.js": "./packages/model/merge.js",
     "./validate.js": "./packages/model/validate.js",
     "./schema-from.js": "./packages/model/schema-from.js",
+    "./odata.js": "./packages/model/odata.js",
     "./build.js": "./packages/table/build.js",
     "./manage.js": "./packages/table/manage.js",
     "./package.json": "./package.json",

@@ -24,6 +24,20 @@ ok('[degF] to Cel, and the °F/°C spellings',near(convert(212,'[degF]','Cel'),1
 ok('torque spellings map to UCUM',unit('ft·lb')==='[lbf_av].[ft_i]'&&near(convert(100,'lb·ft','Nm'),135.5818,1e-3));
 ok('mph to km/h',near(convert(60,'mph','km/h'),96.56064));
 ok('CSV with quotes, commas and newlines',JSON.stringify(parseCSV('a,b\n"x, ""y""",2\r\n"multi\nline",\n'))===JSON.stringify([{a:'x, "y"',b:'2'},{a:'multi\nline',b:''}]));
+// static OData (#162): $metadata round-trips through schema-from.js; each set's JSON holds the rows with only declared properties
+{const pk=JSON.parse(fs.readFileSync(path.join(__dirname,'..','..','examples','multisource','datapackage.json'),'utf8'));
+ const res=merge(pk,{baseDir:path.join(__dirname,'..','..','examples','multisource')}),{toOData}=require('../model/odata.js'),{schemaFrom}=require('../model/schema-from.js');
+ const od=toOData(pk,res),T=pk.resources.find((/** @type {any} */ r)=>r['x-merge']);
+ const back=schemaFrom(od.files['$metadata'],{format:'csdl',entity:T.name}).schema;
+ const same=(/** @type {any[]} */ a,/** @type {any[]} */ b)=>JSON.stringify(a.map(f=>[f.name,f.type,f.unit||'',f.title||'']))===JSON.stringify(b.map(f=>[f.name,f.type,f.unit||'',f.title||'']));
+ ok('odata: $metadata round-trips through schema-from.js',same(T.schema.fields,back.fields)&&back.primaryKey.join()===T.schema.primaryKey.join(),JSON.stringify(back.fields.map((/** @type {any} */ f)=>f.name+':'+f.type)));
+ const sets=JSON.parse(od.files['index.json']).value.map((/** @type {any} */ v)=>v.name),m=JSON.parse(od.files[T.name+'.json']);
+ const props=new Set(T.schema.fields.map((/** @type {any} */ f)=>f.name));
+ ok('odata: one set per source plus the merged table, rows with declared properties only',sets.length===1+T['x-merge'].from.length&&m['@odata.context']==='$metadata#'+T.name&&m.value.length===res.rows.length&&m.value.every((/** @type {any} */ r)=>Object.keys(r).every(k=>props.has(k)||k.includes('@hdt.'))),sets.join());
+ const b=JSON.parse(od.files['network_b.json']).value,st1=b.find((/** @type {any} */ r)=>r.id==='ST-001');
+ ok('odata: a source set holds that source\'s converted values',!!st1&&st1.elev===1219&&b.some((/** @type {any} */ r)=>r['temp@hdt.deprecated']),JSON.stringify(st1));
+ const cli=cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),path.join(__dirname,'..','..','examples','multisource','datapackage.json'),'--odata',fs.mkdtempSync(path.join(os.tmpdir(),'hdt-od-'))]).toString();
+ ok('merge.js --odata writes the files',/OData: \$metadata, index\.json and 3 entity sets/.test(cli),cli.split('\n').pop()||'')}
 // CSV dialects (#156): a guessed semicolon or tab, a given delimiter and quote, no header row; a broken quote and a missing file say where
 ok('CSV: semicolon and tab files are read without a dialect',JSON.stringify(parseCSV('a;b\n1,5;x\n'))==='[{"a":"1,5","b":"x"}]'&&JSON.stringify(parseCSV('a\tb\n1\t2\n'))==='[{"a":"1","b":"2"}]');
 ok('CSV: dialect delimiter, quoteChar and header:false',JSON.stringify(parseCSV("a|b\n'x|y'|2\n",{delimiter:'|',quoteChar:"'"}))==='[{"a":"x|y","b":"2"}]'&&JSON.stringify(parseCSV('1,2\n3,4\n',{header:false}))==='[{"1":"1","2":"2"},{"1":"3","2":"4"}]');
