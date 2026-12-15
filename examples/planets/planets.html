@@ -99,6 +99,8 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 /* details panel */
 #t tbody tr{cursor:pointer}#t tbody tr.sel td{background-color:color-mix(in srgb,var(--acc) 14%,var(--card))!important}
 .cmpb{margin:0 6px 0 0;vertical-align:-2px;cursor:pointer}
+.star{border:0;background:none;padding:0 4px 0 0;margin:0;font:inherit;font-size:14px;line-height:1;cursor:pointer;color:var(--mute);vertical-align:0}.star[aria-pressed="true"]{color:#c27c0e}
+#starlbl[hidden]{display:none}
 .tw{white-space:nowrap}.tw.tsp{display:inline-block;width:18px}.tgl{font:inherit;font-size:12px;line-height:1;padding:0 6px 0 0;border:0;background:none;color:var(--acc);cursor:pointer}.tgl .kc{color:var(--mute);font-size:11px}
 #t tbody tr.ch td:first-child{box-shadow:inset 3px 0 color-mix(in srgb,var(--acc) 45%,transparent)}#t tbody tr.ctx td{opacity:.7;font-style:italic}
 #detail{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:92vw;background:var(--card);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.18);z-index:40;overflow:auto;transform:translateX(105%);transition:transform .18s}
@@ -196,7 +198,7 @@ body{background:#fff;font-size:11px;-webkit-print-color-adjust:exact;print-color
 header{padding:0 0 6px}
 .bar{display:block;padding:0 0 6px}.bar>*{display:none!important}.bar>.count{display:block!important;margin:0}
 #chipbar{padding:0 0 6px}#toggles{display:none}#chips button{pointer-events:none;border-color:#888}
-.hint .howto,#t thead tr.f,.cmpb,#detail,#cmpbar,#cmpm,#keys,.mspop,.histpop{display:none!important}
+.hint .howto,#t thead tr.f,.cmpb,.star,#starlbl,#detail,#cmpbar,#cmpm,#keys,.mspop,.histpop{display:none!important}
 .hint{margin:6px 0 0;font-size:11px}
 .wrap{margin:0;overflow:visible;max-height:none;border:0;border-radius:0}
 #t{width:100%}
@@ -231,6 +233,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
 <label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
 <label id="treelbl" hidden title="Show the rows under each parent row (every parent has its own arrow too)"><input type="checkbox" id="treeon"> <span id="treetxt">Show children</span></label>
+<label id="starlbl" hidden title="Show only the rows you starred (★); stars are kept in this browser and in view links"><input type="checkbox" id="staron"> Starred only <span class="tcnt" id="starcnt"></span></label>
 <button id="fbtn" type="button" aria-expanded="false" title="Show the filter fields">Filters</button>
 <button id="pbtn" type="button" aria-pressed="true" title="Show or hide the data status, sources, last checked date, source disagreements and per-value statements">Provenance</button>
 <button id="reset">Clear filters</button>
@@ -272,7 +275,10 @@ const titleOf=d=>[esc(ID.slice(0,2).map(k=>d[k]).join(" ")),esc(ID.slice(2).map(
 const badge=c=>c.badge?`<span class="wk" title="${esc(c.badge.tip||"")}">${esc(c.badge.t)}</span>`:"";
 // Parent rows (CONFIG.parentCol): treeOpen is the default for every parent (CONFIG.childrenOpen), treeFlip holds the parents whose state differs from it; TREE maps each shown row to {depth, n (children shown), total, open, ctx}
 const PCOL=CONFIG.parentCol||null,DEF_TREE=CONFIG.childrenOpen!==false;let treeOpen=DEF_TREE;const treeFlip=new Set(),TREE=new Map();
-let sortL=[];const filt={};  // sort keys in order: [[colKey, 1 asc | -1 desc], ...]; empty = identity columns
+let sortL=[];const filt={};
+// Starred rows (★): a shortlist by row key, saved per table and carried in view links; "Starred only" filters to it
+const stars=new Set((()=>{try{const a=JSON.parse(store.getItem(K("stars"))||"[]");return Array.isArray(a)?a.map(String):[]}catch(e){return []}})());let starOnly=false;
+const saveStars=()=>store.setItem(K("stars"),JSON.stringify([...stars]));  // sort keys in order: [[colKey, 1 asc | -1 desc], ...]; empty = identity columns
 const h=document.querySelector("tr.h"),f=document.querySelector("tr.f"),tb=document.querySelector("tbody");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // money: 1 gives "$1,234"; a unit string goes after the number, e.g. money:"CR" gives "51,750 CR"
@@ -398,6 +404,7 @@ document.getElementById("fbtn").onclick=e=>{const on=document.body.classList.tog
 function drawChips(){const box=document.getElementById("chips");if(!box)return;const out=[];
  const add=(label,note,fn,aria)=>out.push({label,note,fn,aria});
  const q=document.getElementById("q").value.trim();
+ if(typeof starOnly!=="undefined"&&starOnly)add("Starred only ("+stars.size+")","",()=>{starOnly=false},"starred only");
  if(q)add("Search: "+q,"",()=>{document.getElementById("q").value=""},"search "+q);
  const covered=new Set(typeof TOGGLES!=="undefined"?TOGGLES.filter(t=>t.filter&&toggleOn(t)).map(t=>t.filter.col):[]);  // a pressed quick filter already shows that column's filter
  COLS.forEach((c,i)=>{const e=filt[c.k];if(!e||(Array.isArray(e)&&!e.length)||covered.has(c.k))return;
@@ -490,7 +497,7 @@ function groupPass(d,skip){if(!TGRP)return true;for(const ts of TGRP){if(skip&&t
 const CMP_TXT=new Intl.Collator().compare,CMP_NUM=new Intl.Collator(undefined,{numeric:true}).compare;
 let searchText=new WeakMap();
 const rowText=d=>{let t=searchText.get(d);if(t===undefined){t=COLS.filter(c=>!c.src&&!c.img).map(c=>cellText(c,d).toLowerCase()).join("\u0000");searchText.set(d,t)}return t};
-function rowPass(d,q,F,skip){if(q&&!rowText(d).includes(q))return false;
+function rowPass(d,q,F,skip){if(starOnly&&!stars.has(rowKey(d)))return false;if(q&&!rowText(d).includes(q))return false;
  if(!COLS.every(c=>{const e=F[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||cellVals(c,d).some(v=>e.includes(v));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);if(c.date)return dateMatch(d[c.k],e);
   if(c.list&&/^#/.test(e))return numMatch(d[c.k].length,e.slice(1));return cellText(c,d).toLowerCase().includes(e.toLowerCase())}))return false;
  return groupPass(d,skip)}
@@ -537,7 +544,7 @@ function render(){
 
  const cnt=document.getElementById("count"),ctxt=`Showing ${matched} of ${DATA.length}`+(PCOL&&exportRows.length>rows.length?` (${exportRows.length-rows.length} more in closed groups)`:"");if(cnt.textContent!==ctxt){const first=!cnt.textContent;cnt.textContent=ctxt;if(!first)announce(ctxt)};syncTreeBox();
  if(typeof applyCols==="function")applyCols();
- drawChips();labelCells();syncCsort();
+ drawChips();labelCells();syncCsort();syncStarBox();
 }
 // Typing waits for a pause before filtering big tables (Enter filters at once); small tables filter on every key
 const TYPE_WAIT=DATA.length>2000?150:0;let typeT=0;
@@ -545,7 +552,7 @@ const typed=f=>{clearTimeout(typeT);if(!TYPE_WAIT)return f();typeT=setTimeout(f,
 const typedNow=(e,f)=>{if(e.key==="Enter"){clearTimeout(typeT);f()}};
 {const q=document.getElementById("q");q.oninput=()=>typed(render);q.addEventListener("keydown",e=>typedNow(e,render))}
 {const b=document.getElementById("treeon");if(b){if(CONFIG.childLabel)document.getElementById("treetxt").textContent=CONFIG.childLabel;b.onchange=()=>{treeOpen=b.checked;treeFlip.clear();render()}}}
-document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];tgOn.clear();f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
+document.getElementById("reset").onclick=()=>{starOnly=false;document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];tgOn.clear();f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
 var hidden=new Set(JSON.parse(store.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
 function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>off(c)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
 // ---- Columns picker: All, tags (presets show as tags) (click: show only; Shift+click: add or remove), user tags ----
@@ -595,7 +602,8 @@ function saveFile(name,blob){
  const viaViewer=()=>Promise.resolve(dlNs.save({filename:name,data:blob})).catch(e=>{if(!e||e.code!=="declined")console.warn("Export not saved:",e&&e.code||e)});
  if(dlNs)viaViewer();else if(dlNs===undefined&&dlReady)dlReady.then(()=>dlNs?viaViewer():link());else link()}
 // exports hold every matching row, also those under a closed parent, and a Parent column when rows have parents
-const xRows=()=>window._export||window._shown,xCols=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));return PCOL&&!COLS.some(c=>c.k===PCOL)?[...cols,{k:PCOL,l:"Parent"}]:cols};
+const xRows=()=>window._export||window._shown,xCols=()=>{let cols=COLS.filter(c=>!hidden.has(c.k));if(PCOL&&!COLS.some(c=>c.k===PCOL))cols=[...cols,{k:PCOL,l:"Parent"}];
+ if(stars.size){for(const d of DATA)d.__star=stars.has(rowKey(d))?"Yes":"No";cols=[{k:"__star",l:"Starred",bool:1},...cols]}return cols};  // a Starred column when any row is starred
 document.getElementById("csv").onclick=()=>{const cols=xCols();const q=v=>{const s=v==null?"":String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>s.n+": "+s.u).join("; ");if(c.list)return cellText(c,d);if(c.k===STATUS&&d.note)return v+" ("+d.note+")";return v};
  const lines=[cols.map(c=>q(c.l)).join(","),...xRows().map(d=>cols.map(c=>q(val(d,c))).join(","))];
@@ -647,13 +655,14 @@ const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
- if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
+ if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
 function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];tgOn.clear();(Array.isArray(st.g)?st.g:[]).forEach(x=>tgOn.add(String(x)));Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
  const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
  sortL=sl.filter(x=>Array.isArray(x)&&COLS.some(c=>c.k===x[0])).map(x=>[x[0],x[1]<0?-1:1]).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);
  const ord=Array.isArray(st.o)?st.o:DEFAULT_ORDER;const pos=k=>{const i=ord.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((a,b)=>pos(a.k)-pos(b.k));
  if(st.o)store.setItem(K("order"),JSON.stringify(COLS.map(c=>c.k)));else store.removeItem(K("order"));
+ if(Array.isArray(st.st)&&st.st.length){st.st.forEach(k=>stars.add(String(k)));saveStars()}starOnly=!!st.so&&stars.size>0;
  hidden.clear();(st.h||[]).forEach(k=>hidden.add(k));store.setItem(K("hidden"),JSON.stringify([...hidden]));
  if(st.t||st.to||st.tx){Object.assign(utags,cleanTags(st.t));Object.assign(tover,cleanOver(st.to));cleanHide(st.tx).forEach(t=>thide.add(t));saveTags()}editTag=null;drawCols();
  frz=st.z??DEF_FRZ;frzSel.value=String(frz);store.setItem(K("freeze"),frz);
@@ -753,6 +762,12 @@ function openSrcView(k){const d=BYKEY.get(k);if(!d||!d.claims)return;srcvKey=k;c
 dp.addEventListener("change",e=>{if(e.target.dataset.a==="cmp")toggleCmp(detKey,e.target.checked)});
 tb.addEventListener("click",e=>{if(e.target.closest("a,input,button"))return;if(String(getSelection()))return;const tr=e.target.closest("tr[data-k]");if(!tr)return;
  tr.dataset.k===detKey?closeDetail():openDetail(tr.dataset.k)});
+function toggleStar(k){if(stars.has(k))stars.delete(k);else stars.add(k);saveStars();
+ const tr=rowEl(k),b=tr&&tr.querySelector(".star");if(b){const on=stars.has(k);b.setAttribute("aria-pressed",on);b.textContent=on?"★":"☆";b.title=on?"Starred: click to remove from your shortlist (*)":"Star: add to your shortlist (*)"}
+ syncStarBox();if(starOnly)render();else drawChips()}
+function syncStarBox(){const l=document.getElementById("starlbl");if(!l)return;l.hidden=!stars.size&&!starOnly;document.getElementById("staron").checked=starOnly;document.getElementById("starcnt").textContent=nf(stars.size)}
+document.getElementById("staron").onchange=e=>{starOnly=e.target.checked;render()};
+tb.addEventListener("click",e=>{const b=e.target.closest(".star");if(!b)return;e.stopPropagation();toggleStar(b.closest("tr").dataset.k);b.focus()},true);
 tb.addEventListener("change",e=>{if(e.target.classList.contains("cmpb"))toggleCmp(e.target.closest("tr").dataset.k,e.target.checked)});
 document.addEventListener("keydown",e=>{if(e.target.matches("input,select,textarea"))return;
  if(e.key==="Escape"){if(cmpModal.classList.contains("open"))cmpModal.classList.remove("open");else if(detKey)closeDetail()}
@@ -766,6 +781,7 @@ function markRows(){tb.querySelectorAll("tr[data-k]").forEach(tr=>{const k=tr.da
 function addCmpBoxes(){const first=COLS.findIndex(c=>!hidden.has(c.k));if(first<0)return;
  tb.querySelectorAll("tr[data-k]").forEach(tr=>{tr.querySelectorAll(".cmpb,.tw").forEach(b=>b.remove());const td=tr.children[first];if(!td)return;
   const b=document.createElement("input");b.type="checkbox";b.className="cmpb";b.title="Pick to compare (up to "+CMP_MAX+")";td.prepend(b);
+  const sb=document.createElement("button");sb.type="button";sb.className="star";const on=stars.has(tr.dataset.k),nm=ID.map(k=>BYKEY.get(tr.dataset.k)?.[k]).join(" ");sb.setAttribute("aria-pressed",on);sb.setAttribute("aria-label","Star "+nm);sb.title=on?"Starred: click to remove from your shortlist (*)":"Star: add to your shortlist (*)";sb.textContent=on?"★":"☆";td.prepend(sb);
   const m=PCOL&&TREE.get(BYKEY.get(tr.dataset.k));if(m&&(m.depth||m.n||m.total)){const w=document.createElement("span");w.className="tw";w.style.marginLeft=m.depth*18+"px";
    if(m.n||m.total){const g=document.createElement("button");g.type="button";g.className="tgl";g.setAttribute("aria-expanded",m.open);const nm=ID.map(k=>BYKEY.get(tr.dataset.k)[k]).join(" ");
     g.setAttribute("aria-label",(m.open?"Hide":"Show")+" the "+m.n+" row"+(m.n===1?"":"s")+" under "+nm);g.title=(m.open?"Hide":"Show")+" the rows under this one"+(m.total>m.n?" ("+m.n+" of "+m.total+" match the filter)":"");
@@ -803,7 +819,7 @@ function markDis(){const ix=COLS.map((c,i)=>[c,i]);tb.querySelectorAll("tr[data-
 const _fmtVal0=fmtVal;fmtVal=function(c,d){const h=_fmtVal0(c,d);return d.dis&&d.dis[c.k]?`<span class="dis1" title="${esc(disTitle(c,d))}"><span class="dism">≠</span>${h}</span><div class="dnote">${esc(d.dis[c.k].map(x=>x.s+": "+(c.money?money(c,Number(x.v)):dv(x.v))).join(" · "))}</div>`:h};
 // ---- Keyboard shortcuts ----
 const keysBox=document.getElementById("keys");
-const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],["↑ / ↓","Previous / next row (row focused, or details panel open)"],["Enter","Open or close the focused row's details; on a header, sort (Shift+Enter adds it as the next sort key)"],["↓ (on a header)","Histogram or value breakdown for that column; ↑/↓ move between bars, Enter filters, Esc closes"],["Space","Pick the focused row for Compare"],["Home / End","First / last row"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
+const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],["*","Star or unstar the focused row (your shortlist)"],["↑ / ↓","Previous / next row (row focused, or details panel open)"],["Enter","Open or close the focused row's details; on a header, sort (Shift+Enter adds it as the next sort key)"],["↓ (on a header)","Histogram or value breakdown for that column; ↑/↓ move between bars, Enter filters, Esc closes"],["Space","Pick the focused row for Compare"],["Home / End","First / last row"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
 keysBox.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Keyboard shortcuts</div><button data-a="x" title="Close (Esc)">×</button></div><table class="dtab">${KEYS.map(([k,t])=>`<tr><th><kbd>${esc(k)}</kbd></th><td>${esc(t)}</td></tr>`).join("")}</table><div class="dnote" style="padding:8px 14px">Shortcuts are off while you type in a box (except Esc).</div>`;
 keysBox.addEventListener("click",e=>{if(e.target===keysBox||e.target.dataset.a==="x")keysBox.classList.remove("open")});
 document.getElementById("keysbtn").onclick=e=>{e.stopPropagation();keysBox.classList.add("open")};
@@ -834,6 +850,7 @@ tb.addEventListener("keydown",e=>{const tr=e.target;if(!tr.matches||!tr.matches(
  if(k==="ArrowDown")go=ensureRow(ci+1);else if(k==="ArrowUp")go=ensureRow(ci-1);else if(k==="Home")go=ensureRow(0);else if(k==="End")go=ensureRow(rs.length-1);
  else if(k==="Enter"){e.preventDefault();e.stopPropagation();tr.dataset.k===detKey?closeDetail():openDetail(tr.dataset.k,true);return}
  else if(k===" "){e.preventDefault();e.stopPropagation();toggleCmp(tr.dataset.k,!cmp.has(tr.dataset.k));return}
+ else if(k==="*"){e.preventDefault();e.stopPropagation();toggleStar(tr.dataset.k);rowEl(tr.dataset.k)?.focus();return}
  else return;
  e.preventDefault();e.stopPropagation();if(!go)return;if(detKey)openDetail(go.dataset.k);focusRow(go)});
 function ariaHead(){[...h.children].forEach((th,i)=>{const c=COLS[i];if(!c)return;

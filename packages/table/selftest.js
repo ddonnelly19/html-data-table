@@ -21,6 +21,7 @@
 /** @type {any} */ var cmp;
 /** @type {any} */ var utags;
 /** @type {Set<any>} */ var thide;
+/** @type {Set<string>} */ var stars;
 /** @type {(t: any) => any[]} */ var tagCols;
 /** @type {any} */ var tval;
 /** @type {any} */ var tover;
@@ -366,6 +367,16 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   ok('artifact viewer: export saves through downloads',sv.length===3&&sv.every((/** @type {any} */ x)=>x.blob&&x.size>0)&&/\.csv$/.test(sv[0].f)&&/\.json$/.test(sv[1].f)&&/\.md$/.test(sv[2].f)&&!linkDl,JSON.stringify(sv));await v.close();
   const v2=await ctx.newPage();await v2.addInitScript(()=>{/** @type {any} */(window).claude={use:()=>Promise.resolve(null)}});await v2.goto(url);await v2.waitForTimeout(100);
   await v2.click('#exp summary');const [d2]=await Promise.all([v2.waitForEvent('download'),v2.click('#csv')]);ok('artifact viewer without downloads: export falls back to a download',/\.csv$/.test(d2.suggestedFilename()));await v2.close()}
+ // stars (#160): ☆ on a row or * on a focused row builds a shortlist; Starred only filters to it; kept on reload, carried in view links, exported as a Starred column
+ {const u=p.url().split('#')[0].split('?')[0];const sp=await ctx.newPage();await sp.goto(u);await sp.evaluate(()=>localStorage.removeItem(CONFIG.key+'stars'));await sp.reload();
+  await sp.click('#t tbody tr:nth-child(2) .star');await sp.focus('#t tbody tr:nth-child(3)');await sp.keyboard.press('*');
+  const a=await sp.evaluate(()=>({n:stars.size,det:document.getElementById('detail').classList.contains('open'),box:!document.getElementById('starlbl').hidden,pressed:document.querySelectorAll('#t tbody .star[aria-pressed="true"]').length}));
+  await sp.check('#staron');const only=await sp.evaluate(()=>window._shown.length);const href=await sp.evaluate(()=>location.href);
+  const c5=await b.newContext();const sl=await c5.newPage();await sl.goto(href);const link=await sl.evaluate(()=>[stars.size,window._shown.length]);await c5.close();
+  await sp.reload();const kept=await sp.evaluate(()=>stars.size);
+  await sp.click('#exp summary');const [dl]=await Promise.all([sp.waitForEvent('download'),sp.click('#csv')]);const head=require('fs').readFileSync(/** @type {string} */ (await dl.path()),'utf8').split('\n')[0];
+  ok('stars: shortlist by click and *, Starred only, reload, view link, export',a.n===2&&!a.det&&a.box&&a.pressed===2&&only===2&&link[0]===2&&link[1]===2&&kept===2&&/^\uFEFF?Starred,/.test(head),JSON.stringify({a,only,link,kept,head:head.slice(0,30)}));
+  await sp.evaluate(()=>localStorage.removeItem(CONFIG.key+'stars'));await sp.close()}
  // screen readers: the table is named by the page title, the search box has a label, and a polite live region announces the row count after a change
  {const u=p.url().split('#')[0].split('?')[0];const sr=await ctx.newPage();await sr.goto(u);await sr.waitForTimeout(100);
   const a=await sr.evaluate(()=>{const t=document.getElementById('t'),l=document.getElementById(t.getAttribute('aria-labelledby')||'');const lv=document.getElementById('live');
