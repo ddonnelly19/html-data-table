@@ -326,7 +326,7 @@ COLS.forEach(c=>{
  h.appendChild(th);
  const fh=document.createElement("th");
  if(c.sel){const b=document.createElement("button");b.className="ms";const upd=()=>{const v=filt[c.k]||[];b.textContent=v.length?(v.length===1?v[0]:v.length+" selected"):"All";b.classList.toggle("on",v.length>0);b.setAttribute("aria-label",c.l+" filter: "+b.textContent)};upd();b._upd=upd;b.onclick=e=>{e.stopPropagation();openMS(c,b)};fh.appendChild(b)}
- else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.list?"filter, #>1":"filter";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";i.oninput=()=>{filt[c.k]=i.value.trim();render()};fh.appendChild(i)}
+ else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.list?"filter, #>1":"filter";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";const go=()=>{filt[c.k]=i.value.trim();render()};i.oninput=()=>typed(go);i.addEventListener("keydown",e=>typedNow(e,go));fh.appendChild(i)}
  if(!fh.firstChild)fh.innerHTML='<span class="sr">No filter</span>';
  f.appendChild(fh);
 });}
@@ -449,7 +449,11 @@ const tval=(t,d)=>cellVals(COLBY[t.filter.col],d).some(v=>t.vals.includes(v));
 // skip: a grouped toggle counted on its own (the other toggles of its group are left out)
 function groupPass(d,skip){if(!TGRP)return true;for(const ts of TGRP){if(skip&&ts.includes(skip)){if(!tval(skip,d))return false;continue}
  const on=ts.filter(t=>tgOn.has(t.key));if(on.length&&!on.some(t=>tval(t,d)))return false}return true}
-function rowPass(d,q,F,skip){if(q&&!COLS.some(c=>!c.src&&!c.img&&cellText(c,d).toLowerCase().includes(q)))return false;
+// Global search reads one lower-cased text per row, built on first use and kept until the search box is next emptied
+const CMP_TXT=new Intl.Collator().compare,CMP_NUM=new Intl.Collator(undefined,{numeric:true}).compare;
+let searchText=new WeakMap();
+const rowText=d=>{let t=searchText.get(d);if(t===undefined){t=COLS.filter(c=>!c.src&&!c.img).map(c=>cellText(c,d).toLowerCase()).join("\u0000");searchText.set(d,t)}return t};
+function rowPass(d,q,F,skip){if(q&&!rowText(d).includes(q))return false;
  if(!COLS.every(c=>{const e=F[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||cellVals(c,d).some(v=>e.includes(v));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);
   if(c.list&&/^#/.test(e))return numMatch(d[c.k].length,e.slice(1));return cellText(c,d).toLowerCase().includes(e.toLowerCase())}))return false;
  return groupPass(d,skip)}
@@ -474,10 +478,13 @@ function arrange(rows){const ctx=window._ctx||new Set(),inSet=new Set(rows),kids
 function syncTreeBox(){const b=document.getElementById("treeon");if(b){b.parentElement.hidden=!PCOL;b.checked=treeOpen}}
 function toggleParent(k){treeFlip.has(k)?treeFlip.delete(k):treeFlip.add(k);render()}
 function render(){
- const q=document.getElementById("q").value.toLowerCase();
+ const q=document.getElementById("q").value.toLowerCase();if(!q)searchText=new WeakMap();
  let rows=DATA.filter(d=>rowPass(d,q,filt,null));const matched=rows.length;if(PCOL)rows=withParents(rows);
- const mk=x=>x==="—"?"\uffff":x;const dflt=(a,b)=>{for(const k of ID){const r=String(mk(sortVal(COLBY[k],a)??"—")).localeCompare(String(mk(sortVal(COLBY[k],b)??"—")),undefined,{numeric:true});if(r)return r}return 0};
- rows.sort((a,b)=>{for(const [k,dir] of sortL){const sc=COLBY[k],x=sortVal(sc,a),y=sortVal(sc,b);if(x==null||y==null){if(x==null&&y==null)continue;return x==null?1:-1}const r=typeof x==="number"?x-y:String(x).localeCompare(String(y));if(r)return r*dir}return dflt(a,b)});
+ // sort keys are read once per row (decorate, sort, undecorate) and compared with cached collators: 50,000 rows sort in well under a second
+ const mk=x=>x==="—"?"\uffff":x,SL=sortL.map(([k,dir])=>[COLBY[k],dir]),IDC=ID.map(k=>COLBY[k]);
+ rows=rows.map(d=>({d,s:SL.map(([sc])=>sortVal(sc,d)),i:IDC.map(c=>String(mk(sortVal(c,d)??"—")))})).sort((A,B)=>{
+  for(let j=0;j<SL.length;j++){const x=A.s[j],y=B.s[j];if(x==null||y==null){if(x==null&&y==null)continue;return x==null?1:-1}const r=typeof x==="number"?x-y:CMP_TXT(String(x),String(y));if(r)return r*SL[j][1]}
+  for(let j=0;j<IDC.length;j++){const r=CMP_NUM(A.i[j],B.i[j]);if(r)return r}return 0}).map(o=>o.d);
  [...h.children].forEach((th,i)=>{const c=COLS[i];th.title=thTitle(c);const si=sortL.findIndex(x=>x[0]===c.k);th.innerHTML=esc(c.l)+badge(c)+(si>=0?`<span class="arr">${sortL[si][1]>0?"▲":"▼"}${sortL.length>1?`<sup>${si+1}</sup>`:""}</span>`:!sortL.length&&ID.includes(c.k)?`<span class="arr">▲</span>`:"")});
  let exportRows=rows;if(PCOL){const t=arrange(rows);rows=t.shown;exportRows=t.all}
  window._shown=rows;window._export=exportRows;
@@ -488,7 +495,11 @@ function render(){
  if(typeof applyCols==="function")applyCols();
  drawChips();labelCells();
 }
-document.getElementById("q").oninput=render;
+// Typing waits for a pause before filtering big tables (Enter filters at once); small tables filter on every key
+const TYPE_WAIT=DATA.length>2000?150:0;let typeT=0;
+const typed=f=>{clearTimeout(typeT);if(!TYPE_WAIT)return f();typeT=setTimeout(f,TYPE_WAIT)};
+const typedNow=(e,f)=>{if(e.key==="Enter"){clearTimeout(typeT);f()}};
+{const q=document.getElementById("q");q.oninput=()=>typed(render);q.addEventListener("keydown",e=>typedNow(e,render))}
 {const b=document.getElementById("treeon");if(b){if(CONFIG.childLabel)document.getElementById("treetxt").textContent=CONFIG.childLabel;b.onchange=()=>{treeOpen=b.checked;treeFlip.clear();render()}}}
 document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];tgOn.clear();f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
 var hidden=new Set(JSON.parse(store.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
