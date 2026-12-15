@@ -2,6 +2,14 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.12.4 (2026-12-15)
+
+### Fixed
+- Run-time rows (`config.source`) no longer give the `keyCol` column a statement of its own: `build.js` now passes `keyCol` to the loader, as `mapRows` expected. New check in `selftest-source.js` (#137).
+
+### Added
+- `packages/table/bench-provenance.js`: memory and speed of per-value statements on a large feed (default 10,000 × 24), or on a page you built (`--page`), with and without statements. A `bench` workflow runs it in Chromium, Firefox and WebKit. Results in `docs/data-model.md`: about 170 bytes per value in Chromium, views stay responsive, JSON export about 14 times larger (#137).
+
 ## 1.12.3 (2026-12-15)
 
 ### Fixed

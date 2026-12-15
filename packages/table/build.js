@@ -44,7 +44,7 @@ function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__d
     __TITLE__:esc(spec.title),__SUBTITLE__:(spec.subtitle||'').replaceAll('{count}',()=>rows.length),__NOTES__:spec.notes||'',
     __LINKS__:(spec.links||[]).length?`<nav class="hlinks" aria-label="Related pages">${spec.links.map((/** @type {any} */ l)=>`<a href="${esc(l.href)}"${l.tip?` title="${esc(l.tip)}"`:''}${l.newTab?' target="_blank" rel="noopener"':''}>${esc(l.text)}</a>`).join('')}</nav>`:''};
   let s=fs.readFileSync(tpl,'utf8').replace(/\r\n/g,'\n');
-  if(spec.config.source)s=withLoader(s,{source:spec.config.source,cols,idCols:ids,snapshot:rows.length});
+  if(spec.config.source)s=withLoader(s,{source:spec.config.source,cols,idCols:ids,keyCol:spec.config.keyCol,snapshot:rows.length});
   for(const k in sub)if(!s.includes(k)&&(k!=='__LINKS__'||sub[k]))die('template is missing '+k);  // __LINKS__ is optional for older templates
   // One pass over the template, so placeholder text or "$" inside a value is left alone.
   return s.replace(new RegExp(Object.keys(sub).join('|'),'g'),k=>sub[k]);
