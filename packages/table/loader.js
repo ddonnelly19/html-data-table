@@ -21,10 +21,10 @@
     if(!res.ok)throw new Error("HTTP "+res.status);
     return res.text().then(text=>({text,res}))});
   // OData v4 (format "odata", or JSON with @odata.context / @odata.nextLink): read "value" and follow @odata.nextLink up to maxPages
-  const odata=(/** @type {string} */ text,/** @type {string} */ u)=>{let j=JSON.parse(text),page=1,cut=false;const all=[];const max=S.maxPages||20;
+  const odata=(/** @type {string} */ text,/** @type {string} */ u)=>{let j=JSON.parse(text),page=1,cut=false;const all=/** @type {any[]} */ ([]);const max=S.maxPages||20;
     const take=(/** @type {any} */ o)=>{for(const r of Array.isArray(o&&o.value)?o.value:[]){const x=/** @type {any} */ ({});for(const k in r)if(!k.includes("@odata."))x[k]=r[k];all.push(x)}};
     take(j);
-    const next=(/** @type {string} */ base)=>{const n=j&&j["@odata.nextLink"];if(!n)return Promise.resolve();if(page>=max){cut=true;return Promise.resolve()}
+    /** @type {(base:string)=>Promise<void>} */ const next=(base)=>{const n=j&&j["@odata.nextLink"];if(!n)return Promise.resolve();if(page>=max){cut=true;return Promise.resolve()}
       const nu=new URL(n,new URL(base,location.href)).href;banner("Loading the data from "+url+" … page "+(page+1),"loading");
       return get(nu).then(({text})=>{j=JSON.parse(text);page++;take(j);return next(nu)})};
     return next(u).then(()=>({data:{value:all},src:Object.assign({},S,{records:"/value"}),note:cut?"stopped after "+max+" pages (maxPages); more rows are on the server":"",pages:page}))};
