@@ -66,6 +66,7 @@ function validate(spec,rows){
         else for(const k of Object.keys(s.fields||{}))if(keys.size&&!keys.has(k))W.push(`config.source.fields.${k}: "${k}" is not a column`);
         if(s.headers!=null)E.push('config.source.headers: not supported (the page is a public file; do not put secrets in it)');
         if(s.credentials!=null&&!['omit','same-origin','include'].includes(s.credentials))E.push('config.source.credentials: must be omit, same-origin or include')}}
+    if(cfg.locale!=null){let okL=false;try{okL=isStr(cfg.locale)&&(cfg.locale==='auto'||Intl.getCanonicalLocales(cfg.locale).length===1)}catch(e){}if(!okL)E.push('config.locale: must be a language tag such as "de-DE", or "auto"')}
     if(cfg.layout!=null&&!['auto','table','cards'].includes(cfg.layout))E.push('config.layout: must be auto, table or cards');
   }
   const meta=spec.meta;

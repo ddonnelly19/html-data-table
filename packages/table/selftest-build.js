@@ -25,6 +25,13 @@ ok('only the template closes the script',html.split('</script>').length===2);
  {const {validate}=require('../model/validate.js');const sp={title:'D',config:{key:'d',idCols:['id']},cols:[{k:'id',l:'Id'},{k:'when',l:'When',date:1}]};
   const bad=validate(sp,[{id:'a',when:'03/04/2026'}]).errors,good=validate(sp,[{id:'a',when:'2026-03-04'},{id:'b',when:'2026-03'},{id:'c',when:'2026-03-04T10:00:00Z'},{id:'d',when:null},{id:'e',when:'—'}]).errors;
   ok('date column: ISO dates pass validation, other text does not',bad.length===1&&/ISO date/.test(bad[0])&&!good.length,JSON.stringify([bad,good]))}
+ // locale: de-DE groups with "." and decimals with ",", money as a currency code, and number filters read that locale's separators
+ {const f6=path.join(path.dirname(file),'locale.html');
+  fs.writeFileSync(f6,build({title:'Locale',notes:'',config:{key:'loc',idCols:['id'],locale:'de-DE'},cols:[{k:'id',l:'Id'},{k:'n',l:'N',n:1,int:1},{k:'x',l:'X',n:1,dec:2},{k:'p',l:'Price',n:1,money:'EUR'},{k:'d',l:'Day',date:1}]},[{id:'a',n:12345,x:3.5,p:1999,d:'2026-03-04'},{id:'b',n:5,x:1234.25,p:20,d:'2026-05-01'}]));
+  await page.goto(url.pathToFileURL(f6).href);const lc=await page.locator('#t tbody tr:first-child td').allInnerTexts();
+  ok('locale de-DE: grouping, decimals, currency and dates',lc.includes('12.345')&&lc.includes('3,50')&&lc.some(t=>/1\.999\s?€/.test(t))&&lc.some(t=>/4\. ?März 2026|4\. ?Mär\.? 2026/.test(t)),lc.join(' | '));
+  await page.evaluate("filt.x='>1.000,5';render()");
+  ok('locale de-DE: number filter reads 1.000,5',await page.evaluate(()=>/** @type {any} */ (window)._shown.map((/** @type {any} */ d)=>d.id).join()==='b'))}
  // group:false: whole numbers without a thousands separator (years, ids); other whole numbers keep it
  const f2=path.join(path.dirname(file),'group.html');
  fs.writeFileSync(f2,build({title:'Years',notes:'',config:{key:'grp',idCols:['id']},cols:[{k:'id',l:'Id'},{k:'year',l:'Year',n:1,int:1,group:false},{k:'n',l:'Count',n:1,int:1}]},[{id:'a',year:2016,n:12345},{id:'b',year:1995,n:2000}]));
