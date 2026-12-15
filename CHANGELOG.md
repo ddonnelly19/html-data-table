@@ -1,6 +1,6 @@
 # Changelog
 
-When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
+When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
 ## 1.12.3 (2026-12-15)
 
