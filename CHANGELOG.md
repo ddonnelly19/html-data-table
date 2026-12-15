@@ -2,6 +2,22 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.13.0 (2026-12-15)
+
+### Added
+- Date columns (`date`): readable dates with the ISO value as the tooltip, filters for a month (`2026-03`), a range (`2026-01-01..2026-03-31`), before or after a date, or relative to today (`<30d`, `>1y`), blanks sorted last, a histogram by day, month, year or decade, and the earliest and latest date in the summary row. `validate.js` checks the values, merge.js marks Table Schema `date` and `datetime` fields (new type) as date columns, `schema-from.js` reads OData `DateTimeOffset` and CDS `DateTime`/`Timestamp` as `datetime`, and the build's Last Checked column is a date column. The orders example uses it (#148).
+- `CONFIG.locale` (a language tag, or `"auto"`): digit grouping, decimal marks and date names in that locale, and number filters read its separators; `money` takes an ISO 4217 code such as `"EUR"`. Pages without it look as before (en-US) (#150).
+- Screen readers: the table is named by the page title, the search box has a label, and a live region says the row count once a change settles (#149).
+
+### Changed
+- Rows are embedded column by column, each key once and repeated text as an index: the 5,000-row orders page is 1.0 MB instead of 2.3 MB, and a 50,000-row page opens faster with less memory (#153).
+- Sorting reads each row's sort keys once and uses cached collators, search uses one cached text per row, and on tables over 2,000 rows typing waits for a 150 ms pause (Enter applies at once): re-sorting 50,000 rows went from 0.86 s to 0.15 s (#147).
+- `scripts/test.js` lists every self-test once for `npm test`, `test:ci` and `test:browsers`; its first step, `scripts/check-versions.js`, fails when a version field or this file's section is missed. The packages' versions now follow the release (#152).
+- Docs: the schema import command is `node packages/model/schema-from.js`; examples in the docs use generic names; the orders example uses column tags instead of the deprecated presets; screenshots refreshed (#151).
+
+### Fixed
+- A browser that refuses `localStorage` (a sandboxed frame, blocked storage) no longer shows an empty table: settings are kept in memory for the visit and the Views menu says so (#146).
+
 ## 1.12.4 (2026-12-15)
 
 ### Fixed

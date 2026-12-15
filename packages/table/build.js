@@ -30,7 +30,7 @@ function columnar(rows){
   const keys=/** @type {string[]} */ ([]),seen=new Set();
   for(const r of rows)for(const k of Object.keys(r))if(!seen.has(k)){seen.add(k);keys.push(k)}
   const c=keys.map(k=>{
-    if(!rows.every(r=>Object.prototype.hasOwnProperty.call(r,k))){/** @type {Record<number,any>} */ const s={};rows.forEach((r,i)=>{if(Object.prototype.hasOwnProperty.call(r,k))s[i]=r[k]});return{s}}
+    if(!rows.every(r=>Object.prototype.hasOwnProperty.call(r,k))){const s=/** @type {Record<number,any>} */ ({});rows.forEach((r,i)=>{if(Object.prototype.hasOwnProperty.call(r,k))s[i]=r[k]});return{s}}
     const v=rows.map(r=>r[k]);
     if(v.every(x=>typeof x==='string')){const d=[...new Set(v)];if(d.length*4<=v.length){const ix=new Map(d.map((x,i)=>[x,i]));return{d,i:v.map(x=>ix.get(x))}}}
     return v});

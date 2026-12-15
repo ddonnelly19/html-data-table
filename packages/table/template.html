@@ -356,7 +356,7 @@ COLS.forEach(c=>{
  h.appendChild(th);
  const fh=document.createElement("th");
  if(c.sel){const b=document.createElement("button");b.className="ms";const upd=()=>{const v=filt[c.k]||[];b.textContent=v.length?(v.length===1?v[0]:v.length+" selected"):"All";b.classList.toggle("on",v.length>0);b.setAttribute("aria-label",c.l+" filter: "+b.textContent)};upd();b._upd=upd;b.onclick=e=>{e.stopPropagation();openMS(c,b)};fh.appendChild(b)}
- else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.date?"YYYY-MM, <30d, a..b":c.list?"filter, #>1":"filter";if(c.date)i.title="A date or its start (YYYY-MM), >, <, >=, <= a date, a range a..b, or <30d / >1y relative to today";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";const go=()=>{filt[c.k]=i.value.trim();render()};i.oninput=()=>typed(go);i.addEventListener("keydown",e=>typedNow(e,go));fh.appendChild(i)}
+ else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.date?"YYYY-MM, a..b":c.list?"filter, #>1":"filter";if(c.date)i.title="A date or its start (YYYY-MM), >, <, >=, <= a date, a range a..b, or <30d / >1y relative to today";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";const go=()=>{filt[c.k]=i.value.trim();render()};i.oninput=()=>typed(go);i.addEventListener("keydown",e=>typedNow(e,go));fh.appendChild(i)}
  if(!fh.firstChild)fh.innerHTML='<span class="sr">No filter</span>';
  f.appendChild(fh);
 });}
