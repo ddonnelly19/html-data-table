@@ -157,6 +157,11 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  ok('mobile: other values carry their column label',mo.label);
  ok('mobile: headers not sticky, summary row hidden',mo.stuck==='static'&&mo.sfoot);
  ok('mobile: filter sheet hidden until Filters is tapped',mo.filterHidden&&mo.fbtn);
+ // cards: one Sort by list and an order button replace the header buttons
+ {const st=await m.evaluate(()=>({pills:getComputedStyle(document.querySelector('#t thead tr.h')).display,list:getComputedStyle(document.getElementById('csort')).display}));
+  const k=await m.evaluate(()=>COLS.find(c=>c.n&&!c.img).k);await m.selectOption('#csel',k);const s1=await m.evaluate(()=>JSON.stringify(sortL));await m.click('#cdir');const s2=await m.evaluate(()=>JSON.stringify(sortL));
+  await m.selectOption('#csel','');const s3=await m.evaluate(()=>sortL.length);
+  ok('mobile: Sort by list and order button sort the cards',st.pills==='none'&&st.list==='flex'&&s1===JSON.stringify([[k,1]])&&s2===JSON.stringify([[k,-1]])&&s3===0,JSON.stringify([st,s1,s2,s3]))}
  await m.click('#fbtn');
  ok('mobile: Filters shows the filter fields',await m.evaluate(()=>getComputedStyle(document.querySelector('#t thead tr.f')).display==='block'&&document.getElementById('fbtn').getAttribute('aria-expanded')==='true'));
  await m.click('#fbtn');

@@ -148,6 +148,11 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 /* freshness */
 .fresh{font-size:12px;color:var(--mute);margin-top:6px}.fresh b{color:var(--ink)}.fresh.aging{color:var(--warn)}.fresh.old{color:var(--bad)}
 #fbtn{display:none}
+#csort{display:none;align-items:center;gap:6px;padding:0 14px 8px;font-size:13px;color:var(--mute)}#csort select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 6px;max-width:60vw}
+#csort button{font:inherit;min-width:32px;min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+:root.cards #csort{display:flex}:root.cards #t thead tr.h{display:none!important}  /* cards: one Sort by list instead of a button per column */
+@media (max-width:500px){:root.cards header{padding:10px 12px 4px}:root.cards header h1{font-size:19px}:root.cards .bar{gap:6px;padding:4px 12px 8px}
+ :root.cards .bar>details>summary,:root.cards .bar>button{padding:5px 9px!important;font-size:13px}:root.cards #fresh{font-size:11px}}
 @media screen{
 :root.cards header{padding:14px 14px 6px}
 :root.cards .bar{padding:6px 14px 10px}:root.cards .bar input[type=search]{min-width:0;width:100%;flex:1 1 100%}
@@ -233,6 +238,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <details id="exp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Download the rows and columns currently shown">Export ▾</summary><div style="position:absolute;z-index:6;right:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:150px;box-shadow:0 6px 20px rgba(0,0,0,.15)"><button id="csv">CSV (Excel, Sheets)</button><button id="json">JSON (Claude, code)</button><button id="md">Markdown (notes, chat)</button></div></details>
 <span class="count" id="count"></span><span class="sr" id="live" role="status" aria-live="polite"></span>
 </div>
+<div id="csort"><label for="csel">Sort by</label><select id="csel"></select><button id="cdir" type="button" aria-label="Reverse the sort order">▲</button></div>
 <div id="chipbar"><span id="toggles"></span><span id="chips" role="group" aria-label="Active filters and sort"></span></div>
 <div class="wrap"><table id="t" aria-labelledby="ttl"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
@@ -510,6 +516,11 @@ function syncTreeBox(){const b=document.getElementById("treeon");if(b){b.parentE
 function toggleParent(k){treeFlip.has(k)?treeFlip.delete(k):treeFlip.add(k);render()}
 // Screen readers hear the row count once typing or clicking settles, not on every key
 let liveT=0;const announce=t=>{clearTimeout(liveT);liveT=setTimeout(()=>{document.getElementById("live").textContent=t+" "+(CONFIG.rowNoun||"rows")},700)};
+// Cards: the Sort by list (first sort key) and the order button stand in for the header buttons
+function syncCsort(){const s=document.getElementById("csel"),b=document.getElementById("cdir");if(!s)return;
+ if(!s.options.length){s.innerHTML=`<option value="">${esc(ID.map(k=>COLBY[k]?COLBY[k].l:k).join(", "))} (default)</option>`+COLS.filter(c=>!c.img&&!c.src).map(c=>`<option value="${esc(c.k)}">${esc(c.l)}</option>`).join("");
+  s.onchange=()=>{sortL=s.value?[[s.value,1]]:[];render()};b.onclick=()=>{if(!sortL.length)return;sortL=sortL.map(([k,d],i)=>i?[k,d]:[k,-d]);render()}}
+ const k=sortL.length?sortL[0][0]:"";s.value=COLBY[k]?k:"";const d=sortL.length?sortL[0][1]:1;b.textContent=d>0?"▲":"▼";b.disabled=!sortL.length;b.setAttribute("aria-label",d>0?"Ascending: reverse the sort order":"Descending: reverse the sort order")}
 function render(){
  const q=document.getElementById("q").value.toLowerCase();if(!q)searchText=new WeakMap();
  let rows=DATA.filter(d=>rowPass(d,q,filt,null));const matched=rows.length;if(PCOL)rows=withParents(rows);
@@ -526,7 +537,7 @@ function render(){
 
  const cnt=document.getElementById("count"),ctxt=`Showing ${matched} of ${DATA.length}`+(PCOL&&exportRows.length>rows.length?` (${exportRows.length-rows.length} more in closed groups)`:"");if(cnt.textContent!==ctxt){const first=!cnt.textContent;cnt.textContent=ctxt;if(!first)announce(ctxt)};syncTreeBox();
  if(typeof applyCols==="function")applyCols();
- drawChips();labelCells();
+ drawChips();labelCells();syncCsort();
 }
 // Typing waits for a pause before filtering big tables (Enter filters at once); small tables filter on every key
 const TYPE_WAIT=DATA.length>2000?150:0;let typeT=0;
