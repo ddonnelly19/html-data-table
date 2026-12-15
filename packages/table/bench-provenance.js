@@ -88,12 +88,15 @@ const server=http.createServer((req,res)=>{const u=String(req.url).split(/[?#]/)
   r.claims=await p.evaluate(()=>/** @type {any} */ (window)._shown.reduce((/** @type {number} */ n,/** @type {any} */ d)=>n+(d.claims?Object.keys(d.claims).length:0),0));
   // one action, timed in the page from the call to the next frame (so layout and paint are counted)
   /** @param {string} code */
-  const time=code=>p.evaluate(c=>new Promise(res=>{const t=performance.now();(0,eval)(c);requestAnimationFrame(()=>setTimeout(()=>res(performance.now()-t),0))}),code);
+  const once=code=>p.evaluate(c=>new Promise(res=>{const t=performance.now();(0,eval)(c);requestAnimationFrame(()=>setTimeout(()=>res(performance.now()-t),0))}),code);
+  // five runs: the median, and the first (which includes any one-time work, such as a garbage collection after load)
+  /** @param {string} code */
+  const time=async code=>{/** @type {number[]} */ const t=[];for(let i=0;i<5;i++)t.push(await once(code));const first=t[0];t.sort((a,b)=>a-b);return{median:ms(t[2]),first:ms(first)}};
   const k=JSON.stringify(keys[1]);
-  r.detailMs=ms(await time(`openDetail(${k})`));
-  if(mode==='with')r.sourceValuesMs=ms(await time(`openSrcView(${k})`));
+  r.detailMs=(await time(`openDetail(${k})`));
+  if(mode==='with')r.sourceValuesMs=(await time(`openSrcView(${k})`));
   await p.keyboard.press('Escape');await p.keyboard.press('Escape');
-  r.compareMs=ms(await time(`${JSON.stringify(keys)}.forEach(x=>toggleCmp(x,true));drawCmp()`));
+  r.compareMs=(await time(`${JSON.stringify(keys)}.forEach(x=>toggleCmp(x,true));drawCmp()`));
   await p.keyboard.press('Escape');
   {await p.click('#exp summary');const t=Date.now(),[d]=await Promise.all([p.waitForEvent('download',{timeout:300000}),p.click('#json')]);
     const f=await d.path();r.jsonExportMs=Date.now()-t;r.jsonExportMB=f?MB(fs.statSync(f).size):null}
