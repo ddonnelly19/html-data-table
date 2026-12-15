@@ -1,0 +1,43 @@
+# Spec `config`
+
+## Identity and storage
+- `key`: the localStorage prefix for this table's settings (column order, hidden columns, tags, views, stars, display).
+- `idCols`: the unique identity columns. They are the default sort and the card title.
+- `keyCol`: a unique data field that identifies rows when the identity columns can repeat; used for row picks, stars and view links.
+- `fileName`: the export file name (plus the date). `rowNoun`: what a row is called ("planets", "orders").
+
+## Columns and tags
+- `tags`: `{name: {tip, color}}`, optional: order, tooltip and color for column tags (columns name their tags with `tags: [...]`).
+- `presets`: `{name: [keys]}`, deprecated. Each preset is read as a tag of that name; give columns `tags` instead.
+- `freeze`: columns frozen at the left (0–4). `compareMax`: rows in Compare (default 4).
+
+## Look
+- `status`: `{col, colors: [[regex, color]]}` colors the status column's tags.
+- `layout`: starting layout, `"auto"`, `"table"` or `"cards"`. The user's choice wins once made.
+- `locale`: a BCP 47 language tag such as `"de-DE"`, or `"auto"` for the reader's browser language; default `en-US`. It sets digit grouping, decimal marks and date names in the table, details, summary and histograms, and number filters read that locale's separators. JSON export keeps plain numbers.
+- `defaultView`: a view state, as in `#view=`, used when the browser has chosen none.
+
+## Parent and child rows
+`parentCol`: a data field holding the `keyCol` value of the row's parent; needs `keyCol`.
+- Children show indented under their parent with an arrow and a child count. Sort orders the parents and keeps each family together.
+- A matching child keeps its parents visible, dimmed as context and open. A row whose parent is missing is a top-level row.
+- The arrow, ArrowRight/ArrowLeft on a focused row and a "Show children" box (label `childLabel`) open and close groups. Every parent starts open unless `childrenOpen` is false. View links carry the state.
+- Exports hold every matching row, also under closed parents, with a Parent column unless `parentCol` is already a column.
+
+## Big tables
+`virtual` / `virtualAbove`: virtualized rows. `virtual` true or false forces it on or off; otherwise it switches on when more than `virtualAbove` rows (default 3000) are shown.
+- Only the rows in view are in the page. Rows are one line high (long `wide` text is cut with an ellipsis, in full in the details panel), and column widths are fixed from a sample of the data.
+- In the card layout the same applies to the cards (one fixed height, one line per value). Printing uses every row.
+
+## Live rows: `source`
+`{url, format?, records?, fields?, missing?, lookups?, credentials?, name?, dialect?, maxPages?}` makes the page fetch rows when it opens. See the Live rows item in [features.md](features.md) for formats (JSON, NDJSON, CSV/TSV with a `dialect`, OData with paging).
+
+## Quick-filter toggles: `toggles`
+A list of toolbar checkboxes:
+- `{label, tip?, filter: {col, match | present: true}}` ticks every value of that choice column matching the regex, or every value that is not empty (`present`; on a `bool` column, Yes only), as a normal column filter, so it is part of view links.
+- `{label, tip?, tag | columns: [keys]}` shows only that tag's columns, or the listed columns, plus the identity columns; unticking shows all columns. It is skipped if the tag does not exist or no listed key is a column. `preset` is the old name for `tag`.
+- A filter toggle may also name `tag` or `columns`: ticking filters the rows and shows only those columns; unticking puts back the columns shown before (every column when the filter came from a view link; the filter and the columns are both in view links already).
+- A filter toggle may name a `group`: toggles in the same group combine with OR (rows matching any ticked one, even on different columns); groups and other filters combine with AND. Grouped toggles are carried in view links (`g`). A grouped toggle only filters and ignores `tag` and `columns`.
+- Each filter toggle shows a count of the rows it would give with the other active filters (a grouped toggle is counted on its own within its group). Counts are skipped when rows × filter toggles is over 3 million.
+- The box stays in sync when the user changes the filter or columns by hand.
+- Optional `id`: a filter toggle also applies when an old view link carries `{"<id>": 1}`.

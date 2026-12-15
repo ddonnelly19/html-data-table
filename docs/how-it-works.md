@@ -1,6 +1,6 @@
 # How html-data-table works
 
-The diagrams are Mermaid, so GitHub draws them. This page is the map; the detail lives in [data-model.md](data-model.md), [packages/extract/README.md](../packages/extract/README.md) and [SKILL.md](../SKILL.md).
+The diagrams are Mermaid, so GitHub draws them. This page is the map; the detail lives in [data-model.md](data-model.md), [packages/extract/README.md](../packages/extract/README.md) , [SKILL.md](../SKILL.md) and its [reference/](../reference/) files.
 
 ## The idea in one line
 
@@ -167,7 +167,7 @@ flowchart TD
 | `packages/table/` | `template.html`, `build.js`, `manage.js`, `loader.js`, the browser self-tests |
 | `merge.js` (root) | the command that runs model, then table |
 | `examples/` | planets, multisource, orders, schema-from |
-| `SKILL.md`, `.claude-plugin/` | the agent skill and plugin install |
+| `SKILL.md`, `reference/`, `.claude-plugin/` | the agent skill (short SKILL.md, field and feature reference loaded on demand) and plugin install |
 
 Dependencies point one way: `table` uses `model` only for `validate` and `mapping`; `model` knows nothing of the UI; `extract` has no dependencies.
 

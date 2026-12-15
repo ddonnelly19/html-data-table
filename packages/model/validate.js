@@ -1,5 +1,5 @@
 // Checks a spec and its rows before build.js fills the template. Returns {errors, warnings} (lists of strings).
-// The shapes are documented in SKILL.md and docs/data-model.md.
+// The shapes are documented in reference/columns.md, reference/config.md and docs/data-model.md.
 /** @param {any} v @returns {boolean} */
 const isObj=v=>v!=null&&typeof v==='object'&&!Array.isArray(v);
 /** @param {any} v @returns {v is string} */
