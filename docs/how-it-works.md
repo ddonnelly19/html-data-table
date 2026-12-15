@@ -50,7 +50,7 @@ Three steps, three packages, and each step reads only what the one before wrote 
 | Build | [`packages/table`](../packages/table/) | Node, at build | the spec and rows | one HTML page (and the data management page) |
 | View | `template.html` | the browser | the page itself | nothing; saved views and column choices go to `localStorage` |
 
-The root `merge.js` command runs merge and then build (and manage). The source-specific fetchers are not in this repo: each project that owns a table (forzagarage, gta6-vehicles) keeps its own and calls `html-data-table/extract.js`.
+The root `merge.js` command runs merge and then build (and manage). The source-specific fetchers are not in this repo: each project that owns a table keeps its own and calls `html-data-table/extract.js`.
 
 ## Two ways to build
 
@@ -113,11 +113,11 @@ flowchart TD
   OFF --> C
 ```
 
-A long fetch (about 11 minutes for ForzaGarage) is two jobs: talking to the site, then writing the snapshot. `--precache` then `--offline` separates them. The snapshot's `x-retrieved` is the date of its oldest cached item, so the "stale loses first" rule stays honest. A fetch that throws writes nothing.
+A long fetch (for example one item page per second for several hundred items) is two jobs: talking to the site, then writing the snapshot. `--precache` then `--offline` separates them. The snapshot's `x-retrieved` is the date of its oldest cached item, so the "stale loses first" rule stays honest. A fetch that throws writes nothing.
 
 ## Single-file output
 
-Every build gives a page that needs no server and no network: `build.js` embeds the spec and all rows as JSON in the template, with inline CSS and JS. Open it from disk, mail it, or host it as a static file.
+Every build gives a page that needs no server and no network: `build.js` embeds the spec and all rows as JSON in the template, with inline CSS and JS. Rows are written column by column (each key once, repeated text as an index into a list of distinct values) and turned back into row objects when the page opens: 50,000 orders rows make a 9.2 MB page instead of 22 MB, which opens faster (0.76 s instead of 0.99 s in Chromium) and uses less memory (37 MB of heap instead of 54 MB). Open it from disk, mail it, or host it as a static file.
 
 ```mermaid
 flowchart LR

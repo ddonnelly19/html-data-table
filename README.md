@@ -16,12 +16,13 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 
 **Second example:** [`examples/orders/`](examples/orders/spec.json) is a synthetic 5,000-row order book (money, ISO dates, 24 countries and 12 categories, source disagreements, virtualized rows). `npm run example:orders` generates the data (`gen.js`, fixed seed) and builds `examples/orders/orders.html`; neither generated file is committed.
 
-**Several sources:** [`examples/multisource/`](examples/multisource/datapackage.json) merges two synthetic station networks (JSON and CSV, different field names and units) with `merge.js`. The input is a Frictionless Data Package; every value keeps Wikidata-style statements with references, survivorship rules pick the shown value, unmapped fields are reported, and `--prov` exports W3C PROV-O. `npm run example:multisource` builds `examples/multisource/stations.html`. The model is described in [`docs/data-model.md`](docs/data-model.md). `node schema-from.js model.xml|model.cds [Entity]` writes the merged resource's Table Schema from an OData `$metadata` document or a CAP CDS model ([`examples/schema-from/`](examples/schema-from/)).
+**Several sources:** [`examples/multisource/`](examples/multisource/datapackage.json) merges two synthetic station networks (JSON and CSV, different field names and units) with `merge.js`. The input is a Frictionless Data Package; every value keeps Wikidata-style statements with references, survivorship rules pick the shown value, unmapped fields are reported, and `--prov` exports W3C PROV-O. `npm run example:multisource` builds `examples/multisource/stations.html`. The model is described in [`docs/data-model.md`](docs/data-model.md). `node packages/model/schema-from.js model.xml|model.cds [Entity]` writes the merged resource's Table Schema from an OData `$metadata` document or a CAP CDS model ([`examples/schema-from/`](examples/schema-from/)).
 
 ## What every table gets
 - Sort (Shift+click for multi-column sort), per-column filters (multi-select for categories; `>7`, `<=5.5`, `6-8` for numbers), global search; one bar above the table holds the quick-filter toggles and a removable chip for every other active filter and sort key (flagged when its column is hidden)
 - Column picker with column tags (show or hide columns by tag; make your own tags, or edit and hide the table's own), drag-to-reorder headers, all remembered per table
 - Sticky header, filter row and summary row (average and min–max of the shown rows); freeze 0–4 left columns
+- Date columns: readable dates, range and relative filters (`2026-01-01..2026-03-31`, `<30d`), a histogram by day, month or year
 - Number cells tinted by value band; a histogram popup on number headers and a value breakdown (count and share) on choice headers; click a bar to filter
 - Live data: `config.source` fetches JSON, NDJSON or CSV from a URL when the page opens, mapped like a data-package source, with the built-in rows as the fallback
 - Default view: star a saved view to open with it (a `#view=` link wins), or set `config.defaultView`
@@ -50,7 +51,7 @@ npm install            # installs Playwright and axe-core for the self-test
 npx playwright install chromium
 node packages/table/selftest.js out.html --shots shots/
 ```
-GitHub Actions runs `npm run test:ci` on every push and pull request and uploads the screenshots as the `selftest-shots` artifact. A second job runs the same tests in Firefox and WebKit (`HDT_BROWSER=firefox npm run test:browsers`). PDF output is only checked in Chromium.
+GitHub Actions runs `npm run test:ci` on every push and pull request and uploads the screenshots as the `selftest-shots` artifact. A second job runs the same tests in Firefox and WebKit (`HDT_BROWSER=firefox npm run test:browsers`). PDF output is only checked in Chromium. Every self-test is listed once, in [`scripts/test.js`](scripts/test.js), which all three npm scripts run; it starts by checking that every version field matches `package.json`.
 `spec.json` holds the title, subtitle, notes, `config` and `cols`; `data.json` is a list of row objects. Field reference: see [`SKILL.md`](SKILL.md).
 
 ## As a Claude Code plugin

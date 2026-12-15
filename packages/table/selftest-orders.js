@@ -31,6 +31,27 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  ok('date filter by prefix',await q(()=>/** @type {any} */ (window)._shown.length>100&&/** @type {any} */ (window)._shown.every((/** @type {any} */ d)=>d.date.startsWith('2026-03'))),await q(()=>/** @type {any} */ (window)._shown.length+' rows'));
  ok('filtering under 3,000 rows gives a plain table',await q(()=>!virtNow&&/** @type {any} */ (document.querySelectorAll('#t tbody tr[data-k]')).length===/** @type {any} */ (window)._shown.length));
  await p.click('#reset');
+ // date columns: readable cells, range and relative filters, blanks sort last, summary earliest to latest, histogram by month
+ {const r=await q(()=>{const D=/** @type {any} */ (window),set=(/** @type {string} */ e)=>{filt.date=e;render();return D._shown};
+   const cell=/** @type {any} */ (document.querySelector('#t tbody tr[data-k] td.dt'));
+   const rng=set('2026-02-01..2026-02-28'),rngOk=rng.length>0&&rng.every((/** @type {any} */ d)=>d.date>='2026-02-01'&&d.date<='2026-02-28');
+   const gt=set('>2026-06'),gtOk=gt.length>0&&gt.every((/** @type {any} */ d)=>d.date.slice(0,7)>'2026-06');
+   const t=new Date();t.setDate(t.getDate()-60);const cut=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+   const rel=set('<60d'),relOk=rel.every((/** @type {any} */ d)=>d.date>cut)&&rel.length===DATA.filter((/** @type {any} */ d)=>d.date>cut).length;
+   const txt=set('Mar'),txtOk=txt.length>0&&txt.every((/** @type {any} */ d)=>d.date.slice(5,7)==='03');
+   filt.date='';sortL=[['ship',1]];render();const sh=D._shown,blanksLast=sh[0].ship!=='—'&&sh[sh.length-1].ship==='—';sortL=[];render();
+   const foot=/** @type {any} */ (document.querySelector('#t tfoot td:nth-child(2)')).textContent;
+   return {cell:cell&&cell.textContent,title:cell&&cell.title,rngOk,gtOk,relOk,rel:rel.length,txtOk,blanksLast,foot}});
+  ok('date cells read as dates, with the ISO value as the tooltip',/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(r.cell||'')&&/^\d{4}-\d{2}-\d{2}$/.test(r.title||''),JSON.stringify([r.cell,r.title]));
+  ok('date filters: range, after a month, relative, month name',r.rngOk&&r.gtOk&&r.relOk&&r.txtOk,JSON.stringify(r));
+  ok('blank dates sort last',r.blanksLast);
+  ok('summary row shows earliest to latest date',/\d{4}.*to .*\d{4}/.test(r.foot),r.foot);
+  const i=await q(()=>COLS.findIndex((/** @type {any} */ c)=>c.k==='date'));await p.focus(`#t thead tr.h th:nth-child(${i+1})`);await p.keyboard.press('ArrowDown');await p.waitForTimeout(150);
+  const hs=await q(()=>{const pop=/** @type {any} */ (document.querySelector('.histpop'));return pop?{bars:pop.querySelectorAll('.hrow').length,by:pop.textContent.includes('by month'),first:pop.querySelector('.hl').textContent}:null});
+  ok('date histogram by month',!!hs&&hs.by&&hs.bars>=2&&hs.bars<=36,JSON.stringify(hs));
+  await p.keyboard.press('Enter');await p.waitForTimeout(150);
+  ok('clicking a month bar filters to that month',await q(()=>/^\d{4}-\d{2}$/.test(filt.date)&&/** @type {any} */ (window)._shown.every((/** @type {any} */ d)=>d.date.startsWith(filt.date))),await q(()=>filt.date));
+  await p.click('#reset');await p.waitForTimeout(150)}
  // toggle: problem orders
  await p.check('#toggles input[data-t="0"]');await p.waitForTimeout(200);
  ok('Problem orders toggle',await q(()=>/** @type {any} */ (window)._shown.length>0&&/** @type {any} */ (window)._shown.every((/** @type {any} */ d)=>/^(Backordered|Returned|Cancelled)/.test(d.status))));

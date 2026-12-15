@@ -4,7 +4,7 @@
 const isObj=v=>v!=null&&typeof v==='object'&&!Array.isArray(v);
 /** @param {any} v @returns {v is string} */
 const isStr=v=>typeof v==='string';
-const DATE=/^\d{4}-\d{2}-\d{2}/,RANKS=['preferred','normal','deprecated'];
+const DATE=/^\d{4}-\d{2}-\d{2}/,ISO_D=/^\d{4}(-\d{2}(-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?)?)?$/,RANKS=['preferred','normal','deprecated'];
 
 /** @param {any} spec @param {any} rows @returns {{errors:string[], warnings:string[]}} */
 function validate(spec,rows){
@@ -30,6 +30,7 @@ function validate(spec,rows){
     if(c.tags!=null&&!(Array.isArray(c.tags)&&c.tags.every(isStr)))E.push(at+': tags must be a list of names');
     for(const k of['link','tip','unit'])if(c[k]!=null&&!isStr(c[k]))E.push(`${at}: ${k} must be a string`);
     if(c.badge!=null&&!(isObj(c.badge)&&isStr(c.badge.t)))E.push(at+': badge must be {t, tip}');
+    if(c.date&&(c.n||c.money||c.heat||c.bool||c.list||c.src||c.img))E.push(at+': date cannot also be a number, yes/no, list, image or source-links column');
     if(c.n&&c.sel)W.push(at+': n and sel together; numbers get range filters, not a choice list');
     if(c.list&&(c.n||c.money||c.heat||c.bool||c.src))E.push(at+': list (several values per cell) cannot also be a number, yes/no or source-links column');
     if(c.img&&(c.n||c.sel||c.list||c.src||c.money||c.bool||c.heat))E.push(at+': img (a thumbnail of an image address) cannot also be a number, choice, list, yes/no or source-links column');
@@ -65,6 +66,7 @@ function validate(spec,rows){
         else for(const k of Object.keys(s.fields||{}))if(keys.size&&!keys.has(k))W.push(`config.source.fields.${k}: "${k}" is not a column`);
         if(s.headers!=null)E.push('config.source.headers: not supported (the page is a public file; do not put secrets in it)');
         if(s.credentials!=null&&!['omit','same-origin','include'].includes(s.credentials))E.push('config.source.credentials: must be omit, same-origin or include')}}
+    if(cfg.locale!=null){let okL=false;try{okL=isStr(cfg.locale)&&(cfg.locale==='auto'||Intl.getCanonicalLocales(cfg.locale).length===1)}catch(e){}if(!okL)E.push('config.locale: must be a language tag such as "de-DE", or "auto"')}
     if(cfg.layout!=null&&!['auto','table','cards'].includes(cfg.layout))E.push('config.layout: must be auto, table or cards');
   }
   const meta=spec.meta;
@@ -75,7 +77,7 @@ function validate(spec,rows){
   }
   if(!Array.isArray(rows))E.push('data: must be a list of row objects');
   else{
-    const num=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.n&&!c.src&&!c.list):[],lists=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.list):[],src=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.src):[];
+    const num=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.n&&!c.src&&!c.list):[],dates=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.date):[],lists=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.list):[],src=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.src):[];
     const ids=isObj(cfg)&&Array.isArray(cfg.idCols)?cfg.idCols:[];
     const imgs=Array.isArray(cols)?cols.filter(c=>isObj(c)&&c.img):[];
     let shown=0;const err=(/** @type {string} */ m)=>{if(shown++<20)E.push(m)};
@@ -83,6 +85,7 @@ function validate(spec,rows){
       const at=`row ${i}`+(isObj(r)&&ids.length?' ('+ids.map((/** @type {string} */ k)=>r[k]).join(', ')+')':'');
       if(!isObj(r)){err(at+': must be an object');return}
       for(const c of num){const v=r[c.k];if(!(v==null||v==='—'||(typeof v==='number'&&isFinite(v))))err(`${at}: ${c.k} must be a number or null, got ${JSON.stringify(v)}`)}
+      for(const c of dates){const v=r[c.k];if(!(v==null||v===''||v==='—'||(isStr(v)&&ISO_D.test(v.trim()))))err(`${at}: ${c.k} must be an ISO date (YYYY-MM-DD, YYYY-MM, YYYY or a date-time) or null, got ${JSON.stringify(v)}`)}
       const item=(/** @type {any} */ x)=>isStr(x)||typeof x==='number'||(isObj(x)&&(isStr(x.v)||typeof x.v==='number')&&(x.url==null||isStr(x.url))&&(x.note==null||isStr(x.note)));
       for(const c of lists){const v=r[c.k];if(Array.isArray(v))for(const x of v)if(isObj(x)&&isStr(x.url)&&!/^https?:\/\//i.test(x.url))W.push(`${c.k}: item "${x.v}" has a url that is not an http(s) address; it shows as plain text`);if(!(v==null||isStr(v)||typeof v==='number'||(Array.isArray(v)&&v.every(item))))err(`${at}: ${c.k} must be a list of strings or {v, url, note}, got ${JSON.stringify(v)}`)}
       for(const c of imgs){const v=r[c.k];if(!(v==null||isStr(v)))err(`${at}: ${c.k} must be an image address (text) or null, got ${JSON.stringify(v)}`);else if(isStr(v)&&v&&v!=='—'&&/^[a-z][a-z0-9+.-]*:/i.test(v)&&!/^(https?:|data:image\/)/i.test(v))W.push(`${at}: ${c.k} is not an http(s) or data:image address; it shows as "No image"`)}

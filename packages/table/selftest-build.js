@@ -14,13 +14,29 @@ const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  
 const get=n=>JSON.parse(/** @type {RegExpMatchArray} */ (html.match(new RegExp('^const '+n+'=(.*);$','m')))[1]);
 ok('only the template closes the script',html.split('</script>').length===2);
 (async()=>{
- ok('data, config, columns and meta are unchanged',get('DATA')[0].id===v&&get('CONFIG').x===v&&get('COLS')[0].l===v&&get('META').asOf===v);
+ ok('config, columns and meta are unchanged',get('CONFIG').x===v&&get('COLS')[0].l===v&&get('META').asOf===v);
  const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'hdt-build-')),'hostile.html');fs.writeFileSync(file,html);
  const browser=await pw[/** @type {'chromium'} */ (process.env.HDT_BROWSER||'chromium')].launch(),page=await browser.newPage(),/** @type {string[]} */ errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url.pathToFileURL(file).href);
  ok('page loads without errors',!errors.length,errors.join('; '));
+ ok('data is unchanged',await page.evaluate(x=>(0,eval)('DATA')[0].id===x,v));
+ // rows are embedded column by column and come back as the same row objects (missing keys stay missing, repeated text is shared)
+ {const {columnar}=require('./build.js');const rows=[{a:'x',b:1,n:null},{a:'x',b:2,extra:{q:[1]}},{a:'x',b:3},{a:'x',b:4,n:'—'}];const c=columnar(rows);
+  const back=(p=>{const R=Array.from({length:p.n},()=>({}));p.k.forEach((/** @type {string} */ k,/** @type {number} */ j)=>{const e=p.c[j];if(Array.isArray(e))e.forEach((/** @type {any} */ x,/** @type {number} */ i)=>{/** @type {any} */ (R[i])[k]=x});else if(e.s)for(const i in e.s)/** @type {any} */ (R[+i])[k]=e.s[i];else e.i.forEach((/** @type {number} */ x,/** @type {number} */ i)=>{/** @type {any} */ (R[i])[k]=e.d[x]})});return R})(/** @type {any} */ (c));
+  ok('columnar rows round-trip',JSON.stringify(back.map(r=>Object.fromEntries(Object.entries(r).sort())))===JSON.stringify(rows.map(r=>Object.fromEntries(Object.entries(r).sort())))&&!!/** @type {any} */ (c.c[0]).d,JSON.stringify(c))}
  ok('the value is shown as text',(await page.locator('tbody').first().innerText()).includes('__NOTES__ $& $1'));
+ // date columns: build.js refuses a value that is not an ISO date; merge.js marks date and datetime fields as date columns
+ {const {validate}=require('../model/validate.js');const sp={title:'D',config:{key:'d',idCols:['id']},cols:[{k:'id',l:'Id'},{k:'when',l:'When',date:1}]};
+  const bad=validate(sp,[{id:'a',when:'03/04/2026'}]).errors,good=validate(sp,[{id:'a',when:'2026-03-04'},{id:'b',when:'2026-03'},{id:'c',when:'2026-03-04T10:00:00Z'},{id:'d',when:null},{id:'e',when:'—'}]).errors;
+  ok('date column: ISO dates pass validation, other text does not',bad.length===1&&/ISO date/.test(bad[0])&&!good.length,JSON.stringify([bad,good]))}
+ // locale: de-DE groups with "." and decimals with ",", money as a currency code, and number filters read that locale's separators
+ {const f6=path.join(path.dirname(file),'locale.html');
+  fs.writeFileSync(f6,build({title:'Locale',notes:'',config:{key:'loc',idCols:['id'],locale:'de-DE'},cols:[{k:'id',l:'Id'},{k:'n',l:'N',n:1,int:1},{k:'x',l:'X',n:1,dec:2},{k:'p',l:'Price',n:1,money:'EUR'},{k:'d',l:'Day',date:1}]},[{id:'a',n:12345,x:3.5,p:1999,d:'2026-03-04'},{id:'b',n:5,x:1234.25,p:20,d:'2026-05-01'}]));
+  await page.goto(url.pathToFileURL(f6).href);const lc=await page.locator('#t tbody tr:first-child td').allInnerTexts();
+  ok('locale de-DE: grouping, decimals, currency and dates',lc.includes('12.345')&&lc.includes('3,50')&&lc.some(t=>/1\.999\s?€/.test(t))&&lc.some(t=>/4\. ?März 2026|4\. ?Mär\.? 2026/.test(t)),lc.join(' | '));
+  await page.evaluate("filt.x='>1.000,5';render()");
+  ok('locale de-DE: number filter reads 1.000,5',await page.evaluate(()=>/** @type {any} */ (window)._shown.map((/** @type {any} */ d)=>d.id).join()==='b'))}
  // group:false: whole numbers without a thousands separator (years, ids); other whole numbers keep it
  const f2=path.join(path.dirname(file),'group.html');
  fs.writeFileSync(f2,build({title:'Years',notes:'',config:{key:'grp',idCols:['id']},cols:[{k:'id',l:'Id'},{k:'year',l:'Year',n:1,int:1,group:false},{k:'n',l:'Count',n:1,int:1}]},[{id:'a',year:2016,n:12345},{id:'b',year:1995,n:2000}]));

@@ -51,6 +51,13 @@ const toPdf=async(/** @type {import('playwright').Page} */ p,/** @type {any} */ 
  ok('count shows every row',await p.evaluate((/** @type {any} */ n)=>document.getElementById('count').textContent.includes(String(n)),N));
  ok('scroll height covers all rows',d0.h>N*d0.rowH&&d0.h<N*d0.rowH+400,`${d0.h} px for ${N} x ${d0.rowH}`);
  ok('rows all have the fixed height',await p.evaluate(()=>[...document.querySelectorAll('#t tbody tr[data-k]')].every(r=>Math.abs(r.getBoundingClientRect().height-rowH)<=0.6)));
+ // typing in the search box: waits for a pause on a big table, Enter applies at once, and a re-filter or re-sort stays fast
+ {const t=await p.evaluate(()=>{const q=/** @type {any} */(document.getElementById('q'));const T=(/** @type {() => void} */ f)=>{const s=performance.now();f();return performance.now()-s};
+   q.value='item 1';q.dispatchEvent(new Event('input'));const waited=document.getElementById('count').textContent.includes('of');const before=window._shown.length;
+   const enter=T(()=>q.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'})));const after=window._shown.length;
+   const again=T(()=>{q.value='item 12';render()});q.value='';const clear=T(()=>render());return {waited,before,after,enter,again,clear}});
+  ok('search waits for a pause on a big table, Enter filters at once',t.before===N&&t.after<N,JSON.stringify(t));
+  ok('20,000 rows re-filter and re-sort quickly',t.again<1500&&t.clear<1500,`search ${t.again.toFixed(0)} ms, clear ${t.clear.toFixed(0)} ms`)}
  // scroll to the middle
  await scrollTo(()=>{document.querySelector('.wrap').scrollTop=10000*rowH});
  const d1=await dom();

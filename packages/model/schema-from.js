@@ -3,7 +3,7 @@
 // Reads an existing model and writes Table Schema fields for a Data Package's merged resource (see docs/data-model.md):
 // OData v4 CSDL ($metadata XML) or SAP CAP CDS (CDL). Types, keys, labels, descriptions and units (OData Measures.Unit,
 // CDS @Measures.Unit) are carried over; units become UCUM codes where merge.js knows them.
-//   node schema-from.js model.xml|model.cds [EntityName] > schema.json
+//   node packages/model/schema-from.js model.xml|model.cds [EntityName] > schema.json
 // Prints {name, title, schema: {fields, primaryKey}} for the entity (the first one when no name is given), and lists
 // what it could not carry over on stderr.
 const fs=require('fs');
@@ -18,10 +18,10 @@ const {unit}=require('./merge.js');
 /** @type {Record<string,string>} */
 const EDM={'Edm.String':'string','Edm.Guid':'string','Edm.Boolean':'boolean','Edm.Byte':'integer','Edm.SByte':'integer',
   'Edm.Int16':'integer','Edm.Int32':'integer','Edm.Int64':'integer','Edm.Decimal':'number','Edm.Double':'number','Edm.Single':'number',
-  'Edm.Date':'date','Edm.DateTimeOffset':'string','Edm.TimeOfDay':'string','Edm.Duration':'string'};
+  'Edm.Date':'date','Edm.DateTimeOffset':'datetime','Edm.TimeOfDay':'string','Edm.Duration':'string'};
 /** @type {Record<string,string>} */
 const CDS={UUID:'string',String:'string',LargeString:'string',Boolean:'boolean',UInt8:'integer',Int16:'integer',Int32:'integer',
-  Int64:'integer',Integer:'integer',Integer64:'integer',Decimal:'number',Double:'number',Date:'date',Time:'string',DateTime:'string',Timestamp:'string'};
+  Int64:'integer',Integer:'integer',Integer64:'integer',Decimal:'number',Double:'number',Date:'date',Time:'string',DateTime:'datetime',Timestamp:'datetime'};
 
 /** @param {string} name @param {string} type @param {FieldMeta} meta @param {string[]} notes @param {string} where @returns {FieldDef} */
 function field(name,type,{title,description,unit:u,key},notes,where){
@@ -130,7 +130,7 @@ module.exports={schemaFrom,parseXml};
 
 if(require.main===module){
   const[file,entity]=process.argv.slice(2);
-  if(!file){console.error('Usage: node schema-from.js model.xml|model.cds [EntityName] > schema.json');process.exit(1)}
+  if(!file){console.error('Usage: node packages/model/schema-from.js model.xml|model.cds [EntityName] > schema.json');process.exit(1)}
   try{const{notes,...r}=schemaFrom(fs.readFileSync(file,'utf8'),{format:/\.cds$/i.test(file)?'cds':/\.(xml|edmx)$/i.test(file)?'csdl':undefined,entity});
     process.stdout.write(JSON.stringify(r,null,1)+'\n');for(const n of notes)console.error('note: '+n)}
   catch(e){console.error(/** @type {Error} */ (e).message);process.exit(1)}

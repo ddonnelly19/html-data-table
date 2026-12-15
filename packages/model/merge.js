@@ -53,7 +53,7 @@ function checkPackage(pkg){
   for(const[i,f]of(schema.fields||[]).entries()){
     if(!f||!f.name){e.push(`${T.name}: schema.fields[${i}]: name is required`);continue}
     if(F.has(f.name))e.push(`${T.name}: duplicate field "${f.name}"`);F.set(f.name,f);
-    if(f.type&&!['string','number','integer','boolean','date','array'].includes(f.type))e.push(`field ${f.name}: unknown type "${f.type}"`);
+    if(f.type&&!['string','number','integer','boolean','date','datetime','array'].includes(f.type))e.push(`field ${f.name}: unknown type "${f.type}"`);
     if(f.unit&&!unit(f.unit))e.push(`field ${f.name}: unknown unit "${f.unit}" (use a UCUM code such as kg, [lb_av], km/h, Cel)`);
   }
   const pk=/** @type {string[]} */ ([]).concat(schema.primaryKey||[]);
@@ -310,7 +310,7 @@ function toSpec(pkg,T,X,asOf){
   const D=T['x-table']||{},cols=/** @type {Obj[]} */ ([]);
   for(const f of T.schema.fields){const x=f['x-table']||{};if(x.column===false)continue;
     const c=/** @type {Obj} */ ({k:f.name,l:f.title||f.name});
-    if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;if(f.type==='boolean')c.bool=1;if(f.type==='array'&&!x.src)c.list=1;
+    if(f.type==='number'||f.type==='integer')c.n=1;if(f.type==='integer')c.int=1;if(f.type==='boolean')c.bool=1;if(f.type==='date'||f.type==='datetime')c.date=1;if(f.type==='array'&&!x.src)c.list=1;
     if(f.description)c.tip=f.description;
     if(f['x-formula']!=null)c.tip=(c.tip?c.tip+' · ':'')+'Computed: '+String(f['x-formula']).replace(/\{([^}]+)\}/g,(_,n)=>(T.schema.fields.find((/** @type {Obj} */ x)=>x.name===n.trim())||{}).title||n);
     if(f.unit&&symbol(f.unit))c.unit=symbol(f.unit);  // x-table.unit overrides; false hides it

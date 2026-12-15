@@ -122,6 +122,8 @@ function mapValue(m,rec,field,ctx){
       if(isT&&!isF)v=true;else if(isF&&!isT)v=false;else return{blank:1,issue:'not a boolean',raw}}
   }else if(t==='date'){
     const d=String(v).match(/^\d{4}-\d{2}-\d{2}/);if(!d)return{blank:1,issue:'not an ISO date',raw};v=d[0];
+  }else if(t==='datetime'){
+    const d=String(v).trim().match(/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/);if(!d)return{blank:1,issue:'not an ISO date-time',raw};v=d[0].replace(' ','T');
   }else if(t==='array'){if(!Array.isArray(v))v=m.split!=null?String(v).split(m.split).map(s=>s.trim()).filter(Boolean):[v]}
   else{v=String(v).trim();if(m.case==='upper')v=v.toUpperCase();else if(m.case==='lower')v=v.toLowerCase()}
   return{v,f,raw};
