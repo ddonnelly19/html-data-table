@@ -18,10 +18,10 @@ const {unit}=require('./merge.js');
 /** @type {Record<string,string>} */
 const EDM={'Edm.String':'string','Edm.Guid':'string','Edm.Boolean':'boolean','Edm.Byte':'integer','Edm.SByte':'integer',
   'Edm.Int16':'integer','Edm.Int32':'integer','Edm.Int64':'integer','Edm.Decimal':'number','Edm.Double':'number','Edm.Single':'number',
-  'Edm.Date':'date','Edm.DateTimeOffset':'string','Edm.TimeOfDay':'string','Edm.Duration':'string'};
+  'Edm.Date':'date','Edm.DateTimeOffset':'datetime','Edm.TimeOfDay':'string','Edm.Duration':'string'};
 /** @type {Record<string,string>} */
 const CDS={UUID:'string',String:'string',LargeString:'string',Boolean:'boolean',UInt8:'integer',Int16:'integer',Int32:'integer',
-  Int64:'integer',Integer:'integer',Integer64:'integer',Decimal:'number',Double:'number',Date:'date',Time:'string',DateTime:'string',Timestamp:'string'};
+  Int64:'integer',Integer:'integer',Integer64:'integer',Decimal:'number',Double:'number',Date:'date',Time:'string',DateTime:'datetime',Timestamp:'datetime'};
 
 /** @param {string} name @param {string} type @param {FieldMeta} meta @param {string[]} notes @param {string} where @returns {FieldDef} */
 function field(name,type,{title,description,unit:u,key},notes,where){

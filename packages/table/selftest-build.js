@@ -21,6 +21,10 @@ ok('only the template closes the script',html.split('</script>').length===2);
  await page.goto(url.pathToFileURL(file).href);
  ok('page loads without errors',!errors.length,errors.join('; '));
  ok('the value is shown as text',(await page.locator('tbody').first().innerText()).includes('__NOTES__ $& $1'));
+ // date columns: build.js refuses a value that is not an ISO date; merge.js marks date and datetime fields as date columns
+ {const {validate}=require('../model/validate.js');const sp={title:'D',config:{key:'d',idCols:['id']},cols:[{k:'id',l:'Id'},{k:'when',l:'When',date:1}]};
+  const bad=validate(sp,[{id:'a',when:'03/04/2026'}]).errors,good=validate(sp,[{id:'a',when:'2026-03-04'},{id:'b',when:'2026-03'},{id:'c',when:'2026-03-04T10:00:00Z'},{id:'d',when:null},{id:'e',when:'—'}]).errors;
+  ok('date column: ISO dates pass validation, other text does not',bad.length===1&&/ISO date/.test(bad[0])&&!good.length,JSON.stringify([bad,good]))}
  // group:false: whole numbers without a thousands separator (years, ids); other whole numbers keep it
  const f2=path.join(path.dirname(file),'group.html');
  fs.writeFileSync(f2,build({title:'Years',notes:'',config:{key:'grp',idCols:['id']},cols:[{k:'id',l:'Id'},{k:'year',l:'Year',n:1,int:1,group:false},{k:'n',l:'Count',n:1,int:1}]},[{id:'a',year:2016,n:12345},{id:'b',year:1995,n:2000}]));

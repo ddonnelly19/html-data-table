@@ -245,7 +245,7 @@ if(window.__HDT_ROWS){DATA.length=0;for(const r of window.__HDT_ROWS)DATA.push(r
 const META={"asOf":"2026-12-06","sources":{"NASA Planetary Fact Sheet":"2026-12-06"}};
 Object.assign(META,window.__HDT_META||{});
 const CONFIG={"key":"planets","idCols":["name"],"fileName":"planets","status":{"col":"status","colors":[["^Verified","#2f9e44"],["disagree","#ae3ec9"],[".","#868e96"]]},"freeze":1,"compareMax":4,"rowNoun":"bodies","tags":{"Overview":{"tip":"The main columns"},"Physical":{"tip":"Size, gravity and temperature"},"Orbit":{"tip":"Distance, year and day length"},"Provenance":{"tip":"Data status and sources","color":"#868e96"}},"toggles":[{"label":"Giant planets only","tip":"Gas giants and ice giants","filter":{"col":"type","match":"giant$"}},{"label":"Rocky","tip":"Terrestrial planets","group":"Kind","filter":{"col":"type","match":"^Terrestrial$"}},{"label":"Dwarf","tip":"Dwarf planets","group":"Kind","filter":{"col":"type","match":"^Dwarf"}},{"label":"Overview columns only","tag":"Overview"}]};
-const COLS=[{"k":"name","l":"Name","tags":["Overview"]},{"k":"type","l":"Type","sel":1,"tags":["Overview"]},{"k":"status","l":"Data Status","sel":1,"tags":["Provenance"]},{"k":"dia","l":"Diameter (km)","n":1,"int":1,"tags":["Overview","Physical"]},{"k":"grav","l":"Gravity (m/s²)","n":1,"heat":25,"tags":["Physical"],"tip":"Surface gravity at the equator (m/s²)"},{"k":"day","l":"Length of Day (h)","n":1,"tags":["Orbit"]},{"k":"dist","l":"Distance from Sun (10⁶ km)","n":1,"tags":["Overview","Orbit"]},{"k":"per","l":"Orbital Period (days)","n":1,"tags":["Orbit"]},{"k":"temp","l":"Mean Temperature (°C)","n":1,"int":1,"tags":["Overview","Physical"]},{"k":"chk","l":"Last Checked","sel":1,"dh":1},{"k":"src","l":"Sources","src":1,"tags":["Provenance"]}];
+const COLS=[{"k":"name","l":"Name","tags":["Overview"]},{"k":"type","l":"Type","sel":1,"tags":["Overview"]},{"k":"status","l":"Data Status","sel":1,"tags":["Provenance"]},{"k":"dia","l":"Diameter (km)","n":1,"int":1,"tags":["Overview","Physical"]},{"k":"grav","l":"Gravity (m/s²)","n":1,"heat":25,"tags":["Physical"],"tip":"Surface gravity at the equator (m/s²)"},{"k":"day","l":"Length of Day (h)","n":1,"tags":["Orbit"]},{"k":"dist","l":"Distance from Sun (10⁶ km)","n":1,"tags":["Overview","Orbit"]},{"k":"per","l":"Orbital Period (days)","n":1,"tags":["Orbit"]},{"k":"temp","l":"Mean Temperature (°C)","n":1,"int":1,"tags":["Overview","Physical"]},{"k":"chk","l":"Last Checked","date":1,"dh":1},{"k":"src","l":"Sources","src":1,"tags":["Provenance"]}];
 // The run-time fetch failed and the page shows its built-in rows: give each value a statement that says so (rows from merge.js keep their own)
 if(window.__HDT_LOAD&&window.__HDT_LOAD.ok===false){META.sourceIds=Object.assign({},META.sourceIds,{snapshot:"Saved copy in this page (the fetch failed)"});const idc=CONFIG.keyCol||CONFIG.idCols[0];for(const r of DATA)if(!r.claims){const cl={},rec=String(r[idc]);for(const c of COLS){if(c.src||c.k===idc||c.k==="chk")continue;const v=r[c.k];if(v==null||v==="—"||Array.isArray(v)&&!v.length)continue;cl[c.k]=[{value:v,rank:"preferred",why:"single",refs:[{source:"snapshot",record:rec,retrieved:META.asOf}]}]}r.claims=cl}}
 for(const c of COLS)if(c.unit&&!c.l.includes("("+c.unit+")"))c.l+=" ("+c.unit+")";  // unit: shown after the label once
@@ -281,11 +281,31 @@ COLS.forEach(c=>{if(!c.bool)return;c.sel=1;delete c.n;DATA.forEach(d=>{const t=y
 const listMax=c=>Number.isInteger(c.listMax)&&c.listMax>0?c.listMax:3;
 const toItem=x=>{if(x==null||typeof x!=="object")return {v:String(x??"").trim()};const o={v:String(x.v??x.name??"").trim()};if(x.url)o.url=String(x.url);if(x.note)o.note=String(x.note);return o};
 COLS.forEach(c=>{if(!c.list)return;delete c.n;DATA.forEach(d=>{const v=d[c.k];d[c.k]=(Array.isArray(v)?v:v==null||v===""||v==="—"?[]:[v]).map(toItem).filter(x=>x.v&&x.v!=="—")})});
+// date columns (c.date): ISO dates (YYYY, YYYY-MM, YYYY-MM-DD) or date-times; shown readably, sorted and filtered as dates, exported as given
+const LOCALE="en-US";
+const ISO_D=/^\d{4}(-\d{2}(-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?)?)?$/;
+const isDate=v=>typeof v==="string"&&ISO_D.test(v);
+const dateText=v=>{if(!isDate(v))return v==null||v===""?"—":String(v);const n=v.length;if(n===4)return v;
+ const dt=new Date(n===7?v+"-01T12:00:00":n===10?v+"T12:00:00":v.replace(" ","T"));if(isNaN(dt))return v;
+ return n===7?dt.toLocaleDateString(LOCALE,{month:"short",year:"numeric"}):n===10?dt.toLocaleDateString(LOCALE,{month:"short",day:"numeric",year:"numeric"}):dt.toLocaleString(LOCALE,{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})};
+const localIso=t=>t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
+const dayNum=v=>{const y=+v.slice(0,4),m=+v.slice(5,7)||1,d=+v.slice(8,10)||1;return Math.round(Date.UTC(y,m-1,d)/864e5)};
+// 30d, 12w, 6m, 1y: that long before today, as YYYY-MM-DD
+const relDate=x=>{const m=String(x).trim().match(/^(\d+)\s*([dwmy])$/i);if(!m)return null;const n=+m[1],u=m[2].toLowerCase(),t=new Date();
+ if(u==="d")t.setDate(t.getDate()-n);else if(u==="w")t.setDate(t.getDate()-7*n);else if(u==="m")t.setMonth(t.getMonth()-n);else t.setFullYear(t.getFullYear()-n);return localIso(t)};
+// Date filter: 2026-03 (that month), >2026-01-01, <=2026, 2026-01-01..2026-03-31 (either end may be left out), <30d (in the last 30 days), >1y (over a year ago); other text matches the shown date
+function dateMatch(v,e){e=String(e).trim();if(!e)return true;if(!isDate(v))return false;const at=x=>v.slice(0,x.length);
+ let m=e.match(/^(.*?)\s*\.\.\s*(.*)$/);if(m){const a=relDate(m[1])||m[1].trim(),b=relDate(m[2])||m[2].trim();return (!a||at(a)>=a)&&(!b||at(b)<=b)}
+ if(m=e.match(/^(>=|<=|>|<|=)\s*(.+)$/)){let op=m[1],x=m[2].trim();const rd=relDate(x);if(rd){x=rd;op={">":"<","<":">",">=":"<=","<=":">=","=":"="}[op]}
+  const a=at(x);return op===">"?a>x:op==="<"?a<x:op===">="?a>=x:op==="<="?a<=x:a===x}
+ if(/^\d{4}(-\d{0,2}(-\d{0,2})?)?$/.test(e))return v.startsWith(e);
+ return dateText(v).toLowerCase().includes(e.toLowerCase())||v.includes(e)}
+COLS.forEach(c=>{if(!c.date)return;delete c.n;DATA.forEach(d=>{const v=d[c.k];d[c.k]=v==null||String(v).trim()===""?"—":String(v).trim()})});
 const COLBY=Object.fromEntries(COLS.map(c=>[c.k,c]));
 const listOf=(c,d)=>c&&c.list&&Array.isArray(d[c.k])?d[c.k]:null;
 const cellText=(c,d)=>{const L=listOf(c,d);return L?L.map(x=>x.v).join("; "):String(d[c.k]??"")};  // search, text filters, CSV and Markdown
 const cellVals=(c,d)=>{const L=listOf(c,d);return L?(L.length?[...new Set(L.map(x=>x.v))]:["—"]):[String(d[c.k]??"—")]};  // choice filters, breakdown and toggles
-const sortVal=(c,d)=>{const L=listOf(c,d);return L?(L.length?L[0].v:null):d[c.k]};
+const sortVal=(c,d)=>{if(c&&c.date)return isDate(d[c.k])?d[c.k]:null;const L=listOf(c,d);return L?(L.length?L[0].v:null):d[c.k]};
 const listJson=L=>L.map(x=>x.url||x.note?Object.assign({name:x.v},x.url?{url:x.url}:{},x.note?{note:x.note}:{}):x.v);
 const itemsTip=(c,d)=>{const L=listOf(c,d);return L&&L.length?L.length+(L.length===1?" item: ":" items: ")+cellText(c,d):""};
 // an item with an http(s) url is its own link (new tab, rel=noopener); other addresses show as plain text
@@ -326,7 +346,7 @@ COLS.forEach(c=>{
  h.appendChild(th);
  const fh=document.createElement("th");
  if(c.sel){const b=document.createElement("button");b.className="ms";const upd=()=>{const v=filt[c.k]||[];b.textContent=v.length?(v.length===1?v[0]:v.length+" selected"):"All";b.classList.toggle("on",v.length>0);b.setAttribute("aria-label",c.l+" filter: "+b.textContent)};upd();b._upd=upd;b.onclick=e=>{e.stopPropagation();openMS(c,b)};fh.appendChild(b)}
- else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.list?"filter, #>1":"filter";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";const go=()=>{filt[c.k]=i.value.trim();render()};i.oninput=()=>typed(go);i.addEventListener("keydown",e=>typedNow(e,go));fh.appendChild(i)}
+ else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.date?"YYYY-MM, <30d, a..b":c.list?"filter, #>1":"filter";if(c.date)i.title="A date or its start (YYYY-MM), >, <, >=, <= a date, a range a..b, or <30d / >1y relative to today";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";const go=()=>{filt[c.k]=i.value.trim();render()};i.oninput=()=>typed(go);i.addEventListener("keydown",e=>typedNow(e,go));fh.appendChild(i)}
  if(!fh.firstChild)fh.innerHTML='<span class="sr">No filter</span>';
  f.appendChild(fh);
 });}
@@ -394,13 +414,14 @@ const rowHtml=d=>{const m=TREE.get(d);return `<tr data-k="${esc(rowKey(d))}"${m&
   const txt=c.n?(c.int?intf(c,v):v.toFixed(c.dec??1)):"";
   if(c.heat)return `<td class="n" style="background:${heat(v/c.heat)}33">${txt}</td>`;
   if(c.n)return `<td class="n">${txt}</td>`;
+  if(c.date)return isDate(v)?`<td class="dt" title="${esc(v)}">${linked(c,d,esc(dateText(v)))}</td>`:`<td style="color:var(--mute)">—</td>`;
   if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td style="white-space:normal;min-width:260px">${linked(c,d,esc(v))}</td>`;
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
   return `<td>${linked(c,d,esc(v))}</td>`}).join("")+"</tr>"};
 const useVirt=()=>!printing&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
- const show=(c,d)=>{const v=d[c.k],L=listOf(c,d);if(L)return L.length?L.slice(0,listMax(c)).map(x=>x.v).join(", ")+(L.length>listMax(c)?" +"+(L.length-listMax(c))+" more":""):"—";return v==null?"—":c.money?money(c,v):c.n?(c.int?intf(c,v):v.toFixed(c.dec??1)):String(v)};
+ const show=(c,d)=>{const v=d[c.k],L=listOf(c,d);if(L)return L.length?L.slice(0,listMax(c)).map(x=>x.v).join(", ")+(L.length>listMax(c)?" +"+(L.length-listMax(c))+" more":""):"—";return v==null?"—":c.date?dateText(v):c.money?money(c,v):c.n?(c.int?intf(c,v):v.toFixed(c.dec??1)):String(v)};
  return COLS.map((c,ci)=>{if(c.src)return 170;if(c.img)return Math.round(Math.max(imgSize(c)[0]+pad+8,tw(c.l,"600 "+sz+" "+fam)+22+pad)+(ci===first?24+(PCOL?30+18*treeDepth():0):0));let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
   sm.forEach(d=>{let w=tw(show(c,d),sz+" "+fam);if(c.k===STATUS)w=tw(show(c,d)+" ⓘ","11px "+fam)+16;if(w>m)m=w});
   return Math.round(Math.min(c.wide?260:240,Math.max(70,m+pad))+(ci===first?24+(PCOL?30+18*treeDepth():0):0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
@@ -454,7 +475,7 @@ const CMP_TXT=new Intl.Collator().compare,CMP_NUM=new Intl.Collator(undefined,{n
 let searchText=new WeakMap();
 const rowText=d=>{let t=searchText.get(d);if(t===undefined){t=COLS.filter(c=>!c.src&&!c.img).map(c=>cellText(c,d).toLowerCase()).join("\u0000");searchText.set(d,t)}return t};
 function rowPass(d,q,F,skip){if(q&&!rowText(d).includes(q))return false;
- if(!COLS.every(c=>{const e=F[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||cellVals(c,d).some(v=>e.includes(v));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);
+ if(!COLS.every(c=>{const e=F[c.k];if(!e||(Array.isArray(e)&&!e.length))return true;if(c.sel)return !e.length||cellVals(c,d).some(v=>e.includes(v));if(c.n)return d[c.k]!=null&&numMatch(d[c.k],e);if(c.date)return dateMatch(d[c.k],e);
   if(c.list&&/^#/.test(e))return numMatch(d[c.k].length,e.slice(1));return cellText(c,d).toLowerCase().includes(e.toLowerCase())}))return false;
  return groupPass(d,skip)}
 // ---- Parent/child rows: children nest under their parent (the row whose keyCol value is in the child's parentCol field) ----
@@ -590,6 +611,7 @@ function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
    const avg=v.reduce((a,b)=>a+b,0)/v.length,mn=Math.min(...v),mx=Math.max(...v);
    return `<td class="n" title="Average, then min–max, of the ${v.length} shown rows that have a ${esc(c.l)} value (${rows.length-v.length} blank)">avg <b>${fmtNum(c,avg)}</b><br>${fmtNum(c,mn)}–${fmtNum(c,mx)}</td>`}
   if(i===first)return `<td><b>${rows.length.toLocaleString("en-US")}</b> rows<br>of ${DATA.length.toLocaleString("en-US")}</td>`;
+  if(c.date){const v=rows.map(d=>d[c.k]).filter(isDate).sort();if(!v.length)return `<td>—</td>`;return `<td title="Earliest and latest ${esc(c.l)} of the ${v.length} shown rows that have one (${rows.length-v.length} blank)">${esc(dateText(v[0]))}<br>to ${esc(dateText(v[v.length-1]))}</td>`}
   if(c.list){const n=new Set(rows.flatMap(d=>d[c.k].map(x=>x.v))).size,t=rows.reduce((a,d)=>a+d[c.k].length,0);return `<td title="Distinct values among the rows shown (${t.toLocaleString("en-US")} items in all)">${n} value${n===1?"":"s"}</td>`}
   if(c.sel){const n=new Set(rows.map(d=>String(d[c.k]??"—")).filter(x=>x!=="—")).size;return `<td title="Distinct values among the rows shown">${n} value${n===1?"":"s"}</td>`}
   return "<td></td>"}).join("")}
@@ -659,6 +681,7 @@ function fmtVal0(c,d){const v=d[c.k];
  if(c.img)return thumb(c,d,true);
  if(c.list)return listHtml(c,d,true);
  if(v==null||v==="—"||v==="")return '<span style="color:var(--mute)">—</span>';
+ if(c.date)return isDate(v)?`<span title="${esc(v)}">${linked(c,d,esc(dateText(v)))}</span>`:linked(c,d,esc(v));
  if(c.money)return money(c,v);
  if(c.bool&&(v==="Yes"||v==="No"))return v==="Yes"?'<span class="byes"><span aria-hidden="true">✓ </span>Yes</span>':'<span class="bno"><span aria-hidden="true">✗ </span>No</span>';
  if(c.int)return intf(c,v);
@@ -818,7 +841,7 @@ let histPop=null,histT=0,histHideT=0;
 let histHow="hover";  // how the popup was opened: hover, key or touch
 function hideHist(){if(histPop){const p=histPop,th=p._th,back=p.contains(document.activeElement);p.remove();histPop=null;if(back&&th&&th.isConnected)th.focus()}}
 const cancelHist=()=>{clearTimeout(histT);hideHist()};
-function showHist(c,th){if(c.sel)return showBreakdown(c,th);hideHist();const rows=window._shown||[];const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const blank=rows.length-v.length;
+function showHist(c,th){if(c.sel)return showBreakdown(c,th);if(c.date)return showDateHist(c,th);hideHist();const rows=window._shown||[];const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const blank=rows.length-v.length;
  const p=document.createElement("div");p.className="histpop";
  if(!v.length){p.innerHTML=`<b>${esc(c.l)}</b><div class="dnote">No values in the rows shown.</div>`}else{
   let mn=Math.min(...v),mx=Math.max(...v);const stat=c.heat===10&&!c.int&&mx<=10;
@@ -832,6 +855,25 @@ function showHist(c,th){if(c.sel)return showBreakdown(c,th);hideHist();const row
   p.addEventListener("click",e=>{const r=e.target.closest(".hrow");if(!r)return;const b=bins[+r.dataset.i];
    const a=stat?b.a:(c.int||c.money)?Math.floor(b.a):+b.a.toFixed(2),z=stat?+(b.b-0.1).toFixed(1):(c.int||c.money)?Math.ceil(b.b):+b.b.toFixed(2);
    filt[c.k]=a+"-"+z;const inp=f.children[COLS.indexOf(c)]?.querySelector("input");if(inp)inp.value=filt[c.k];hideHist();render()})}
+ placeHist(p,th)}
+// date columns: one bar per day, month, year or decade (whichever gives at most about 36 bars) between the earliest and latest date shown; a click filters to that period
+function showDateHist(c,th){hideHist();const rows=window._shown||[];const v=rows.map(d=>d[c.k]).filter(isDate),blank=rows.length-v.length;
+ const p=document.createElement("div");p.className="histpop";
+ if(!v.length){p.innerHTML=`<b>${esc(c.l)}</b><div class="dnote">No dates in the rows shown.</div>`}else{
+  const s=[...v].sort(),lo=s[0],hi=s[s.length-1],ly=+lo.slice(0,4),hy=+hi.slice(0,4),months=(hy-ly)*12+(+(hi.slice(5,7)||12))-(+(lo.slice(5,7)||1));
+  const unit=lo.length>=10&&hi.length>=10&&dayNum(hi)-dayNum(lo)<=35?"day":lo.length>=7&&hi.length>=7&&months<=36?"month":hy-ly<=36?"year":"decade";
+  const keyOf=x=>unit==="day"?x.slice(0,10):unit==="month"?x.slice(0,7):unit==="year"?x.slice(0,4):x.slice(0,3)+"0";
+  const keys=[];if(unit==="day"){for(let n=dayNum(lo);n<=dayNum(hi);n++)keys.push(new Date(n*864e5).toISOString().slice(0,10))}
+  else if(unit==="month"){let y=ly,m=+lo.slice(5,7);while(y<hy||(y===hy&&m<=+hi.slice(5,7))){keys.push(y+"-"+String(m).padStart(2,"0"));if(++m>12){m=1;y++}}}
+  else{const st=unit==="year"?1:10;for(let y=unit==="year"?ly:Math.floor(ly/10)*10;y<=hy;y+=st)keys.push(String(y))}
+  const cnt=new Map(keys.map(k=>[k,0]));v.forEach(x=>{const k=keyOf(x);cnt.set(k,(cnt.get(k)||0)+1)});
+  const bins=[...cnt].map(([k,n])=>({k,n,label:unit==="decade"?k+"s":unit==="year"?k:dateText(k),f:unit==="decade"?k+".."+(+k+9):k}));
+  const top=Math.max(...bins.map(b=>b.n));
+  p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${v.length} rows shown${blank?`, ${blank} blank`:""} · by ${unit}</span><div class="hbars">`+
+   bins.map((b,i)=>`<div class="hrow" data-i="${i}" title="Click to filter ${esc(c.l)} to ${esc(b.label)}"><span class="hl">${esc(b.label)}</span><span class="hb"><span style="width:${top?Math.max(b.n?2:0,b.n/top*100):0}%;background:var(--acc)"></span></span><span class="hn">${b.n}</span></div>`).join("")+
+   `</div><div class="dnote">Click a bar to filter to that ${unit}.</div>`;
+  p.addEventListener("click",e=>{const r=e.target.closest(".hrow");if(!r)return;const b=bins[+r.dataset.i];
+   filt[c.k]=b.f;const inp=f.children[COLS.indexOf(c)]?.querySelector("input");if(inp)inp.value=filt[c.k];hideHist();render()})}
  placeHist(p,th)}
 function placeHist(p,th){const c=COLS[[...h.children].indexOf(th)];p._th=th;p.setAttribute("role","dialog");p.setAttribute("aria-label",c?(c.sel?"Value breakdown: ":"Histogram: ")+c.l:"Column chart");p.tabIndex=-1;
  const rows=[...p.querySelectorAll(".hrow")];rows.forEach(r=>{r.setAttribute("role","button");r.tabIndex=0;r.setAttribute("aria-label",r.title)});
@@ -856,14 +898,14 @@ function showBreakdown(c,th){hideHist();const rows=window._shown||[],counts=new 
    if(cur.length===1&&cur[0]===v)delete filt[c.k];else filt[c.k]=[v];f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());hideHist();render()})}
  placeHist(p,th)}
 // keyboard: ↓ (or Alt+↓) on a focused header opens it and focuses the first bar; touch: a tap opens it instead of sorting (the popup has a Sort button; a second tap sorts)
-const histCol=th=>{const c=th&&COLS[[...h.children].indexOf(th)];return c&&(c.n||c.sel)?c:null};
+const histCol=th=>{const c=th&&COLS[[...h.children].indexOf(th)];return c&&(c.n||c.sel||c.date)?c:null};
 function openHist(c,th,how){clearTimeout(histT);clearTimeout(histHideT);histHow=how;showHist(c,th);histHow="hover";if(how==="key"&&histPop)(histPop.querySelector(".hrow")||histPop).focus()}
 h.addEventListener("keydown",e=>{if(e.key!=="ArrowDown"||e.ctrlKey||e.metaKey)return;const th=e.target.closest("th"),c=histCol(th);if(!c)return;e.preventDefault();e.stopPropagation();openHist(c,th,"key")});
 let tapOpen=null,ptrType="";
 h.addEventListener("pointerdown",e=>{ptrType=e.pointerType;tapOpen=histPop?histPop._th:null},true);
 h.addEventListener("click",e=>{if(ptrType!=="touch")return;ptrType="";const th=e.target.closest("th"),c=histCol(th);if(!c||dragK)return;if(tapOpen===th){hideHist();return}e.stopPropagation();e.preventDefault();openHist(c,th,"touch")},true);
 h.addEventListener("mouseover",e=>{const th=e.target.closest("th");if(!th||th._hov||ptrType==="touch")return;const c=COLS[[...h.children].indexOf(th)];
- [...h.children].forEach(x=>x._hov=false);th._hov=true;clearTimeout(histT);clearTimeout(histHideT);if(!c||!(c.n||c.sel)){histHideT=setTimeout(hideHist,200);return}
+ [...h.children].forEach(x=>x._hov=false);th._hov=true;clearTimeout(histT);clearTimeout(histHideT);if(!c||!(c.n||c.sel||c.date)){histHideT=setTimeout(hideHist,200);return}
  histT=setTimeout(()=>{if(!dragK)showHist(c,th)},450)});
 h.addEventListener("mouseleave",()=>{[...h.children].forEach(x=>x._hov=false);clearTimeout(histT);histHideT=setTimeout(cancelHist,200)});
 h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e=>{if(e.key==="Escape")cancelHist()});document.querySelector(".wrap").addEventListener("scroll",hideHist);

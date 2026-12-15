@@ -22,6 +22,7 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 - Sort (Shift+click for multi-column sort), per-column filters (multi-select for categories; `>7`, `<=5.5`, `6-8` for numbers), global search; one bar above the table holds the quick-filter toggles and a removable chip for every other active filter and sort key (flagged when its column is hidden)
 - Column picker with column tags (show or hide columns by tag; make your own tags, or edit and hide the table's own), drag-to-reorder headers, all remembered per table
 - Sticky header, filter row and summary row (average and min–max of the shown rows); freeze 0–4 left columns
+- Date columns: readable dates, range and relative filters (`2026-01-01..2026-03-31`, `<30d`), a histogram by day, month or year
 - Number cells tinted by value band; a histogram popup on number headers and a value breakdown (count and share) on choice headers; click a bar to filter
 - Live data: `config.source` fetches JSON, NDJSON or CSV from a URL when the page opens, mapped like a data-package source, with the built-in rows as the fallback
 - Default view: star a saved view to open with it (a `#view=` link wins), or set `config.defaultView`

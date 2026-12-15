@@ -37,7 +37,7 @@ function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__d
   let cols=spec.cols;
   if(sources.length&&!cols.some((/** @type {any} */ c)=>c.k==='chk')){
     let at=cols.findIndex((/** @type {any} */ c)=>c.src);if(at<0)at=cols.length;
-    cols=[...cols.slice(0,at),{k:'chk',l:'Last Checked',sel:1,dh:1},...cols.slice(at)];
+    cols=[...cols.slice(0,at),{k:'chk',l:'Last Checked',date:1,dh:1},...cols.slice(at)];
   }
   /** @type {Record<string,any>} */
   const sub={__CONFIG__:json(spec.config),__COLS__:json(cols),__META__:json(meta),__DATA__:json(rows),
