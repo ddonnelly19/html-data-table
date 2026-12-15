@@ -22,7 +22,7 @@
     return res.text().then(text=>({text,format:guess(res)}))
   }).then(({text,format})=>{
     const at=today(),name=S.name||(function(){try{return new URL(url,location.href).host||"source"}catch(e){return"source"}})();
-    const out=M.mapRows(S,M.parseText(text,format),C.cols,{source:name,retrieved:at,idCols:C.idCols,keyCol:C.keyCol}),rows=out.rows;
+    const out=M.mapRows(S,M.parseText(text,format,S.dialect),C.cols,{source:name,retrieved:at,idCols:C.idCols,keyCol:C.keyCol}),rows=out.rows;
     const ids=C.idCols,seen=new Set();let dup=0;
     for(const r of rows){const k=JSON.stringify(ids.map((/** @type {any} */ i)=>String(r[i])));if(seen.has(k))dup++;else seen.add(k)}
     if(dup)throw new Error(dup+" of "+rows.length+" rows repeat an id ("+ids.join(", ")+"); refusing to show them");

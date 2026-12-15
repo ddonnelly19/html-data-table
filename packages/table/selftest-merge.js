@@ -24,6 +24,17 @@ ok('[degF] to Cel, and the °F/°C spellings',near(convert(212,'[degF]','Cel'),1
 ok('torque spellings map to UCUM',unit('ft·lb')==='[lbf_av].[ft_i]'&&near(convert(100,'lb·ft','Nm'),135.5818,1e-3));
 ok('mph to km/h',near(convert(60,'mph','km/h'),96.56064));
 ok('CSV with quotes, commas and newlines',JSON.stringify(parseCSV('a,b\n"x, ""y""",2\r\n"multi\nline",\n'))===JSON.stringify([{a:'x, "y"',b:'2'},{a:'multi\nline',b:''}]));
+// CSV dialects (#156): a guessed semicolon or tab, a given delimiter and quote, no header row; a broken quote and a missing file say where
+ok('CSV: semicolon and tab files are read without a dialect',JSON.stringify(parseCSV('a;b\n1,5;x\n'))==='[{"a":"1,5","b":"x"}]'&&JSON.stringify(parseCSV('a\tb\n1\t2\n'))==='[{"a":"1","b":"2"}]');
+ok('CSV: dialect delimiter, quoteChar and header:false',JSON.stringify(parseCSV("a|b\n'x|y'|2\n",{delimiter:'|',quoteChar:"'"}))==='[{"a":"x|y","b":"2"}]'&&JSON.stringify(parseCSV('1,2\n3,4\n',{header:false}))==='[{"1":"1","2":"2"},{"1":"3","2":"4"}]');
+ok('CSV: an unterminated quote is an error with its line',throws(()=>parseCSV('id,name\nS1,ok\n"S2,x\nS3,y\n'),/line 3 is never closed/));
+{const d=fs.mkdtempSync(path.join(os.tmpdir(),'hdt-csv-')),pk=JSON.parse(fs.readFileSync(path.join(__dirname,'..','..','examples','multisource','datapackage.json'),'utf8'));
+ for(const f of fs.readdirSync(path.join(__dirname,'..','..','examples','multisource')))if(/\.(json|csv)$/.test(f)&&f!=='datapackage.json')fs.copyFileSync(path.join(__dirname,'..','..','examples','multisource',f),path.join(d,f));
+ const b=pk.resources.find((/** @type {any} */ r)=>/\.csv$/.test(String(r.path)));
+ ok('merge: a missing source file names the source',throws(()=>merge(pk,{baseDir:path.join(d,'nowhere')}),new RegExp('source '+pk.resources.find((/** @type {any} */ r)=>r.path).name+' \\(.*\\): file not found')));
+ fs.writeFileSync(path.join(d,b.path),fs.readFileSync(path.join(d,b.path),'utf8').replace(/,/g,';'));
+ const res=merge(pk,{baseDir:d});ok('merge: a semicolon CSV source maps like the comma one',res.report.sources[b.name].matched===4,JSON.stringify(res.report.sources[b.name]).slice(0,200));
+ fs.writeFileSync(path.join(d,b.path),'"broken\n');ok('merge: a broken CSV source names the source and line',throws(()=>merge(pk,{baseDir:d}),new RegExp('source '+b.name+' \\('+b.path.replace('.','\\.')+'\\): CSV: a quote opened on line 1')))}
 
 // the example: two sources, different names, formats and units
 const dir=path.join(__dirname,'..','..','examples','multisource'),pkg=JSON.parse(fs.readFileSync(path.join(dir,'datapackage.json'),'utf8'));

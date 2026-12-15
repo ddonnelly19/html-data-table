@@ -63,15 +63,22 @@ function getAll(rec,p){
 /** @param {string} g @returns {RegExp} */
 const glob=g=>new RegExp('^'+g.split('/').slice(1).map(x=>x==='**'?'(?:/[^/]*)*':'/'+x.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'[^/]*')).join('')+'$');
 
-/** @param {string} text @returns {Record<string,string>[]} */
-function parseCSV(text){
-  /** @type {string[][]} */ const rows=[];/** @type {string[]} */ let row=[],f='',q=false;
+// CSV with a Frictionless dialect: {delimiter, quoteChar, header}. With no delimiter given, a first line without a comma but with a
+// semicolon or a tab is read with that. An unterminated quote is an error (with its line), not a silently swallowed rest of file.
+/** @param {string} text @param {{delimiter?:string, quoteChar?:string, header?:boolean}} [dialect] @returns {Record<string,string>[]} */
+function parseCSV(text,dialect){
+  const D=dialect||{},first=text.slice(0,text.search(/\r?\n|$/));
+  const dl=D.delimiter||(!first.includes(',')&&first.includes(';')?';':!first.includes(',')&&first.includes('\t')?'\t':','),qc=D.quoteChar||'"';
+  /** @type {string[][]} */ const rows=[];/** @type {string[]} */ let row=[],f='',q=false,line=1,qLine=0;
   for(let i=0;i<text.length;i++){const c=text[i];
-    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
-    else if(c==='"')q=true;else if(c===','){row.push(f);f=''}
-    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}
+    if(c==='\n')line++;
+    if(q){if(c===qc){if(text[i+1]===qc){f+=qc;i++}else q=false}else f+=c}
+    else if(c===qc){q=true;qLine=line}else if(c===dl){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n'){i++;line++}row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}
     else f+=c}
+  if(q)throw new Error(`CSV: a quote opened on line ${qLine} is never closed`);
   if(f!==''||row.length){row.push(f);rows.push(row)}
+  if(D.header===false){const n=Math.max(0,...rows.map(r=>r.length));return rows.map(r=>Object.fromEntries(Array.from({length:n},(_,i)=>[String(i+1),r[i]??''])))}
   const[h=[],...rest]=rows;return rest.map(r=>Object.fromEntries(h.map((k,i)=>[k.replace(/^﻿/,''),r[i]??''])));
 }
 /** @param {any} data @param {string} [p] @returns {Rec[]} */
@@ -130,9 +137,10 @@ function mapValue(m,rec,field,ctx){
 }
 
 // ---- Text in a known format to data ----
-/** @param {string} text @param {string} [format] @returns {any} */
-function parseText(text,format){
-  if(format==="csv")return parseCSV(text);
+/** @param {string} text @param {string} [format] @param {any} [dialect] @returns {any} */
+function parseText(text,format,dialect){
+  if(format==="csv")return parseCSV(text,dialect);
+  if(format==="tsv")return parseCSV(text,Object.assign({delimiter:"\t"},dialect));
   if(format==="ndjson"||format==="jsonl")return text.split(/\r?\n/).filter(l=>l.trim()).map(l=>JSON.parse(l));
   return JSON.parse(text);
 }

@@ -60,6 +60,8 @@ What no standard covers is an extension property with an `x-` prefix, which the 
 }
 ```
 
+Source files are read by extension or `format`: `json`, `ndjson`, `csv` and `tsv`. A CSV resource may carry a Frictionless `dialect` (`delimiter`, `quoteChar`, `header`); without one, a first line that has no comma but a semicolon or a tab is read with that. An unterminated quote, or a missing file, stops the merge with the source name and the line. `config.source` in a page takes the same `dialect`.
+
 `node merge.js datapackage.json out.html [--spec s.json] [--data d.json] [--report r.json] [--prov p.jsonld]`. As a library: `merge(pkg, {baseDir, data})` returns `{spec, rows, report, prov()}`.
 
 ### Sources (one resource each)
