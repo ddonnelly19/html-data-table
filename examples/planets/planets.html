@@ -218,7 +218,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <div class="vmute">Link to this exact view (filters, sort, columns, frozen columns):</div>
 <div class="vrow"><input id="vurl" readonly><button id="vcopy">Copy link</button></div>
 <div class="vrow"><input id="vname" placeholder="Name this view, e.g. My shortlist"><button id="vsave">Save</button></div>
-<div class="vmute">Saved views (this browser):</div><div class="vlist" id="vlist"></div></div></details>
+<div class="vmute" id="vnostore" hidden>This browser does not let the page keep settings, so saved views, column choices and display options last only until you close it. Copy link keeps a view.</div><div class="vmute">Saved views (this browser):</div><div class="vlist" id="vlist"></div></div></details>
 <details id="disp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Layout, theme and row density">Display ▾</summary><div class="vpop" style="width:240px">
 <label>Theme <select id="themesel"><option value="auto">Auto (system)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
 <label>Layout <select id="layoutsel"><option value="auto">Auto (cards on narrow screens)</option><option value="table">Table</option><option value="cards">Cards</option></select></label>
@@ -249,6 +249,11 @@ const COLS=[{"k":"name","l":"Name","tags":["Overview"]},{"k":"type","l":"Type","
 // The run-time fetch failed and the page shows its built-in rows: give each value a statement that says so (rows from merge.js keep their own)
 if(window.__HDT_LOAD&&window.__HDT_LOAD.ok===false){META.sourceIds=Object.assign({},META.sourceIds,{snapshot:"Saved copy in this page (the fetch failed)"});const idc=CONFIG.keyCol||CONFIG.idCols[0];for(const r of DATA)if(!r.claims){const cl={},rec=String(r[idc]);for(const c of COLS){if(c.src||c.k===idc||c.k==="chk")continue;const v=r[c.k];if(v==null||v==="—"||Array.isArray(v)&&!v.length)continue;cl[c.k]=[{value:v,rank:"preferred",why:"single",refs:[{source:"snapshot",record:rec,retrieved:META.asOf}]}]}r.claims=cl}}
 for(const c of COLS)if(c.unit&&!c.l.includes("("+c.unit+")"))c.l+=" ("+c.unit+")";  // unit: shown after the label once
+// Settings storage: localStorage, or an in-memory store for this visit when the browser refuses it (sandboxed frame, blocked storage)
+const store=(()=>{const mem=new Map(),mm={getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>{mem.set(k,String(v))},removeItem:k=>{mem.delete(k)}};
+ let ls=null;try{ls=window.localStorage;const t="__hdt_probe";ls.setItem(t,"1");ls.removeItem(t)}catch(e){ls=null}
+ if(!ls){window.__HDT_NOSTORE=true;return mm}
+ return {getItem:k=>{try{return ls.getItem(k)}catch(e){return mm.getItem(k)}},setItem:(k,v)=>{try{ls.setItem(k,v)}catch(e){mm.setItem(k,v)}},removeItem:k=>{try{ls.removeItem(k)}catch(e){}mm.removeItem(k)}}})();
 const K=s=>CONFIG.key+s,ID=CONFIG.idCols,STATUS=CONFIG.status&&CONFIG.status.col;
 // Provenance columns: source links, the data status, the last-checked date, and any column with prov:1. The Provenance button
 // hides them, the disagreement marks and the per-value statements in every view (remembered per table).
@@ -295,17 +300,17 @@ const CK=new Set(DEFAULT_ORDER);
 const SPEC_TAGS=(()=>{const o={};Object.keys(CONFIG.tags||{}).forEach(t=>o[t]=[]);COLS.forEach(c=>(c.tags||[]).forEach(t=>(o[t]=o[t]||[]).push(c.k)));
  Object.entries(CONFIG.presets||{}).forEach(([t,ks])=>{if(!Array.isArray(ks))return;const on=new Set([...(o[t]||[]),...ks]);o[t]=COLS.map(c=>c.k).filter(k=>on.has(k))});return o})();
 const cleanTags=o=>{const r={};if(o&&typeof o==="object"&&!Array.isArray(o))for(const [t,ks] of Object.entries(o)){const n=String(t).trim().slice(0,40);if(n&&!SPEC_TAGS[n]&&Array.isArray(ks))r[n]=DEFAULT_ORDER.filter(k=>ks.includes(k))}return r};
-let utags=cleanTags((()=>{try{return JSON.parse(localStorage.getItem(K("tags"))||"{}")}catch(e){return {}}})());
+let utags=cleanTags((()=>{try{return JSON.parse(store.getItem(K("tags"))||"{}")}catch(e){return {}}})());
 // the user's changes to spec tags: tover = {tag: [keys]} (edited), thide = hidden spec tags; both saved per table and carried in views
 const cleanOver=o=>{const r={};if(o&&typeof o==="object"&&!Array.isArray(o))for(const [t,ks] of Object.entries(o))if(SPEC_TAGS[t]&&Array.isArray(ks))r[t]=DEFAULT_ORDER.filter(k=>ks.includes(k));return r};
 const cleanHide=a=>Array.isArray(a)?a.filter(t=>SPEC_TAGS[t]):[];
-const loadLS=(n,d)=>{try{return JSON.parse(localStorage.getItem(K(n))||d)}catch(e){return JSON.parse(d)}};
+const loadLS=(n,d)=>{try{return JSON.parse(store.getItem(K(n))||d)}catch(e){return JSON.parse(d)}};
 const tover=cleanOver(loadLS("tover","{}")),thide=new Set(cleanHide(loadLS("thide","[]")));
-const saveTags=()=>{localStorage.setItem(K("tags"),JSON.stringify(utags));localStorage.setItem(K("tover"),JSON.stringify(tover));localStorage.setItem(K("thide"),JSON.stringify([...thide]))};
+const saveTags=()=>{store.setItem(K("tags"),JSON.stringify(utags));store.setItem(K("tover"),JSON.stringify(tover));store.setItem(K("thide"),JSON.stringify([...thide]))};
 const tagCols=t=>tover[t]||SPEC_TAGS[t]||utags[t]||[];
 const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>!thide.has(t)&&tagCols(t).includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
 const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src||c.img?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
-(function(){const saved=JSON.parse(localStorage.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
+(function(){const saved=JSON.parse(store.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
 let dragK=null;
 function buildHeader(){h.innerHTML="";f.innerHTML="";
 COLS.forEach(c=>{
@@ -317,7 +322,7 @@ COLS.forEach(c=>{
  th.addEventListener("dragend",()=>{th.style.opacity="";dragK=null});
  th.addEventListener("dragover",e=>{if(dragK&&dragK!==c.k){e.preventDefault();th.style.boxShadow="inset 3px 0 0 var(--acc)"}});
  th.addEventListener("dragleave",()=>{th.style.boxShadow=""});
- th.addEventListener("drop",e=>{e.preventDefault();th.style.boxShadow="";if(!dragK||dragK===c.k)return;const from=COLS.findIndex(x=>x.k===dragK);const [m]=COLS.splice(from,1);const to=COLS.findIndex(x=>x.k===c.k);COLS.splice(from<=to?to+1:to,0,m);localStorage.setItem(K("order"),JSON.stringify(COLS.map(x=>x.k)));buildHeader();render()});
+ th.addEventListener("drop",e=>{e.preventDefault();th.style.boxShadow="";if(!dragK||dragK===c.k)return;const from=COLS.findIndex(x=>x.k===dragK);const [m]=COLS.splice(from,1);const to=COLS.findIndex(x=>x.k===c.k);COLS.splice(from<=to?to+1:to,0,m);store.setItem(K("order"),JSON.stringify(COLS.map(x=>x.k)));buildHeader();render()});
  h.appendChild(th);
  const fh=document.createElement("th");
  if(c.sel){const b=document.createElement("button");b.className="ms";const upd=()=>{const v=filt[c.k]||[];b.textContent=v.length?(v.length===1?v[0]:v.length+" selected"):"All";b.classList.toggle("on",v.length>0);b.setAttribute("aria-label",c.l+" filter: "+b.textContent)};upd();b._upd=upd;b.onclick=e=>{e.stopPropagation();openMS(c,b)};fh.appendChild(b)}
@@ -350,7 +355,7 @@ const MOBILE=matchMedia("(max-width:700px)");let layout="auto",cardsNow=false;
 function applyLayout(){const on=layout==="cards"||(layout==="auto"&&MOBILE.matches);const ch=on!==cardsNow;cardsNow=on;document.documentElement.classList.toggle("cards",on);if(!on)document.body.classList.remove("showf");return ch}
 function labelCells(){if(!cardsNow)return;
  document.querySelectorAll("#t tbody tr:not(.vsp),#t thead tr.f").forEach(tr=>{const body=tr.parentNode.tagName==="TBODY";[...tr.children].forEach((td,i)=>{const c=COLS[i];if(!c)return;td.dataset.l=c.l;if(body)td.classList.toggle("cid",ID.includes(c.k))})})}
-function setProv(on,re){noProv=!on;document.documentElement.classList.toggle("noprov",!on);const b=document.getElementById("pbtn");b.setAttribute("aria-pressed",on);b.textContent=on?"Hide provenance":"Show provenance";localStorage.setItem(K("prov"),on?"1":"0");if(re){applyCols();if(typeof freeze==="function")freeze();if(detKey&&dp.classList.contains("open"))openDetail(detKey);if(cmpModal.open)drawCmp()}}
+function setProv(on,re){noProv=!on;document.documentElement.classList.toggle("noprov",!on);const b=document.getElementById("pbtn");b.setAttribute("aria-pressed",on);b.textContent=on?"Hide provenance":"Show provenance";store.setItem(K("prov"),on?"1":"0");if(re){applyCols();if(typeof freeze==="function")freeze();if(detKey&&dp.classList.contains("open"))openDetail(detKey);if(cmpModal.open)drawCmp()}}
 document.getElementById("pbtn").onclick=()=>setProv(noProv,true);
 MOBILE.addEventListener("change",()=>{if(applyLayout()&&typeof render==="function")render()});
 document.getElementById("fbtn").onclick=e=>{const on=document.body.classList.toggle("showf");e.currentTarget.setAttribute("aria-expanded",on);e.currentTarget.textContent=on?"Hide filters":"Filters"};
@@ -486,11 +491,11 @@ function render(){
 document.getElementById("q").oninput=render;
 {const b=document.getElementById("treeon");if(b){if(CONFIG.childLabel)document.getElementById("treetxt").textContent=CONFIG.childLabel;b.onchange=()=>{treeOpen=b.checked;treeFlip.clear();render()}}}
 document.getElementById("reset").onclick=()=>{document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];tgOn.clear();f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
-var hidden=new Set(JSON.parse(localStorage.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
+var hidden=new Set(JSON.parse(store.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
 function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>off(c)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
 // ---- Columns picker: All, tags (presets show as tags) (click: show only; Shift+click: add or remove), user tags ----
 const colsDiv=document.getElementById("cols");let editTag=null;
-const saveHidden=()=>localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));
+const saveHidden=()=>store.setItem(K("hidden"),JSON.stringify([...hidden]));
 function setAll(keep){hidden.clear();COLS.forEach(c=>{if(keep&&!keep.includes(c.k))hidden.add(c.k)});saveHidden();drawCols();applyCols()}
 function showTag(t,add){const ks=tagCols(t);if(!add)return setAll([...ID,...ks]);
  const allOn=ks.length&&ks.every(k=>!hidden.has(k));ks.forEach(k=>{if(allOn&&!ID.includes(k))hidden.add(k);else hidden.delete(k)});saveHidden();drawCols();applyCols()}
@@ -518,7 +523,7 @@ if(colsDiv){drawCols();
   e.target.checked?hidden.delete(k):hidden.add(k);saveHidden();drawCols();applyCols()});
  colsDiv.addEventListener("click",e=>{const t=e.target.closest("a,button");if(!t)return;e.preventDefault();const d=t.dataset;
   if(t.id==="call")setAll(null);
-  else if(t.id==="corder"){localStorage.removeItem(K("order"));COLS.sort((x,y)=>DEFAULT_ORDER.indexOf(x.k)-DEFAULT_ORDER.indexOf(y.k));buildHeader();render()}
+  else if(t.id==="corder"){store.removeItem(K("order"));COLS.sort((x,y)=>DEFAULT_ORDER.indexOf(x.k)-DEFAULT_ORDER.indexOf(y.k));buildHeader();render()}
   else if(d.t!==undefined)showTag(d.t,e.shiftKey);
   else if(d.e!==undefined){editTag=editTag===d.e?null:d.e;drawCols()}
   else if(d.h!==undefined){thide.add(d.h);if(editTag===d.h)editTag=null;saveTags();drawCols();render()}
@@ -554,16 +559,16 @@ document.getElementById("md").onclick=()=>{const cols=xCols();const cell=v=>(v==
 document.addEventListener("click",e=>{const x=document.getElementById("exp");if(x.open&&!x.contains(e.target))x.open=false});
 // ---- Summary row, frozen columns, shareable/named views ----
 const tfootTr=document.querySelector("#t tfoot tr");
-let frz=+(localStorage.getItem(K("freeze"))??(CONFIG.freeze??3)), smOn=(localStorage.getItem(K("summary"))??"1")==="1";
+let frz=+(store.getItem(K("freeze"))??(CONFIG.freeze??3)), smOn=(store.getItem(K("summary"))??"1")==="1";
 const frzSel=document.getElementById("frz"),smBox=document.getElementById("smry");
 frzSel.value=String(frz);smBox.checked=smOn;
 const rootEl=document.documentElement,layoutSel=document.getElementById("layoutsel"),themeSel=document.getElementById("themesel"),denseSel=document.getElementById("densesel");
 let theme="auto",density="comfortable";
-function setTheme(v){theme=v==="light"||v==="dark"?v:"auto";if(theme==="auto")rootEl.removeAttribute("data-theme");else rootEl.dataset.theme=theme;themeSel.value=theme;localStorage.setItem(K("theme"),theme)}
-function setDensity(v){density=v==="compact"?"compact":"comfortable";if(density==="compact")rootEl.dataset.density="compact";else rootEl.removeAttribute("data-density");denseSel.value=density;localStorage.setItem(K("density"),density)}
-function setLayout(v){layout=v==="table"||v==="cards"?v:"auto";layoutSel.value=layout;localStorage.setItem(K("layout"),layout);if(applyLayout()&&typeof render==="function"&&window._shown)render()}
-setLayout(localStorage.getItem(K("layout"))||CONFIG.layout);
-document.getElementById("pbtn").classList.toggle("has",COLS.some(isProv)||DATA.some(d=>d.dis));setProv(localStorage.getItem(K("prov"))!=="0");setTheme(localStorage.getItem(K("theme")));setDensity(localStorage.getItem(K("density")));
+function setTheme(v){theme=v==="light"||v==="dark"?v:"auto";if(theme==="auto")rootEl.removeAttribute("data-theme");else rootEl.dataset.theme=theme;themeSel.value=theme;store.setItem(K("theme"),theme)}
+function setDensity(v){density=v==="compact"?"compact":"comfortable";if(density==="compact")rootEl.dataset.density="compact";else rootEl.removeAttribute("data-density");denseSel.value=density;store.setItem(K("density"),density)}
+function setLayout(v){layout=v==="table"||v==="cards"?v:"auto";layoutSel.value=layout;store.setItem(K("layout"),layout);if(applyLayout()&&typeof render==="function"&&window._shown)render()}
+setLayout(store.getItem(K("layout"))||CONFIG.layout);
+document.getElementById("pbtn").classList.toggle("has",COLS.some(isProv)||DATA.some(d=>d.dis));setProv(store.getItem(K("prov"))!=="0");setTheme(store.getItem(K("theme")));setDensity(store.getItem(K("density")));
 document.querySelector("#t tfoot").classList.toggle("off",!smOn);
 function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return intf(c,v);return v.toFixed(1)}
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
@@ -592,11 +597,11 @@ function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
  sortL=sl.filter(x=>Array.isArray(x)&&COLS.some(c=>c.k===x[0])).map(x=>[x[0],x[1]<0?-1:1]).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);
  const ord=Array.isArray(st.o)?st.o:DEFAULT_ORDER;const pos=k=>{const i=ord.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((a,b)=>pos(a.k)-pos(b.k));
- if(st.o)localStorage.setItem(K("order"),JSON.stringify(COLS.map(c=>c.k)));else localStorage.removeItem(K("order"));
- hidden.clear();(st.h||[]).forEach(k=>hidden.add(k));localStorage.setItem(K("hidden"),JSON.stringify([...hidden]));
+ if(st.o)store.setItem(K("order"),JSON.stringify(COLS.map(c=>c.k)));else store.removeItem(K("order"));
+ hidden.clear();(st.h||[]).forEach(k=>hidden.add(k));store.setItem(K("hidden"),JSON.stringify([...hidden]));
  if(st.t||st.to||st.tx){Object.assign(utags,cleanTags(st.t));Object.assign(tover,cleanOver(st.to));cleanHide(st.tx).forEach(t=>thide.add(t));saveTags()}editTag=null;drawCols();
- frz=st.z??DEF_FRZ;frzSel.value=String(frz);localStorage.setItem(K("freeze"),frz);
- smOn=st.sm!==0;smBox.checked=smOn;localStorage.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
+ frz=st.z??DEF_FRZ;frzSel.value=String(frz);store.setItem(K("freeze"),frz);
+ smOn=st.sm!==0;smBox.checked=smOn;store.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
  if(st.ly)setLayout(st.ly);if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);
  if(PCOL){treeOpen=st.xo==null?DEF_TREE:!!st.xo;treeFlip.clear();(Array.isArray(st.xf)?st.xf:[]).forEach(k=>treeFlip.add(String(k)))}
  closeMS();buildHeader();render()}
@@ -609,22 +614,23 @@ layoutSel.onchange=()=>{setLayout(layoutSel.value);afterRender()};
 themeSel.onchange=()=>{setTheme(themeSel.value);afterRender()};
 denseSel.onchange=()=>{setDensity(denseSel.value);afterRender()};
 document.addEventListener("click",e=>{const x=document.getElementById("disp");if(x.open&&!x.contains(e.target))x.open=false});
-frzSel.onchange=()=>{frz=+frzSel.value;localStorage.setItem(K("freeze"),frz);afterRender()};
-smBox.onchange=()=>{smOn=smBox.checked;localStorage.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);afterRender()};
+frzSel.onchange=()=>{frz=+frzSel.value;store.setItem(K("freeze"),frz);afterRender()};
+smBox.onchange=()=>{smOn=smBox.checked;store.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);afterRender()};
 window.addEventListener("resize",()=>{clearTimeout(_fzT);_fzT=setTimeout(freeze,100)});
 window.addEventListener("hashchange",()=>{const st=readHash();if(st)applyState(st)});
 // named views. The default view is applied when the page opens without a #view= link: the one this browser chose (K("defview"), a saved view's name), else CONFIG.defaultView (a view state written in the spec).
-const loadViews=()=>{try{return JSON.parse(localStorage.getItem(K("views"))||"[]")}catch(e){return []}};
-const defName=()=>{try{return localStorage.getItem(K("defview"))||""}catch(e){return ""}};
+const loadViews=()=>{try{return JSON.parse(store.getItem(K("views"))||"[]")}catch(e){return []}};
+const defName=()=>{try{return store.getItem(K("defview"))||""}catch(e){return ""}};
 function defaultState(){const n=defName();const v=n&&loadViews().find(x=>x.name===n);if(v)return v.state;const d=CONFIG.defaultView;return d&&typeof d==="object"&&!Array.isArray(d)?d:null}
+if(window.__HDT_NOSTORE)document.getElementById("vnostore").hidden=false;
 function drawViews(){const L=loadViews(),box=document.getElementById("vlist");
  box.innerHTML=L.length?L.map((v,i)=>`<div><a href="#" data-i="${i}" title="Apply this view">${esc(v.name)}</a><button data-f="${i}" aria-pressed="${v.name===defName()}" title="${v.name===defName()?"This view opens with the page. Click to stop.":"Open the page with this view"}" aria-label="${v.name===defName()?"Stop using":"Use"} ${esc(v.name)} as the default view">${v.name===defName()?"★":"☆"}</button><button data-d="${i}" title="Delete this saved view">×</button></div>`).join(""):'<span class="vmute">None yet. Set up filters, sort and columns, then name and save the view.</span>'}
 document.getElementById("vlist").addEventListener("click",e=>{const t=e.target;const L=loadViews();
  if(t.dataset.i!==undefined){e.preventDefault();applyState(L[+t.dataset.i].state);document.getElementById("views").open=false}
- else if(t.dataset.f!==undefined){const n=L[+t.dataset.f].name;try{if(defName()===n)localStorage.removeItem(K("defview"));else localStorage.setItem(K("defview"),n)}catch(x){}drawViews()}
- else if(t.dataset.d!==undefined){const dn=L[+t.dataset.d].name;if(dn===defName())try{localStorage.removeItem(K("defview"))}catch(x){}L.splice(+t.dataset.d,1);localStorage.setItem(K("views"),JSON.stringify(L));drawViews()}});
+ else if(t.dataset.f!==undefined){const n=L[+t.dataset.f].name;try{if(defName()===n)store.removeItem(K("defview"));else store.setItem(K("defview"),n)}catch(x){}drawViews()}
+ else if(t.dataset.d!==undefined){const dn=L[+t.dataset.d].name;if(dn===defName())try{store.removeItem(K("defview"))}catch(x){}L.splice(+t.dataset.d,1);store.setItem(K("views"),JSON.stringify(L));drawViews()}});
 document.getElementById("vsave").onclick=()=>{const n=document.getElementById("vname").value.trim();if(!n){document.getElementById("vname").focus();return}
- const L=loadViews().filter(v=>v.name!==n);L.push({name:n,state:getState()});L.sort((a,b)=>a.name.localeCompare(b.name));localStorage.setItem(K("views"),JSON.stringify(L));document.getElementById("vname").value="";drawViews()};
+ const L=loadViews().filter(v=>v.name!==n);L.push({name:n,state:getState()});L.sort((a,b)=>a.name.localeCompare(b.name));store.setItem(K("views"),JSON.stringify(L));document.getElementById("vname").value="";drawViews()};
 document.getElementById("vname").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("vsave").click()});
 document.getElementById("vcopy").onclick=async()=>{const i=document.getElementById("vurl"),b=document.getElementById("vcopy");try{await navigator.clipboard.writeText(i.value);b.textContent="Copied"}catch(e){i.select();b.textContent="Press Ctrl+C"}setTimeout(()=>b.textContent="Copy link",1500)};
 document.addEventListener("click",e=>{const x=document.getElementById("views");if(x.open&&!x.contains(e.target))x.open=false});
@@ -753,7 +759,7 @@ document.addEventListener("keydown",e=>{
  else if(k==="c"){e.preventDefault();togDet("colpick")}
  else if(k==="v"){e.preventDefault();togDet("views")}
  else if(k==="e"){e.preventDefault();togDet("exp")}
- else if(k==="f"){frz=(frz+1)%5;frzSel.value=String(frz);localStorage.setItem(K("freeze"),frz);afterRender()}
+ else if(k==="f"){frz=(frz+1)%5;frzSel.value=String(frz);store.setItem(K("freeze"),frz);afterRender()}
  else if(k==="s"){smBox.checked=!smBox.checked;smBox.onchange()}
  else if(k==="m"){if(cmp.size){drawCmp();cmpModal.classList.add("open")}}
  else if(k==="?"){keysBox.classList.toggle("open")}});

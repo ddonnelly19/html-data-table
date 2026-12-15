@@ -361,6 +361,12 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   ok('artifact viewer: export saves through downloads',sv.length===3&&sv.every((/** @type {any} */ x)=>x.blob&&x.size>0)&&/\.csv$/.test(sv[0].f)&&/\.json$/.test(sv[1].f)&&/\.md$/.test(sv[2].f)&&!linkDl,JSON.stringify(sv));await v.close();
   const v2=await ctx.newPage();await v2.addInitScript(()=>{/** @type {any} */(window).claude={use:()=>Promise.resolve(null)}});await v2.goto(url);await v2.waitForTimeout(100);
   await v2.click('#exp summary');const [d2]=await Promise.all([v2.waitForEvent('download'),v2.click('#csv')]);ok('artifact viewer without downloads: export falls back to a download',/\.csv$/.test(d2.suggestedFilename()));await v2.close()}
+ // storage blocked (sandboxed frame, browser policy): the page still shows its rows, keeps settings for the visit and says so in Views
+ {const u=p.url().split('#')[0].split('?')[0];const nb=await ctx.newPage();const nbErr=/** @type {string[]} */([]);nb.on('pageerror',e=>nbErr.push(e.message));
+  await nb.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}})});await nb.goto(u);await nb.waitForTimeout(150);
+  const r=await nb.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,note:!(/** @type {any} */(document.getElementById('vnostore'))).hidden}));
+  await nb.click('#t thead tr.h th:nth-child(2)');const sorted=await nb.evaluate(()=>sortL.length===1);
+  ok('storage blocked: rows show, sorting works, Views says settings are not kept',r.rows>0&&r.note&&sorted&&!nbErr.length,JSON.stringify(r)+' '+nbErr.join(' | '));await nb.close()}
  if(shots)await p.screenshot({path:path.join(shots,'table.png')});
  // accessibility audit (axe-core, WCAG 2 A/AA) in light and dark: details panel, compare, columns picker
  let axeSrc=null;try{axeSrc=require('fs').readFileSync(require.resolve('axe-core/axe.min.js',{paths:[process.cwd(),__dirname]}),'utf8')}catch(e){}
