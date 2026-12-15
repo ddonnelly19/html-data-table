@@ -1,6 +1,6 @@
 # How html-data-table works
 
-The diagrams are Mermaid, so GitHub draws them. This page is the map; the detail lives in [data-model.md](data-model.md), [packages/extract/README.md](../packages/extract/README.md) , [SKILL.md](../SKILL.md) and its [reference/](../reference/) files.
+The diagrams are Mermaid, so GitHub draws them. This page is the map; the detail lives in [data-model.md](data-model.md), [packages/extract/README.md](../packages/extract/README.md), [SKILL.md](../SKILL.md) and its [reference/](../reference/) files.
 
 ## The idea in one line
 
