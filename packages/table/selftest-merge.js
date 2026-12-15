@@ -179,6 +179,17 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   ok('manage: links back to the table; no script errors',await page.evaluate(()=>document.querySelector('header a').getAttribute('href'))==='stations.html'&&!errors.length,errors.join('; '));
   await page.click('#t-sources th:nth-child(3)');await page.click('#t-sources th:nth-child(3)');
   ok('manage: click a header to sort',(await txt('#t-sources tbody tr:first-child')).startsWith('network-b'));
+  await page.focus('#t-sources th:nth-child(1)');await page.keyboard.press('Enter');
+  ok('manage: headers sort by keyboard and say how',await page.evaluate(()=>/** @type {any} */ (document.querySelector('#t-sources th')).getAttribute('aria-sort'))==='ascending');
+  // fits the window (wide tables scroll in their own box) and passes axe-core (WCAG 2 A/AA, 2.2 AA) in light and dark
+  let axeSrc=null;try{axeSrc=fs.readFileSync(require.resolve('axe-core/axe.min.js',{paths:[process.cwd(),__dirname]}),'utf8')}catch(e){}
+  for(const [w,scheme] of /** @type {[number,'light'|'dark'][]} */ ([[1300,'light'],[1300,'dark'],[390,'light']])){
+   await page.setViewportSize({width:w,height:850});await page.emulateMedia({colorScheme:scheme});
+   ok(`manage: no sideways page scroll at ${w} px`,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   if(axeSrc){await page.addScriptTag({content:axeSrc});const v=await page.evaluate(async()=>(await /** @type {any} */ (window).axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag22aa']})).violations.map((/** @type {any} */ x)=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target.join(' ')}`));
+    ok(`manage: accessibility ${scheme} at ${w} px`,!v.length,v.join('; '))}}
+  if(!axeSrc)console.log('SKIP manage accessibility audit (npm i -D axe-core)');
+  await page.setViewportSize({width:1280,height:720});await page.emulateMedia({colorScheme:null});
   await page.fill('#q','owner');
   ok('manage: the filter box filters every table',await page.evaluate(()=>[...document.querySelectorAll('tbody tr')].filter(tr=>!tr.hidden).length)===1);
   fs.mkdirSync(path.join(path.dirname(file),'m'),{recursive:true});

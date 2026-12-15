@@ -24,7 +24,7 @@ function mapText(/** @type {any} */ m){
   return from+(steps.length?' · '+steps.join(' · '):'');
 }
 const table=(/** @type {any} */ id,/** @type {any} */ head,/** @type {any} */ rows,/** @type {any} */ empty)=>rows.length
-  ?`<table id="${id}"><thead><tr>${head.map((/** @type {any} */ h)=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((/** @type {any} */ r)=>`<tr>${r.map((/** @type {any} */ c)=>c&&c.html!=null?`<td${c.cls?` class="${c.cls}"`:''}>${c.html}</td>`:`<td${typeof c==='number'?' class="n"':''}>${esc(show(c))}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+  ?`<div class="tw" tabindex="0" role="region" aria-label="${esc(head.join(', '))}"><table id="${id}"><thead><tr>${head.map((/** @type {any} */ h)=>`<th tabindex="0" aria-sort="none">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((/** @type {any} */ r)=>`<tr>${r.map((/** @type {any} */ c)=>c&&c.html!=null?`<td${c.cls?` class="${c.cls}"`:''}>${c.html}</td>`:`<td${typeof c==='number'?' class="n"':''}>${esc(show(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
   :`<p class="empty">${esc(empty)}</p>`;
 const h=(/** @type {any} */ s)=>({html:s}),plural=(/** @type {any} */ n,/** @type {any} */ w)=>`${n} ${w}${n===1?'':'s'}`;
 
@@ -102,15 +102,16 @@ function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tab
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(name)}: data management</title>
 <style>
-:root{--bg:#fff;--fg:#1d2125;--mute:#6b7280;--line:#e5e7eb;--acc:#1c7ed6;--head:#f8f9fa;--warn:#c2410c;--bad:#c92a2a}
+:root{--bg:#fff;--fg:#1d2125;--mute:#6b7280;--line:#e5e7eb;--acc:#1864ab;--head:#f8f9fa;--warn:#c2410c;--bad:#c92a2a}
 @media (prefers-color-scheme:dark){:root{--bg:#16181c;--fg:#e6e8eb;--mute:#9aa1ab;--line:#2c3038;--acc:#4dabf7;--head:#1e2127;--warn:#fd7e14;--bad:#ff6b6b}}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{padding:18px 24px 8px}h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 4px}
+header{padding:18px 24px 8px;overflow-wrap:anywhere}h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 4px}
 nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 24px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;z-index:2}
 nav a{color:var(--acc);text-decoration:none}nav input{margin-left:auto;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);min-width:200px}
-main{padding:0 24px 40px}.sum{display:flex;gap:28px;flex-wrap:wrap;margin:8px 0}.sum b{display:block;font-size:20px}
-table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}th,td{padding:5px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{background:var(--head);position:sticky;top:41px;cursor:pointer;user-select:none;white-space:nowrap}th:hover{color:var(--acc)}
+main{padding:0 24px 40px}@media (max-width:600px){header,main,nav{padding-left:12px;padding-right:12px}nav input{margin-left:0;min-width:0;width:100%}}.sum{display:flex;gap:28px;flex-wrap:wrap;margin:8px 0}.sum b{display:block;font-size:20px}
+.tw{overflow:auto;max-height:75vh;margin:8px 0;border:1px solid var(--line);border-radius:6px}.tw:focus-visible{outline:2px solid var(--acc)}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:5px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--head);position:sticky;top:0;cursor:pointer;user-select:none;white-space:nowrap}th:hover,th:focus-visible{color:var(--acc)}th:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 td.nw{white-space:nowrap}td.n{text-align:right;font-variant-numeric:tabular-nums}code{font-size:12px;word-break:break-word}a{color:var(--acc)}
 .mute,.empty{color:var(--mute)}.warn{color:var(--warn);font-weight:600}.tag{font-size:11px;padding:0 6px;border-radius:10px;border:1px solid currentColor}.bad{color:var(--bad)}
 p.desc{color:var(--mute);margin:0}
@@ -121,8 +122,9 @@ p.desc{color:var(--mute);margin:0}
 <main>${sections.map(([id,t,d,body])=>`<section id="${id}"><h2>${t}</h2><p class="desc">${d}</p>${body}</section>`).join('')}</main>
 <script>
 // click a header to sort (again to reverse); the box filters every table
+document.querySelectorAll('th').forEach(th=>th.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();th.click()}}));
 document.querySelectorAll('th').forEach(th=>th.addEventListener('click',()=>{const t=th.closest('table'),i=[...th.parentNode.children].indexOf(th),b=t.tBodies[0];
-  const dir=th.dataset.dir==='1'?-1:1;th.parentNode.querySelectorAll('th').forEach(x=>delete x.dataset.dir);th.dataset.dir=dir===1?'1':'-1';
+  const dir=th.dataset.dir==='1'?-1:1;th.parentNode.querySelectorAll('th').forEach(x=>{delete x.dataset.dir;x.setAttribute('aria-sort','none')});th.dataset.dir=dir===1?'1':'-1';th.setAttribute('aria-sort',dir===1?'ascending':'descending');
   const val=tr=>{const s=tr.children[i].innerText.trim(),n=parseFloat(s.replace(/,/g,''));return /^-?[\\d,.]+%?$/.test(s)&&!isNaN(n)?n:s.toLowerCase()};
   [...b.rows].sort((x,y)=>{const a=val(x),c=val(y);return(a<c?-1:a>c?1:0)*dir}).forEach(tr=>b.appendChild(tr))}));
 document.getElementById('q').addEventListener('input',e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(tr=>{tr.hidden=!!q&&!tr.innerText.toLowerCase().includes(q)})});
