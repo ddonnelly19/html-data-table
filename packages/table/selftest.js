@@ -361,6 +361,12 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   ok('artifact viewer: export saves through downloads',sv.length===3&&sv.every((/** @type {any} */ x)=>x.blob&&x.size>0)&&/\.csv$/.test(sv[0].f)&&/\.json$/.test(sv[1].f)&&/\.md$/.test(sv[2].f)&&!linkDl,JSON.stringify(sv));await v.close();
   const v2=await ctx.newPage();await v2.addInitScript(()=>{/** @type {any} */(window).claude={use:()=>Promise.resolve(null)}});await v2.goto(url);await v2.waitForTimeout(100);
   await v2.click('#exp summary');const [d2]=await Promise.all([v2.waitForEvent('download'),v2.click('#csv')]);ok('artifact viewer without downloads: export falls back to a download',/\.csv$/.test(d2.suggestedFilename()));await v2.close()}
+ // screen readers: the table is named by the page title, the search box has a label, and a polite live region announces the row count after a change
+ {const u=p.url().split('#')[0].split('?')[0];const sr=await ctx.newPage();await sr.goto(u);await sr.waitForTimeout(100);
+  const a=await sr.evaluate(()=>{const t=document.getElementById('t'),l=document.getElementById(t.getAttribute('aria-labelledby')||'');const lv=document.getElementById('live');
+   return {name:l&&l.textContent.trim(),q:document.getElementById('q').getAttribute('aria-label'),live:lv&&lv.getAttribute('aria-live')==='polite'&&lv.getAttribute('role')==='status',quiet:lv&&lv.textContent===''}});
+  await sr.fill('#q','zzzz-no-match');await sr.waitForTimeout(900);const said=await sr.evaluate(()=>document.getElementById('live').textContent);
+  ok('screen readers: table name, search label, live row count',!!a.name&&!!a.q&&a.live&&a.quiet&&/Showing 0 of/.test(said),JSON.stringify(a)+' '+said);await sr.close()}
  // storage blocked (sandboxed frame, browser policy): the page still shows its rows, keeps settings for the visit and says so in Views
  {const u=p.url().split('#')[0].split('?')[0];const nb=await ctx.newPage();const nbErr=/** @type {string[]} */([]);nb.on('pageerror',e=>nbErr.push(e.message));
   await nb.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}})});await nb.goto(u);await nb.waitForTimeout(150);

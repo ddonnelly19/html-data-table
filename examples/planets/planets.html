@@ -206,13 +206,13 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 </head>
 <body>
 <header>
-<div class="hrow"><h1>Planets of the Solar System</h1><nav class="hlinks" aria-label="Related pages"><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" title="The source of every value in this table" target="_blank" rel="noopener">NASA fact sheet</a></nav></div>
+<div class="hrow"><h1 id="ttl">Planets of the Solar System</h1><nav class="hlinks" aria-label="Related pages"><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" title="The source of every value in this table" target="_blank" rel="noopener">NASA fact sheet</a></nav></div>
 <div class="sub">9 bodies from the NASA Planetary Fact Sheet (example table for the html-data-table template).</div>
 <div id="fresh"></div>
 </header>
 <main>
 <div class="bar">
-<input type="search" id="q" placeholder="Search all columns…">
+<input type="search" id="q" placeholder="Search all columns…" aria-label="Search all columns">
 <details id="colpick" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)">Columns</summary><div id="cols" style="position:absolute;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;columns:3;width:620px;max-width:94vw;box-shadow:0 6px 20px rgba(0,0,0,.15)"></div></details>
 <details id="views" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Share or save the current filters, sort and columns">Views ▾</summary><div class="vpop">
 <div class="vmute">Link to this exact view (filters, sort, columns, frozen columns):</div>
@@ -231,10 +231,10 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <button id="reset">Clear filters</button>
 <button id="keysbtn" title="Keyboard shortcuts (?)">⌨ ?</button>
 <details id="exp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Download the rows and columns currently shown">Export ▾</summary><div style="position:absolute;z-index:6;right:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:150px;box-shadow:0 6px 20px rgba(0,0,0,.15)"><button id="csv">CSV (Excel, Sheets)</button><button id="json">JSON (Claude, code)</button><button id="md">Markdown (notes, chat)</button></div></details>
-<span class="count" id="count"></span>
+<span class="count" id="count"></span><span class="sr" id="live" role="status" aria-live="polite"></span>
 </div>
 <div id="chipbar"><span id="toggles"></span><span id="chips" role="group" aria-label="Active filters and sort"></span></div>
-<div class="wrap"><table id="t"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
+<div class="wrap"><table id="t" aria-labelledby="ttl"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
 <div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
 </main>
@@ -477,6 +477,8 @@ function arrange(rows){const ctx=window._ctx||new Set(),inSet=new Set(rows),kids
  return {shown,all}}
 function syncTreeBox(){const b=document.getElementById("treeon");if(b){b.parentElement.hidden=!PCOL;b.checked=treeOpen}}
 function toggleParent(k){treeFlip.has(k)?treeFlip.delete(k):treeFlip.add(k);render()}
+// Screen readers hear the row count once typing or clicking settles, not on every key
+let liveT=0;const announce=t=>{clearTimeout(liveT);liveT=setTimeout(()=>{document.getElementById("live").textContent=t+" "+(CONFIG.rowNoun||"rows")},700)};
 function render(){
  const q=document.getElementById("q").value.toLowerCase();if(!q)searchText=new WeakMap();
  let rows=DATA.filter(d=>rowPass(d,q,filt,null));const matched=rows.length;if(PCOL)rows=withParents(rows);
@@ -491,7 +493,7 @@ function render(){
  if(typeof buildSummary==="function")buildSummary(rows);
  paintRows(true);
 
- document.getElementById("count").textContent=`Showing ${matched} of ${DATA.length}`+(PCOL&&exportRows.length>rows.length?` (${exportRows.length-rows.length} more in closed groups)`:"");syncTreeBox();
+ const cnt=document.getElementById("count"),ctxt=`Showing ${matched} of ${DATA.length}`+(PCOL&&exportRows.length>rows.length?` (${exportRows.length-rows.length} more in closed groups)`:"");if(cnt.textContent!==ctxt){const first=!cnt.textContent;cnt.textContent=ctxt;if(!first)announce(ctxt)};syncTreeBox();
  if(typeof applyCols==="function")applyCols();
  drawChips();labelCells();
 }
