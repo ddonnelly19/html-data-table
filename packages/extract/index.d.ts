@@ -27,7 +27,18 @@ export interface SaveCall {
 	retrieved?: string;
 }
 
-export interface GetOptions { headers?: Record<string, string>; retries?: number; delayMs?: number; signal?: AbortSignal }
+export interface GetOptions {
+	headers?: Record<string, string>;
+	/** Retries on 429, 5xx, network errors and timeouts (default 3). */
+	retries?: number;
+	/** First wait between retries, doubled each time (default 500 ms); a Retry-After on 429 or 503 replaces it. */
+	delayMs?: number;
+	/** Each attempt stops after this long (default 30000 ms). */
+	timeoutMs?: number;
+	/** Longest wait a Retry-After can ask for (default 120000 ms). */
+	maxWaitMs?: number;
+	signal?: AbortSignal;
+}
 export interface ODataOptions {
 	select?: string | string[];
 	filter?: string;
