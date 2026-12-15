@@ -122,6 +122,17 @@ For each field of each row, every source value becomes part of a statement:
 
 Rows fetched at run time (`config.source`) get the same statements from `mapRows`: one preferred statement per value with a single reference (`source` the feed host or `config.source.name`, `record` the key or first id value, `field` the pointer read, `original` the raw value, `retrieved` the fetch date). Rows shown from the saved copy after a failed fetch use `source: "snapshot"`.
 
+What statements cost: `packages/table/bench-provenance.js` builds a run-time page from a generated feed (default 10,000 rows × 24 columns of numbers with units, categories, yes/no, lists, dates and text) and opens it with and without statements; `--page` measures a page you built instead. Measured in Chromium (2026-12-15, 10,000 × 24, 224,800 statements):
+
+| | Without statements | With statements |
+|---|---|---|
+| Page heap after load | 17.5 MB | 53.8 MB (about 170 bytes per value) |
+| Load (fetch, map, first render) | 0.5 s | 0.6 s |
+| Details panel, Source values, compare (4 rows) | 10–20 ms | 10–25 ms |
+| JSON export | 0.1 s, 7.5 MB | 1.2 s, 103 MB |
+
+So statements roughly triple the page's heap but leave it responsive; most of the cost is four small objects per value (the statement list, the statement, its reference list and the reference). The JSON export grows about 14 times because every value carries its statement. Keeping only each value's original text and building statements when a view asks for them would save most of the memory; that is not needed at this size. Firefox and WebKit (CI, same feed) load in 0.6–0.7 s with statements and open each view in under 60 ms (median of five), except WebKit's first details panel after load, about 0.6 s, a one-time pause. Their JSON export takes 0.7–1.2 s. The `bench` workflow runs the benchmark in Chromium, Firefox and WebKit by hand or when the benchmark changes.
+
 Values that are the same (see `tolerance`) share one statement with several references, as in Wikidata. The preferred statement is the shown value. Values listed in `x-merge.deprecated` (`source`, `field`, optional `key` and `value`, and a `reason`) are ranked deprecated: shown struck through with the reason, never chosen, never a disagreement. The details panel lists every statement and reference; the compare view shows them under each value (a Statements checkbox turns them off), and the JSON export adds a `Statements` object per row (by column label, each reference with its `sourceTitle`). From the statements `merge.js` also fills `src` (with source ids), `chk`, `dis`/`disShown` (when more than one non-deprecated statement remains) and the status.
 
 ### Why a value won

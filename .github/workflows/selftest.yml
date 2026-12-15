@@ -50,7 +50,7 @@ jobs:
       - name: Image tag matches the installed Playwright
         run: |
           v=$(node -p "require('playwright/package.json').version")
-          grep -qF "mcr.microsoft.com/playwright:v$v-" .github/workflows/selftest.yml || { echo "::error::Playwright is $v. Change the container image tag in .github/workflows/selftest.yml to v$v-noble."; exit 1; }
+          for f in .github/workflows/selftest.yml .github/workflows/bench.yml; do grep -qF "mcr.microsoft.com/playwright:v$v-" $f || { echo "::error::Playwright is $v. Change the container image tag in $f to v$v-noble."; exit 1; }; done
       - run: npm run test:browsers
         env:
           HDT_BROWSER: ${{ matrix.browser }}

@@ -1,0 +1,42 @@
+name: bench
+
+# Provenance memory and speed benchmark (packages/table/bench-provenance.js) in Chromium, Firefox and WebKit.
+# Runs by hand, or on a pull request that changes the benchmark. Results are in the log and in the bench-results artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      rows:
+        description: Rows in the generated feed
+        default: "10000"
+      cols:
+        description: Columns in the generated feed
+        default: "24"
+  pull_request:
+    paths:
+      - packages/table/bench-provenance.js
+      - .github/workflows/bench.yml
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Same image as the browsers job in selftest.yml; its tag must match the playwright version in package-lock.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --user root
+    env:
+      HOME: /root # Firefox will not start if HOME belongs to another user
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: node --expose-gc packages/table/bench-provenance.js --rows "${ROWS}" --cols "${COLS}" --json bench.json
+        env:
+          ROWS: ${{ inputs.rows || '10000' }}
+          COLS: ${{ inputs.cols || '24' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench-results
+          path: bench.json

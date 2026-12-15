@@ -55,6 +55,10 @@ const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
  await s.p.fill('thead tr.f th:nth-child(3) input','>100');
  ok('JSON: number filter works on loaded rows',await rowsOf(s.p)==='a,c',await rowsOf(s.p));
  await s.ctx.close();
+ // keyCol: the key column is the record id, so it gets no statement of its own
+ f=page('keycol',{url:'/data.json',records:'/items',fields:{mass:'/mass/kg'}},{keyCol:'id'});s=await open(f);await s.p.waitForSelector('#t tbody tr');
+ ok('claims: with keyCol, the key column has no statement and names the record',await s.p.evaluate(()=>{const c=/** @type {any} */ (window)._shown[0].claims;return !!c&&!c.id&&c.mass[0].refs[0].record==='a'}));
+ await s.ctx.close();
 
  // CSV
  f=page('csv',{url:'/data.csv'});s=await open(f);await s.p.waitForSelector('#t tbody tr');
