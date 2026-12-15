@@ -2,6 +2,24 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.14.0 (2026-12-15)
+
+### Added
+- `build.js --init data.json` drafts a spec from the data: column types (number, whole number, money, yes/no, date, list, choice), identity columns, wide and hidden columns, sources, and tags on wide tables, with a note on stderr for each guess (#157).
+- Star rows (☆ on each row, or `*` on the focused row) to keep a shortlist: a "Starred only" filter with a count, a chip, stars kept per table and carried in view links, and a Starred column in exports (#160).
+- `merge.js --odata DIR` writes the sources and the merged table as static OData v4 files (`$metadata` with labels, descriptions and units, one JSON entity set each, and `index.json`), which any OData client can read from a plain web server; disagreements and deprecated values are kept as `@hdt.*` annotations (#162).
+- Live rows read whole OData feeds: the page follows `@odata.nextLink` up to `source.maxPages` pages (default 20) and says when it stopped early; `format: "odata"` or an `@odata.context` in the reply turns it on (#163).
+- CSV sources take a Frictionless `dialect` (`delimiter`, `quoteChar`, `header`), `tsv` is a format, and a file with no commas on its first line is read as semicolon or tab separated (#156).
+
+### Changed
+- SKILL.md is 4 KB instead of 18.5 KB: how to build, data rules and a short feature list. Column flags, `config`, every feature and the multi-source model are in `reference/*.md`, read only when a table needs them (#158).
+- Phones: the first card starts higher (tighter toolbar, no hidden header rows), and Cards has a "Sort by" list with a direction button (#159).
+- `extract` `get()` gives up on a stalled request after `timeoutMs` (30 s), waits as a 429 or 503 reply's `Retry-After` asks (up to `maxWaitMs`), and does not retry once the caller aborts (#161).
+
+### Fixed
+- Data management page: link color meets WCAG AA (4.5:1) in light mode, wide tables scroll in their own box instead of the whole page, and headers sort from the keyboard with `aria-sort`; the self-test runs axe on it in both themes at desktop and phone widths (#155).
+- An unterminated quote in a CSV source is an error naming the line instead of a silently merged row, and a missing or unreadable source file names its source (#156).
+
 ## 1.13.0 (2026-12-15)
 
 ### Added

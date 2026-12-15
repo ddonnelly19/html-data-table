@@ -67,7 +67,7 @@ ex.save("orders", { method: "GET Orders", endpoints: [url], arguments: { orderby
 
 | | |
 |---|---|
-| `get(url, "json" \| "text", {headers, retries, delayMs})` | GET with retries on 429, 5xx and network errors (growing wait); any other status fails at once. Headers can carry credentials, so use it in scripts, never in a page |
+| `get(url, "json" \| "text", {headers, retries, delayMs, timeoutMs, maxWaitMs, signal})` | GET with retries on 429, 5xx, network errors and timeouts (growing wait, or the server's `Retry-After` on 429 and 503, capped at `maxWaitMs`, default 2 minutes); each attempt stops after `timeoutMs` (default 30 s); any other status fails at once. Headers can carry credentials, so use it in scripts, never in a page |
 | `pool(items, worker, {concurrency, delayMs})` | worker per item, at most `concurrency` at once, `delayMs` after each call, results in item order; the first error stops new work |
 | `importFrom(file)` | records from a file saved by hand (a site that blocks scripts): a snapshot file or a bare JSON array. Pass its `retrieved` and `endpoints` on to `save` so the date stays the file's own |
 | `odata(url, opts)`, `odataSpec(url, opts)` | an OData v4 entity set as records, and its columns from `$metadata` (above) |

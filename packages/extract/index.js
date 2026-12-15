@@ -24,17 +24,35 @@ function duration(v) {
 /** The git commit of the project, or undefined outside a repository. */
 const commit = cwd => { try { return cp.execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return undefined } };
 
+/** Seconds or an HTTP date in a Retry-After header, as milliseconds from now; null when absent or unreadable. */
+function retryAfter(h) {
+  if (!h) return null;
+  if (/^\d+(\.\d+)?$/.test(h.trim())) return Number(h) * 1e3;
+  const t = Date.parse(h); return isNaN(t) ? null : Math.max(0, t - Date.now());
+}
 /**
- * GET a URL as text or JSON. Retries 429 and 5xx (and network errors) with a growing wait; any other status fails at once.
- * opts: {headers, retries (3), delayMs (500), signal}. Headers carry credentials, so this is for scripts, never the page.
+ * GET a URL as text or JSON. Retries 429 and 5xx (and network errors and timeouts) with a growing wait, or the server's
+ * Retry-After on 429 and 503 (capped at maxWaitMs); any other status fails at once. Each attempt stops after timeoutMs.
+ * opts: {headers, retries (3), delayMs (500), timeoutMs (30000), maxWaitMs (120000), signal}. Headers carry credentials,
+ * so this is for scripts, never the page.
  */
 async function get(url, as = 'text', opts = {}) {
-  const { headers = {}, retries = 3, delayMs = 500 } = opts;
+  const { headers = {}, retries = 3, delayMs = 500, timeoutMs = 30000, maxWaitMs = 120000 } = opts;
   for (let i = 0; ; i++) {
     let r;
-    try { r = await fetch(url, { headers, signal: opts.signal }) } catch (e) { if (i >= retries) throw new Error(`${url}: ${e.message}`); await sleep(delayMs * 2 ** i); continue }
-    if (r.ok) return as === 'json' ? r.json() : r.text();
-    if ((r.status === 429 || r.status >= 500) && i < retries) { await sleep(delayMs * 2 ** i); continue }
+    const sig = AbortSignal.timeout(timeoutMs), signal = opts.signal ? AbortSignal.any([opts.signal, sig]) : sig;
+    let body;
+    try { r = await fetch(url, { headers, signal }); if (r.ok) body = await r.text() }
+    catch (e) {
+      if (opts.signal && opts.signal.aborted) throw e;  // the caller stopped it: no retry
+      const why = sig.aborted ? `no answer within ${timeoutMs} ms` : e.message;
+      if (i >= retries) throw new Error(`${url}: ${why}`); await sleep(delayMs * 2 ** i); continue
+    }
+    if (r.ok) { if (as !== 'json') return body; try { return JSON.parse(/** @type {string} */ (body)) } catch (e) { throw new Error(`${url}: not JSON (${e.message})`) } }
+    if ((r.status === 429 || r.status >= 500) && i < retries) {
+      const ra = (r.status === 429 || r.status === 503) ? retryAfter(r.headers.get('retry-after')) : null;
+      await sleep(Math.min(maxWaitMs, ra ?? delayMs * 2 ** i)); continue
+    }
     throw new Error(`${url}: HTTP ${r.status}`);
   }
 }

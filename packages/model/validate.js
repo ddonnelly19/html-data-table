@@ -1,5 +1,5 @@
 // Checks a spec and its rows before build.js fills the template. Returns {errors, warnings} (lists of strings).
-// The shapes are documented in SKILL.md and docs/data-model.md.
+// The shapes are documented in reference/columns.md, reference/config.md and docs/data-model.md.
 /** @param {any} v @returns {boolean} */
 const isObj=v=>v!=null&&typeof v==='object'&&!Array.isArray(v);
 /** @param {any} v @returns {v is string} */
@@ -60,7 +60,9 @@ function validate(spec,rows){
       if(!isObj(s))E.push('config.source: must be {url, format, records, fields}');
       else{if(!isStr(s.url)||!s.url)E.push('config.source.url: a URL or relative path is required');
         else if(/^[a-z][a-z0-9+.-]*:/i.test(s.url)&&!/^https?:/i.test(s.url))E.push('config.source.url: only http(s) or a relative path');
-        if(s.format!=null&&!['json','ndjson','csv'].includes(s.format))E.push('config.source.format: must be json, ndjson or csv');
+        if(s.format!=null&&!['json','ndjson','csv','tsv','odata'].includes(s.format))E.push('config.source.format: must be json, ndjson, csv, tsv or odata');
+        if(s.maxPages!=null&&!(Number.isInteger(s.maxPages)&&s.maxPages>0))E.push('config.source.maxPages: must be a whole number above 0 (OData pages to follow)');
+        if(s.dialect!=null&&!(isObj(s.dialect)&&(s.dialect.delimiter==null||(isStr(s.dialect.delimiter)&&s.dialect.delimiter.length===1))&&(s.dialect.quoteChar==null||(isStr(s.dialect.quoteChar)&&s.dialect.quoteChar.length===1))))E.push('config.source.dialect: must be {delimiter, quoteChar, header} with one-character delimiter and quoteChar');
         if(s.records!=null&&!(isStr(s.records)&&(s.records===''||s.records[0]==='/')))E.push('config.source.records: must be a JSON Pointer such as /items');
         if(s.fields!=null&&!isObj(s.fields))E.push('config.source.fields: must be {column key: mapping}');
         else for(const k of Object.keys(s.fields||{}))if(keys.size&&!keys.has(k))W.push(`config.source.fields.${k}: "${k}" is not a column`);

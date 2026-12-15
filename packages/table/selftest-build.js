@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Self-test for build.js: values holding script tags, placeholder names or "$" patterns reach the page unchanged and do not break it.
 // Usage: node selftest-build.js   (needs Playwright, like selftest.js)
-const path=require('path'),fs=require('fs'),os=require('os'),url=require('url');
+const path=require('path'),fs=require('fs'),os=require('os'),url=require('url'),cp=require('child_process');
 const pw=require('playwright');
 const {build}=require('./build.js');
 const v='</script><!--<script> __TITLE__ __NOTES__ $& $1';
@@ -26,6 +26,15 @@ ok('only the template closes the script',html.split('</script>').length===2);
   const back=(p=>{const R=Array.from({length:p.n},()=>({}));p.k.forEach((/** @type {string} */ k,/** @type {number} */ j)=>{const e=p.c[j];if(Array.isArray(e))e.forEach((/** @type {any} */ x,/** @type {number} */ i)=>{/** @type {any} */ (R[i])[k]=x});else if(e.s)for(const i in e.s)/** @type {any} */ (R[+i])[k]=e.s[i];else e.i.forEach((/** @type {number} */ x,/** @type {number} */ i)=>{/** @type {any} */ (R[i])[k]=e.d[x]})});return R})(/** @type {any} */ (c));
   ok('columnar rows round-trip',JSON.stringify(back.map(r=>Object.fromEntries(Object.entries(r).sort())))===JSON.stringify(rows.map(r=>Object.fromEntries(Object.entries(r).sort())))&&!!/** @type {any} */ (c.c[0]).d,JSON.stringify(c))}
  ok('the value is shown as text',(await page.locator('tbody').first().innerText()).includes('__NOTES__ $& $1'));
+ // build.js --init drafts a spec from the rows: flags guessed from the values, a unique identity column, and the draft builds as is
+ {const {draftSpec}=require('./init.js');const {validate:checkSpec}=require('../model/validate.js');const ex=path.join(__dirname,'..','..','examples');
+  const rows=JSON.parse(fs.readFileSync(path.join(ex,'planets','data.json'),'utf8')),{spec}=draftSpec(rows,{name:'planets'}),by=Object.fromEntries(spec.cols.map((/** @type {any} */ c)=>[c.k,c]));
+  ok('--init: planets draft guesses columns and validates',spec.config.idCols.join()==='name'&&by.type.sel&&by.dia.n&&by.dia.int&&by.grav.n&&!by.grav.int&&by.src.src&&!checkSpec(spec,rows).errors.length,JSON.stringify(spec.cols.map((/** @type {any} */ c)=>c.k+':'+Object.keys(c).filter(x=>!['k','l'].includes(x)).join('+'))));
+  const mixed=[{id:'a',when:'2026-01-02',ok:'yes',tags:['x','y'],year:1999,note_text:'x'.repeat(200),price:12.5},{id:'b',when:'2026-02-03',ok:'no',tags:[],year:2005,note_text:'—',price:null}];
+  const m=draftSpec(mixed,{name:'mixed'}).spec,mb=Object.fromEntries(m.cols.map((/** @type {any} */ c)=>[c.k,c]));
+  ok('--init: dates, yes/no, lists, years, long text and money',mb.when.date&&mb.ok.bool&&mb.tags.list&&mb.year.group===false&&mb.note_text.wide&&mb.price.money&&!mb.price.int&&m.config.idCols[0]==='id'&&!checkSpec(m,mixed).errors.length,JSON.stringify(m.cols));
+  const out=cp.execFileSync(process.execPath,[path.join(__dirname,'build.js'),'--init',path.join(ex,'planets','data.json')],{stdio:['ignore','pipe','pipe']}).toString();
+  ok('--init: the command prints the draft as JSON',JSON.parse(out).config.idCols[0]==='name')}
  // date columns: build.js refuses a value that is not an ISO date; merge.js marks date and datetime fields as date columns
  {const {validate}=require('../model/validate.js');const sp={title:'D',config:{key:'d',idCols:['id']},cols:[{k:'id',l:'Id'},{k:'when',l:'When',date:1}]};
   const bad=validate(sp,[{id:'a',when:'03/04/2026'}]).errors,good=validate(sp,[{id:'a',when:'2026-03-04'},{id:'b',when:'2026-03'},{id:'c',when:'2026-03-04T10:00:00Z'},{id:'d',when:null},{id:'e',when:'—'}]).errors;

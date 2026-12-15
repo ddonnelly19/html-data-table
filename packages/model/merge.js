@@ -18,12 +18,15 @@ const {UNITS,unit,symbol,convert,seg,ptr,get,getAll,glob,parseCSV,parseText,reco
 
 /** @param {Obj} r @param {string} base @returns {any} */
 function readResource(r,base){
-  if(r.data!==undefined)return typeof r.data==='string'?(r.format==='csv'?parseCSV(r.data):JSON.parse(r.data)):r.data;
+  const at=(/** @type {string} */ p)=>`source ${r.name}${p?' ('+p+')':''}`;
+  try{if(r.data!==undefined)return typeof r.data==='string'?parseText(r.data,r.format||'json',r.dialect):r.data}
+  catch(e){throw new Error(`${at('')}: ${/** @type {Error} */ (e).message}`)}
   const files=/** @type {string[]} */ ([]).concat(r.path),all=/** @type {any[]} */ ([]);
   for(const p of files){
-    const f=path.resolve(base,p),text=fs.readFileSync(f,'utf8');
-    const format=r.format||(/\.csv$/i.test(f)?'csv':/\.(ndjson|jsonl)(\.txt)?$/i.test(f)?'ndjson':'json');
-    const d=parseText(text,format);
+    const f=path.resolve(base,p);let text;
+    try{text=fs.readFileSync(f,'utf8')}catch(e){throw new Error(`${at(p)}: ${/** @type {any} */ (e).code==='ENOENT'?'file not found':/** @type {Error} */ (e).message}`)}
+    const format=r.format||(/\.csv$/i.test(f)?'csv':/\.(tsv|tab)$/i.test(f)?'tsv':/\.(ndjson|jsonl)(\.txt)?$/i.test(f)?'ndjson':'json');
+    let d;try{d=parseText(text,format,r.dialect)}catch(e){throw new Error(`${at(p)}: ${/** @type {Error} */ (e).message}`)}
     if(files.length===1)return d;all.push(...[].concat(d));
   }
   return all;

@@ -15,6 +15,8 @@ const srv = http.createServer((/** @type {import('http').IncomingMessage} */ q, 
   const qurl = /** @type {string} */ (q.url);
   hits[qurl] = (hits[qurl] || 0) + 1;
   if (q.url === '/flaky') return hits[q.url] < 3 ? (s.statusCode = 503, s.end('busy')) : s.end(JSON.stringify([{ id: 'a', n: 'Alpha' }, { id: 'b', n: 'Beta' }]));
+  if (q.url === '/stall') return;  // never answers
+  if (q.url === '/slowdown') return hits[q.url] < 2 ? (s.statusCode = 429, s.setHeader('Retry-After', '1'), s.end('wait')) : s.end('[1]');
   if (q.url === '/missing') return (s.statusCode = 404, s.end('no'));
   if (q.url === '/auth') return q.headers.authorization === 'Bearer t' ? s.end('{"ok":1}') : (s.statusCode = 401, s.end('no'));
   const u = new URL(qurl, 'http://x');
@@ -37,6 +39,9 @@ const srv = http.createServer((/** @type {import('http').IncomingMessage} */ q, 
 
   // get
   ok((await get(base + '/flaky', 'json', { delayMs: 1 })).length === 2 && hits['/flaky'] === 3, 'get retries a 503 and returns JSON');
+  { const t0 = Date.now(); ok(await get(base + '/stall', 'json', { timeoutMs: 200, retries: 1, delayMs: 1 }).then(() => false, e => /no answer within 200 ms/.test(e.message)) && hits['/stall'] === 2 && Date.now() - t0 < 2000, 'get times out a server that never answers, and retries it once'); }
+  { const t0 = Date.now(); ok((await get(base + '/slowdown', 'json', { delayMs: 1 })).length === 1 && Date.now() - t0 >= 900, 'get waits for Retry-After on a 429', `${Date.now() - t0} ms`); }
+  ok(await get(base + '/slowdown', 'json', { signal: AbortSignal.abort() }).then(() => false, () => true), 'get stops at once when the caller aborts');
   ok(await get(base + '/missing', 'json', { delayMs: 1 }).then(() => false, e => /HTTP 404/.test(e.message)) && hits['/missing'] === 1, 'get fails a 404 at once, with no retry');
   ok((await get(base + '/auth', 'json', { headers: { authorization: 'Bearer t' } })).ok === 1, 'get sends headers');
   ok(await get(base + '/auth', 'json', { retries: 0 }).then(() => false, e => /HTTP 401/.test(e.message)), 'get without the header gets 401');

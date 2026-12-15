@@ -14,7 +14,11 @@ const dups=[{id:'a',kind:'Rock'},{id:'a',kind:'Gas'}];
 /** @type {Record<string, string[]>} */
 /** @type {Record<string, string[]>} */
 const files={'/data.json':[JSON.stringify({items}),'application/json'],'/data.csv':[csv,'text/csv'],'/dups.json':[JSON.stringify(dups),'application/json'],
-  '/data.ndjson':[items.map(i=>JSON.stringify(i)).join('\n'),'application/x-ndjson']};
+  '/data.ndjson':[items.map(i=>JSON.stringify(i)).join('\n'),'application/x-ndjson'],
+  // an OData v4 entity set served in three pages (relative @odata.nextLink), with annotations and Decimal values as strings
+  '/od/p1':[JSON.stringify({'@odata.context':'$metadata#Items','value':[{'@odata.etag':'W/"1"',id:'o1',kind:'Rock',mass:'1200'},{id:'o2',kind:'Gas',mass:'30.5'}],'@odata.nextLink':'p2?$skiptoken=2'}),'application/json'],
+  '/od/p2':[JSON.stringify({'@odata.context':'$metadata#Items','value':[{id:'o3',kind:'Ice',mass:'7'},{id:'o4',kind:'Rock',mass:'8'}],'@odata.nextLink':'/od/p3'}),'application/json'],
+  '/od/p3':[JSON.stringify({'@odata.context':'$metadata#Items','value':[{id:'o5',kind:'Gas',mass:'9'}]}),'application/json']};
 const server=http.createServer((/** @type {import('http').IncomingMessage} */ req,/** @type {import('http').ServerResponse} */ res)=>{const f=files[/** @type {string} */ (req.url).split('?')[0]];if(!f){res.writeHead(404);res.end('nope');return}
   res.writeHead(200,{'content-type':f[1],'access-control-allow-origin':'*'});res.end(f[0])});
 const cols=[{k:'id',l:'Id'},{k:'kind',l:'Kind',sel:1},{k:'mass',l:'Mass',n:1,int:1,unit:'kg'}];
@@ -54,6 +58,13 @@ const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
  await s.p.keyboard.press('Escape');
  await s.p.fill('thead tr.f th:nth-child(3) input','>100');
  ok('JSON: number filter works on loaded rows',await rowsOf(s.p)==='a,c',await rowsOf(s.p));
+ await s.ctx.close();
+ // OData (#163): the loader follows @odata.nextLink, drops annotations, reads Decimal strings as numbers; maxPages stops it with a warning
+ f=page('odata',{url:'/od/p1'});s=await open(f);await s.p.waitForSelector('#t tbody tr');
+ ok('OData: every page is loaded, annotations dropped, numbers read',await rowsOf(s.p)==='o1,o2,o3,o4,o5'&&await s.p.evaluate(()=>{const d=/** @type {any} */ (window)._shown;return d[0].mass===1200&&!Object.keys(d[0]).some(k=>k.includes('@odata'))&&/** @type {any} */ (window).__HDT_LOAD.pages===3})&&await s.p.locator('#hdt-load').count()===0,await rowsOf(s.p));
+ await s.ctx.close();
+ f=page('odatamax',{url:'/od/p1',format:'odata',maxPages:2});s=await open(f);await s.p.waitForSelector('#t tbody tr');
+ ok('OData: maxPages stops paging and the banner says more rows are on the server',await rowsOf(s.p)==='o1,o2,o3,o4'&&/stopped after 2 pages/.test(await s.p.locator('#hdt-load').innerText()),await rowsOf(s.p));
  await s.ctx.close();
  // keyCol: the key column is the record id, so it gets no statement of its own
  f=page('keycol',{url:'/data.json',records:'/items',fields:{mass:'/mass/kg'}},{keyCol:'id'});s=await open(f);await s.p.waitForSelector('#t tbody tr');

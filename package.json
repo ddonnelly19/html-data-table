@@ -1,11 +1,12 @@
 {
   "name": "html-data-table",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "private": true,
   "exports": {
     "./merge.js": "./packages/model/merge.js",
     "./validate.js": "./packages/model/validate.js",
     "./schema-from.js": "./packages/model/schema-from.js",
+    "./odata.js": "./packages/model/odata.js",
     "./build.js": "./packages/table/build.js",
     "./manage.js": "./packages/table/manage.js",
     "./package.json": "./package.json",
