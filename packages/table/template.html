@@ -528,22 +528,28 @@ if(colsDiv){drawCols();
   else if(t.id==="tdone"){editTag=null;drawCols()}});
  colsDiv.addEventListener("keydown",e=>{if(e.target.id==="tnew"&&e.key==="Enter"){e.preventDefault();addTag()}});
 }
+// Export saves through the claude.ai artifact viewer's downloads capability when the page runs there (the viewer blocks <a download>), else through a download link
+let dlNs;const dlReady=window.claude&&typeof window.claude.use==="function"?Promise.resolve(window.claude.use("downloads")).then(d=>{dlNs=d||null},()=>{dlNs=null}):(dlNs=null,null);
+function saveFile(name,blob){
+ const link=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
+ const viaViewer=()=>Promise.resolve(dlNs.save({filename:name,data:blob})).catch(e=>{if(!e||e.code!=="declined")console.warn("Export not saved:",e&&e.code||e)});
+ if(dlNs)viaViewer();else if(dlNs===undefined&&dlReady)dlReady.then(()=>dlNs?viaViewer():link());else link()}
 // exports hold every matching row, also those under a closed parent, and a Parent column when rows have parents
 const xRows=()=>window._export||window._shown,xCols=()=>{const cols=COLS.filter(c=>!hidden.has(c.k));return PCOL&&!COLS.some(c=>c.k===PCOL)?[...cols,{k:PCOL,l:"Parent"}]:cols};
 document.getElementById("csv").onclick=()=>{const cols=xCols();const q=v=>{const s=v==null?"":String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>s.n+": "+s.u).join("; ");if(c.list)return cellText(c,d);if(c.k===STATUS&&d.note)return v+" ("+d.note+")";return v};
  const lines=[cols.map(c=>q(c.l)).join(","),...xRows().map(d=>cols.map(c=>q(val(d,c))).join(","))];
- const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
+ saveFile(CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".csv",new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}))};
 document.getElementById("json").onclick=()=>{const cols=xCols();
  const out=xRows().map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):c.img?(v&&v!=="—"?{url:v}:null):c.list?listJson(v||[]):c.bool&&(v==="Yes"||v==="No")?v==="Yes":(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
   // statements: every source value per column, with references (source id and title, record, field, original, retrieved)
   if(d.claims){const N=(META&&META.sourceIds)||{},st={};cols.forEach(c=>{const C=d.claims[c.k];if(Array.isArray(C)&&C.length)st[c.l]=C.map(x=>({...x,refs:(x.refs||[]).map(r=>({...r,sourceTitle:N[r.source]||r.source}))}))});if(Object.keys(st).length)o.Statements=st}
   return o});
- const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
+ saveFile(CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".json",new Blob([JSON.stringify(out,null,2)],{type:"application/json"}))};
 document.getElementById("md").onclick=()=>{const cols=xCols();const cell=v=>(v==null?"—":String(v)).replace(/\|/g,"\\|").replace(/[\r\n]+/g," ");
  const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>"["+s.n+"]("+s.u+")").join(", ");if(c.list)return v.length?cellText(c,d):"—";if(c.money&&v!=null)return money(c,v);if(c.n&&!c.int&&v!=null)return v.toFixed(c.dec??1);return v};
  const lines=["| "+cols.map(c=>cell(c.l)).join(" | ")+" |","| "+cols.map(c=>c.n?"---:":"---").join(" | ")+" |",...xRows().map(d=>"| "+cols.map(c=>c.src?val(d,c).replace(/\|/g,"\\|"):cell(val(d,c))).join(" | ")+" |")];
- const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\n")+"\n"],{type:"text/markdown;charset=utf-8"}));a.download=CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".md";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
+ saveFile(CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".md",new Blob([lines.join("\n")+"\n"],{type:"text/markdown;charset=utf-8"}))};
 ["csv","json","md"].forEach(id=>document.getElementById(id).addEventListener("click",()=>document.getElementById("exp").open=false));
 document.addEventListener("click",e=>{const x=document.getElementById("exp");if(x.open&&!x.contains(e.target))x.open=false});
 // ---- Summary row, frozen columns, shareable/named views ----
