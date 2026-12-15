@@ -51,7 +51,7 @@ npm install            # installs Playwright and axe-core for the self-test
 npx playwright install chromium
 node packages/table/selftest.js out.html --shots shots/
 ```
-GitHub Actions runs `npm run test:ci` on every push and pull request and uploads the screenshots as the `selftest-shots` artifact. A second job runs the same tests in Firefox and WebKit (`HDT_BROWSER=firefox npm run test:browsers`). PDF output is only checked in Chromium.
+GitHub Actions runs `npm run test:ci` on every push and pull request and uploads the screenshots as the `selftest-shots` artifact. A second job runs the same tests in Firefox and WebKit (`HDT_BROWSER=firefox npm run test:browsers`). PDF output is only checked in Chromium. Every self-test is listed once, in [`scripts/test.js`](scripts/test.js), which all three npm scripts run; it starts by checking that every version field matches `package.json`.
 `spec.json` holds the title, subtitle, notes, `config` and `cols`; `data.json` is a list of row objects. Field reference: see [`SKILL.md`](SKILL.md).
 
 ## As a Claude Code plugin
