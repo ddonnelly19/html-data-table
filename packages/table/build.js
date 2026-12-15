@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /// <reference types="node" />
-// Fill template.html with a spec and data.  node build.js spec.json data.json out.html
+// Fill template.html with a spec and data.  node build.js spec.json data.json out.html   (node build.js --init data.json > spec.json drafts the spec)
 // spec.json: {title, subtitle, notes (HTML), links: [{href, text, tip, newTab}] (buttons beside the title), config: {key, idCols, fileName, presets (deprecated: read as tags), tags: {name: {tip, color}}, status: {col, colors: [[regex, color]]}, freeze, compareMax, rowNoun},
 //             cols: [...], meta: {asOf, sources: {name: date}}}   data.json: list of row objects.
 // Both are checked first (validate.js); problems are listed and the build stops. merge.js makes both from several sources.
@@ -67,6 +67,10 @@ function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__d
 module.exports={build,columnar};
 
 if(require.main===module){
+  if(process.argv[2]==='--init'){  // node build.js --init data.json > spec.json: draft a spec from the rows (packages/table/init.js)
+    const f=process.argv[3];if(!f||process.argv.length>4)die('Usage: node build.js --init data.json > spec.json');
+    const {spec,notes}=require('./init.js').draftSpec(JSON.parse(fs.readFileSync(f,'utf8')),{name:path.basename(f).replace(/\.[^.]+$/,'').replace(/^data$/,path.basename(path.dirname(path.resolve(f))))});
+    process.stdout.write(JSON.stringify(spec,null,1)+'\n');console.error('Draft spec; guessed:\n  '+notes.join('\n  '));process.exit(0)}
   const [specFile,dataFile,out,...extra]=process.argv.slice(2);
   if(!out||extra.length)die('Usage: node build.js spec.json data.json out.html');
   const read=(/** @type {any} */ f)=>JSON.parse(fs.readFileSync(f,'utf8'));
