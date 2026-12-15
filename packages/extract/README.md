@@ -29,18 +29,18 @@ Where the records come from is the project's business: a REST API, a scraped pag
 
 ## Cache: precache first, then build
 
-A long fetch (ForzaGarage: a page per car at 1 page/s, about 11 minutes) is two jobs: talking to the site, and writing the snapshot. Wrap each item in `cached` and the first becomes resumable and separate from the second:
+A long fetch (for example a catalog site read one item page per second, about 11 minutes for 650 items) is two jobs: talking to the site, and writing the snapshot. Wrap each item in `cached` and the first becomes resumable and separate from the second:
 
 ```js
-const car = slug => ex.cached("forzagarage", slug, () => client.getCar(slug));
-ex.save("forzagarage", call, async () => ex.pool(await listSlugs(), car, { delayMs: 1000 }));
+const item = slug => ex.cached("catalog", slug, () => client.getItem(slug));
+ex.save("catalog", call, async () => ex.pool(await listSlugs(), item, { delayMs: 1000 }));
 ```
 
 ```sh
-node fetch.js --precache forzagarage     # slow, network: fills .cache/forzagarage/, writes no snapshot; re-run after a failure and it resumes
-node fetch.js --offline  forzagarage     # fast, no network: builds data/forzagarage.json and the x-fetch record from the cache alone
-node fetch.js --max-age 7d forzagarage   # refetch only the items older than a week, then write the snapshot
-node fetch.js --refresh  forzagarage     # ignore the cache
+node fetch.js --precache catalog     # slow, network: fills .cache/catalog/, writes no snapshot; re-run after a failure and it resumes
+node fetch.js --offline  catalog     # fast, no network: builds data/catalog.json and the x-fetch record from the cache alone
+node fetch.js --max-age 7d catalog   # refetch only the items older than a week, then write the snapshot
+node fetch.js --refresh  catalog     # ignore the cache
 ```
 
 Without flags a run uses cached items and fetches the missing ones. Add `.cache/` to the project's `.gitignore`: it holds raw responses, and the snapshot is what gets committed. `--offline` fails on a missing item and makes `get` refuse the network, so a source that forgot `cached` fails loudly instead of fetching. Values must be JSON.

@@ -50,7 +50,7 @@ Three steps, three packages, and each step reads only what the one before wrote 
 | Build | [`packages/table`](../packages/table/) | Node, at build | the spec and rows | one HTML page (and the data management page) |
 | View | `template.html` | the browser | the page itself | nothing; saved views and column choices go to `localStorage` |
 
-The root `merge.js` command runs merge and then build (and manage). The source-specific fetchers are not in this repo: each project that owns a table (forzagarage, gta6-vehicles) keeps its own and calls `html-data-table/extract.js`.
+The root `merge.js` command runs merge and then build (and manage). The source-specific fetchers are not in this repo: each project that owns a table keeps its own and calls `html-data-table/extract.js`.
 
 ## Two ways to build
 
@@ -113,7 +113,7 @@ flowchart TD
   OFF --> C
 ```
 
-A long fetch (about 11 minutes for ForzaGarage) is two jobs: talking to the site, then writing the snapshot. `--precache` then `--offline` separates them. The snapshot's `x-retrieved` is the date of its oldest cached item, so the "stale loses first" rule stays honest. A fetch that throws writes nothing.
+A long fetch (for example one item page per second for several hundred items) is two jobs: talking to the site, then writing the snapshot. `--precache` then `--offline` separates them. The snapshot's `x-retrieved` is the date of its oldest cached item, so the "stale loses first" rule stays honest. A fetch that throws writes nothing.
 
 ## Single-file output
 

@@ -9,10 +9,6 @@
   "freeze": 1,
   "compareMax": 4,
   "rowNoun": "orders",
-  "presets": {
-   "Sales": ["order", "date", "country", "category", "units", "price", "revenue"],
-   "Logistics": ["order", "date", "ship", "country", "status", "src"]
-  },
   "status": {
    "col": "status",
    "colors": [["^Delivered", "#2f9e44"], ["^Shipped", "#1c7ed6"], ["^Backordered", "#e8590c"], ["^Returned", "#ae3ec9"], [".", "#868e96"]]
@@ -21,30 +17,32 @@
    "Dates": {"tip": "Order and ship dates"},
    "Where": {"tip": "Region and country"},
    "Money": {"tip": "Price, discount, revenue and margin"},
-   "Provenance": {"tip": "Status and sources", "color": "#868e96"}
+   "Provenance": {"tip": "Status and sources", "color": "#868e96"},
+   "Sales": {"tip": "What was sold, where, and for how much"},
+   "Logistics": {"tip": "Dates, destination, status and sources"}
   },
   "toggles": [
    {"label": "Problem orders only", "tip": "Backordered, returned and cancelled", "filter": {"col": "status", "match": "^(Backordered|Returned|Cancelled)"}},
-   {"label": "Sales columns only", "preset": "Sales"}
+   {"label": "Sales columns only", "tag": "Sales"}
   ]
  },
  "cols": [
   {"k": "order", "l": "Order"},
-  {"k": "date", "l": "Order Date", "tags": ["Dates"]},
-  {"k": "ship", "l": "Ship Date", "tags": ["Dates"]},
+  {"k": "date", "l": "Order Date", "tags": ["Dates", "Sales", "Logistics"]},
+  {"k": "ship", "l": "Ship Date", "tags": ["Dates", "Logistics"]},
   {"k": "region", "l": "Region", "sel": 1, "tags": ["Where"]},
-  {"k": "country", "l": "Country", "sel": 1, "tags": ["Where"]},
-  {"k": "category", "l": "Category", "sel": 1},
+  {"k": "country", "l": "Country", "sel": 1, "tags": ["Where", "Sales", "Logistics"]},
+  {"k": "category", "l": "Category", "sel": 1, "tags": ["Sales"]},
   {"k": "segment", "l": "Segment", "sel": 1},
-  {"k": "status", "l": "Data Status", "sel": 1, "tags": ["Provenance"]},
-  {"k": "units", "l": "Units", "n": 1, "int": 1, "heat": 40},
-  {"k": "price", "l": "Unit Price", "n": 1, "money": 1, "tags": ["Money"]},
+  {"k": "status", "l": "Data Status", "sel": 1, "tags": ["Provenance", "Logistics"]},
+  {"k": "units", "l": "Units", "n": 1, "int": 1, "heat": 40, "tags": ["Sales"]},
+  {"k": "price", "l": "Unit Price", "n": 1, "money": 1, "tags": ["Money", "Sales"]},
   {"k": "disc", "l": "Discount (%)", "n": 1, "heat": 30, "tags": ["Money"], "tip": "Higher discount is tinted greener only because the scale runs up; it is not better or worse."},
-  {"k": "revenue", "l": "Revenue", "n": 1, "money": 1, "tags": ["Money"]},
+  {"k": "revenue", "l": "Revenue", "n": 1, "money": 1, "tags": ["Money", "Sales"]},
   {"k": "margin", "l": "Margin (%)", "n": 1, "tags": ["Money"]},
   {"k": "flags", "l": "Order Flags", "list": 1, "listMax": 2, "sel": 1, "tip": "An order can have several flags; the filter shows orders holding any ticked flag"},
   {"k": "comment", "l": "Comment", "wide": 1, "dh": 1},
-  {"k": "src", "l": "Sources", "src": 1, "tags": ["Provenance"]}
+  {"k": "src", "l": "Sources", "src": 1, "tags": ["Provenance", "Logistics"]}
  ],
  "meta": {"asOf": "2026-12-07", "sources": {"ERP export (synthetic)": "2026-12-07", "Billing system (synthetic)": "2026-12-07"}}
 }
