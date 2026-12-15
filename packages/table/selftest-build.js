@@ -14,12 +14,17 @@ const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  
 const get=n=>JSON.parse(/** @type {RegExpMatchArray} */ (html.match(new RegExp('^const '+n+'=(.*);$','m')))[1]);
 ok('only the template closes the script',html.split('</script>').length===2);
 (async()=>{
- ok('data, config, columns and meta are unchanged',get('DATA')[0].id===v&&get('CONFIG').x===v&&get('COLS')[0].l===v&&get('META').asOf===v);
+ ok('config, columns and meta are unchanged',get('CONFIG').x===v&&get('COLS')[0].l===v&&get('META').asOf===v);
  const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'hdt-build-')),'hostile.html');fs.writeFileSync(file,html);
  const browser=await pw[/** @type {'chromium'} */ (process.env.HDT_BROWSER||'chromium')].launch(),page=await browser.newPage(),/** @type {string[]} */ errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url.pathToFileURL(file).href);
  ok('page loads without errors',!errors.length,errors.join('; '));
+ ok('data is unchanged',await page.evaluate(x=>(0,eval)('DATA')[0].id===x,v));
+ // rows are embedded column by column and come back as the same row objects (missing keys stay missing, repeated text is shared)
+ {const {columnar}=require('./build.js');const rows=[{a:'x',b:1,n:null},{a:'x',b:2,extra:{q:[1]}},{a:'x',b:3},{a:'x',b:4,n:'—'}];const c=columnar(rows);
+  const back=(p=>{const R=Array.from({length:p.n},()=>({}));p.k.forEach((/** @type {string} */ k,/** @type {number} */ j)=>{const e=p.c[j];if(Array.isArray(e))e.forEach((/** @type {any} */ x,/** @type {number} */ i)=>{/** @type {any} */ (R[i])[k]=x});else if(e.s)for(const i in e.s)/** @type {any} */ (R[+i])[k]=e.s[i];else e.i.forEach((/** @type {number} */ x,/** @type {number} */ i)=>{/** @type {any} */ (R[i])[k]=e.d[x]})});return R})(/** @type {any} */ (c));
+  ok('columnar rows round-trip',JSON.stringify(back.map(r=>Object.fromEntries(Object.entries(r).sort())))===JSON.stringify(rows.map(r=>Object.fromEntries(Object.entries(r).sort())))&&!!/** @type {any} */ (c.c[0]).d,JSON.stringify(c))}
  ok('the value is shown as text',(await page.locator('tbody').first().innerText()).includes('__NOTES__ $& $1'));
  // date columns: build.js refuses a value that is not an ISO date; merge.js marks date and datetime fields as date columns
  {const {validate}=require('../model/validate.js');const sp={title:'D',config:{key:'d',idCols:['id']},cols:[{k:'id',l:'Id'},{k:'when',l:'When',date:1}]};

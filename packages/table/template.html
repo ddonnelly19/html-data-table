@@ -240,7 +240,9 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 </main>
 <script>
 // Generic data table template. build.js fills the placeholders listed in the README.
-const DATA=__DATA__;
+// Rows come column by column from build.js ({n, k, c}: see columnar() there); a plain list of rows also works
+const DATA=(p=>{if(Array.isArray(p))return p;const R=Array.from({length:p.n},()=>({}));
+ p.k.forEach((k,j)=>{const c=p.c[j];if(Array.isArray(c))c.forEach((v,i)=>{R[i][k]=v});else if(c.s)for(const i in c.s)R[+i][k]=c.s[i];else c.i.forEach((x,i)=>{R[i][k]=c.d[x]})});return R})(__DATA__);
 if(window.__HDT_ROWS){DATA.length=0;for(const r of window.__HDT_ROWS)DATA.push(r)}  // rows loaded from CONFIG.source by the loader build.js adds; else the rows built into the page stay
 const META=__META__;
 Object.assign(META,window.__HDT_META||{});
