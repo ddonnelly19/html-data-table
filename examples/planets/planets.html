@@ -445,9 +445,9 @@ const useVirt=()=>!printing&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&wi
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
  const show=(c,d)=>{const v=d[c.k],L=listOf(c,d);if(L)return L.length?L.slice(0,listMax(c)).map(x=>x.v).join(", ")+(L.length>listMax(c)?" +"+(L.length-listMax(c))+" more":""):"—";return v==null?"—":c.date?dateText(v):c.money?money(c,v):c.n?(c.int?intf(c,v):decf(v,c.dec??1)):String(v)};
- return COLS.map((c,ci)=>{if(c.src)return 170;if(c.img)return Math.round(Math.max(imgSize(c)[0]+pad+8,tw(c.l,"600 "+sz+" "+fam)+22+pad)+(ci===first?24+(PCOL?30+18*treeDepth():0):0));let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
+ return COLS.map((c,ci)=>{if(c.src)return 170;if(c.img)return Math.round(Math.max(imgSize(c)[0]+pad+8,tw(c.l,"600 "+sz+" "+fam)+22+pad)+(ci===first?44+(PCOL?30+18*treeDepth():0):0));let m=tw(c.l+(c.badge?" "+c.badge.t:""),"600 "+sz+" "+fam)+22;
   sm.forEach(d=>{let w=tw(show(c,d),sz+" "+fam);if(c.k===STATUS)w=tw(show(c,d)+" ⓘ","11px "+fam)+16;if(w>m)m=w});
-  return Math.round(Math.min(c.wide?260:240,Math.max(70,m+pad))+(ci===first?24+(PCOL?30+18*treeDepth():0):0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
+  return Math.round(Math.min(c.wide?260:240,Math.max(70,m+pad))+(ci===first?44+(PCOL?30+18*treeDepth():0):0)+(sm.some(d=>d.dis&&d.dis[c.k])?16:0))})}
 // The scroll box is .wrap for the table, the window for cards. Offset of the first row/card row from the top of the view, and the height of the view.
 const vTop=()=>vCards?Math.max(0,-tb.getBoundingClientRect().top):document.querySelector(".wrap").scrollTop,vView=()=>vCards?innerHeight:document.querySelector(".wrap").clientHeight;
 function paintRows(full){const rows=window._shown,t=document.getElementById("t");virtNow=useVirt();
@@ -779,7 +779,7 @@ function flashCmp(){cbar.classList.add("warn");cbar.querySelector(".cmsg").textC
 function markRows(){tb.querySelectorAll("tr[data-k]").forEach(tr=>{const k=tr.dataset.k;tr.classList.toggle("sel",k===detKey);const b=tr.querySelector(".cmpb");if(b)b.checked=cmp.has(k)});
  cbar.classList.toggle("open",cmp.size>0);if(!cbar.classList.contains("warn"))cbar.querySelector(".cmsg").textContent=`${cmp.size} of ${CMP_MAX} picked to compare`}
 function addCmpBoxes(){const first=COLS.findIndex(c=>!hidden.has(c.k));if(first<0)return;
- tb.querySelectorAll("tr[data-k]").forEach(tr=>{tr.querySelectorAll(".cmpb,.tw").forEach(b=>b.remove());const td=tr.children[first];if(!td)return;
+ tb.querySelectorAll("tr[data-k]").forEach(tr=>{tr.querySelectorAll(".cmpb,.star,.tw").forEach(b=>b.remove());const td=tr.children[first];if(!td)return;
   const b=document.createElement("input");b.type="checkbox";b.className="cmpb";b.title="Pick to compare (up to "+CMP_MAX+")";td.prepend(b);
   const sb=document.createElement("button");sb.type="button";sb.className="star";const on=stars.has(tr.dataset.k),nm=ID.map(k=>BYKEY.get(tr.dataset.k)?.[k]).join(" ");sb.setAttribute("aria-pressed",on);sb.setAttribute("aria-label","Star "+nm);sb.title=on?"Starred: click to remove from your shortlist (*)":"Star: add to your shortlist (*)";sb.textContent=on?"★":"☆";td.prepend(sb);
   const m=PCOL&&TREE.get(BYKEY.get(tr.dataset.k));if(m&&(m.depth||m.n||m.total)){const w=document.createElement("span");w.className="tw";w.style.marginLeft=m.depth*18+"px";
