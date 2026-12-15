@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `.claude-plugin/plugin.json` and `package.json` and add an entry here. Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`).
 
+## 1.12.3 (2026-12-15)
+
+### Fixed
+- Export ▾ (CSV, JSON, Markdown) did nothing in the claude.ai artifact viewer, which blocks download links. When the page runs there, Export now saves through the viewer's `downloads` capability (declare `downloads: true` for the artifact) and falls back to a download link when the capability is unavailable. New checks in `selftest.js` (ddonnelly19/forzagarage#61).
+
 ## 1.12.2 (2026-12-14)
 
 ### Fixed
