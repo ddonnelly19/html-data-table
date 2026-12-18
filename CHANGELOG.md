@@ -2,6 +2,13 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.14.1 (2026-12-18)
+
+### Fixed
+- Cards: a long unbroken value (a URL path, an id) wraps inside its card instead of pushing the page sideways on a phone; card cells now break anywhere (#168).
+- Details panel: rows for hidden columns are shown in italics instead of at 60% opacity, which put their labels under the 4.5:1 contrast minimum in every theme (#167).
+- Self-test: waits out the typing delay (`TYPE_WAIT`) before checking chips and the print layout, so pages over 2,000 rows pass (#166), and expects multi-select values in the popup's order instead of code-point order (#165).
+
 ## 1.14.0 (2026-12-15)
 
 ### Added

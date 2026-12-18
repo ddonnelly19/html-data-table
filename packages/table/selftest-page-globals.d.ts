@@ -1,6 +1,7 @@
 // Globals of the generated table page. The selftests read them inside Playwright
 // page.evaluate callbacks, which run in the browser; Node never sees these names.
 declare var DATA: any[];
+declare var TYPE_WAIT: number;
 declare var COLS: any[];
 declare var SPEC_TAGS: Record<string, string[]>;
 declare var TOGGLES: any[];

@@ -113,7 +113,7 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 .dtab,.ctab{border-collapse:collapse;width:100%;font-size:13px}
 .srcv tr.diff th{box-shadow:inset 3px 0 #ae3ec9}.srcv td.srcv-preferred{background:rgba(47,158,68,.08)}.srcv td.srcv-none{color:var(--mute)}
 .dtab th,.dtab td,.ctab th,.ctab td{padding:5px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal}
-.dtab th{color:var(--mute);font-weight:500;width:42%}.dtab tr.dhid{opacity:.6}
+.dtab th{color:var(--mute);font-weight:500;width:42%}.dtab tr.dhid th{font-style:italic}
 .dtab a,.ctab a{color:var(--acc);text-decoration:none}
 .chip{display:inline-block;padding:0 6px;border-radius:4px;font-variant-numeric:tabular-nums}
 .dnote{color:var(--mute);font-size:12px;margin-top:2px}
@@ -165,7 +165,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #chipbar{padding:0 14px 8px}
 :root.cards .hint{margin:0 14px 14px}
 :root.cards .wrap{margin:0 14px 14px;overflow:visible;max-height:none!important;border:0;background:none}  /* !important: beats the inline max-height that fits the table box to the window */
-:root.cards #t,:root.cards #t thead,:root.cards #t tbody,:root.cards #t tr,:root.cards #t td,:root.cards #t th{display:block;white-space:normal}
+:root.cards #t,:root.cards #t thead,:root.cards #t tbody,:root.cards #t tr,:root.cards #t td,:root.cards #t th{display:block;white-space:normal;overflow-wrap:anywhere}
 :root.cards #t thead th,:root.cards #t .fz{position:static!important;left:auto!important}
 :root.cards #t thead tr.h{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px}
 :root.cards #t thead tr.h::before{content:"Sort by";color:var(--mute);font-size:12px;margin-right:2px}
