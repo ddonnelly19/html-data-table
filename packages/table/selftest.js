@@ -67,9 +67,11 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  ok('freeze applied',await p.evaluate(()=>frz===0||document.querySelectorAll('#t thead tr.h th.fz').length===Math.min(frz,COLS.filter(c=>!hidden.has(c.k)).length)));
  ok('summary row',await p.evaluate(()=>document.querySelector('#t tfoot td')!==null));
  ok('freshness line',await p.evaluate(()=>typeof META==='undefined'||/Data as of/.test(document.getElementById('fresh').textContent)));
+ // Typing in the search box or a column filter waits TYPE_WAIT ms on big tables (150 over 2,000 rows); let it pass before checking
+ const typeWait=await p.evaluate(()=>TYPE_WAIT+100);const settle=()=>p.waitForTimeout(typeWait);
  // search filter
  const term=await p.evaluate(()=>{const c=COLS.find(c=>!c.n&&!c.src);return String(DATA.find(d=>d[c.k]&&d[c.k]!=="—")[c.k]).slice(0,6)});
- await p.fill('#q',term);const nf=await p.evaluate(()=>document.querySelectorAll('#t tbody tr').length);ok('search filters',nf>0&&nf<=n.total,`"${term}" -> ${nf}`);
+ await p.fill('#q',term);await settle();const nf=await p.evaluate(()=>document.querySelectorAll('#t tbody tr').length);ok('search filters',nf>0&&nf<=n.total,`"${term}" -> ${nf}`);
  // sort by first number column
  const ni=await p.evaluate(()=>COLS.findIndex(c=>c.n&&!hidden.has(c.k)));
  if(ni>=0){await p.click(`#t thead tr.h th:nth-child(${ni+1})`);ok('sort',await p.evaluate(()=>sortL.length===1))}
@@ -83,12 +85,12 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  // filter chips
  await p.click('#reset');
  ok('chips: none when nothing active',await p.evaluate(()=>document.querySelectorAll('#chips button').length===0));
- await p.fill('#q',term);
+ await p.fill('#q',term);await settle();
  ok('chips: search chip',await p.evaluate(t=>[...document.querySelectorAll('#chips button')].some(b=>b.textContent.includes('Search: '+t)),term));
  await p.click('#chips button');
  ok('chips: x clears search',await p.evaluate(()=>document.getElementById('q').value===''&&document.querySelectorAll('#chips button').length===0&&document.querySelectorAll('#t tbody tr').length===DATA.length));
  const ck=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.src);return c&&c.k});
- if(ck){await p.evaluate(k=>{const i=COLS.findIndex(c=>c.k===k);const inp=document.querySelector(`#t thead tr.f th:nth-child(${i+1}) input`);inp.value='>0';inp.dispatchEvent(new Event('input',{bubbles:true}))},ck);
+ if(ck){await p.evaluate(k=>{const i=COLS.findIndex(c=>c.k===k);const inp=document.querySelector(`#t thead tr.f th:nth-child(${i+1}) input`);inp.value='>0';inp.dispatchEvent(new Event('input',{bubbles:true}))},ck);await settle();
   ok('chips: column filter chip',await p.evaluate(k=>{const c=COLS.find(c=>c.k===k);return [...document.querySelectorAll('#chips button')].some(b=>b.textContent.startsWith(c.l+': >0'))},ck));
   await p.evaluate(k=>{hidden.add(k);render()},ck);
   ok('chips: hidden-column flag',await p.evaluate(()=>/hidden column/.test(document.querySelector('#chips button').textContent)));
@@ -110,7 +112,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   ok('chip bar: a hand-made filter on that column gets a chip, the toggle unticks',await p.evaluate(i=>document.querySelectorAll('#chips button').length===1&&!document.querySelector(`#toggles input[data-t="${i}"]`).checked,ti));
   await p.click('#reset');await p.waitForTimeout(100)}
  // multi-select filter chips: pick values in the popup, see one chip, remove it
- const msf=await p.evaluate(()=>{const c=COLS.find(c=>c.sel&&!c.src&&new Set(DATA.map(d=>String(d[c.k]))).size>=3);return c&&{k:c.k,l:c.l,i:COLS.indexOf(c),vals:[...new Set(DATA.map(d=>String(d[c.k])))].sort()}});
+ const msf=await p.evaluate(()=>{const c=COLS.find(c=>c.sel&&!c.src&&new Set(DATA.map(d=>String(d[c.k]))).size>=3);return c&&{k:c.k,l:c.l,i:COLS.indexOf(c),vals:[...new Set(DATA.map(d=>String(d[c.k])))].sort((a,b)=>a==="—"?1:b==="—"?-1:a.localeCompare(b))}});
  if(msf){
   await p.click(`#t thead tr.f th:nth-child(${msf.i+1}) button.ms`);
   const boxes=await p.$$('.mspop .mslist input');await boxes[0].check();await boxes[1].check();
@@ -126,7 +128,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   ok('multi-select chip: x clears the filter, the button and the rows',await p.evaluate(([k,i])=>!(filt[k]||[]).length&&document.querySelector(`#t thead tr.f th:nth-child(${i+1}) button.ms`).textContent==='All'&&document.querySelectorAll('#chips button').length===0&&window._shown.length===DATA.length,[msf.k,msf.i]));
  }
  // print layout
- await p.fill('#q',term);
+ await p.fill('#q',term);await settle();
  await p.emulateMedia({media:'print'});
  const pr=await p.evaluate(()=>{const v=(/** @type {string} */ s)=>{const e=document.querySelector(s);return e?getComputedStyle(e):/** @type {CSSStyleDeclaration} */(/** @type {unknown} */(null))};const vis=(/** @type {string} */ s)=>{const e=document.querySelector(s);return !!e&&getComputedStyle(e).display!=='none'};
   const bar=[...document.querySelectorAll('.bar>*')].filter(e=>getComputedStyle(e).display!=='none');
@@ -152,6 +154,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
    stuck:getComputedStyle(document.querySelector('#t thead tr.h th')).position,filterHidden:getComputedStyle(document.querySelector('#t thead tr.f')).display==='none',fbtn:getComputedStyle(document.getElementById('fbtn')).display!=='none',sfoot:getComputedStyle(document.querySelector('#t tfoot')).display==='none',rows:document.querySelectorAll('#t tbody tr').length===DATA.length}});
  ok('mobile: rows are cards',mo.block&&mo.rows);
  ok('mobile: no sideways page scroll',mo.noHScroll);
+ ok('mobile: a long unbroken value wraps inside its card',await m.evaluate(()=>{const td=document.querySelector('#t tbody td:not(.wd)');if(!td)return true;const was=td.textContent;td.textContent='/'+'x'.repeat(300);const ok=document.documentElement.scrollWidth<=innerWidth;td.textContent=was;return ok}));
  ok('mobile: identity columns are the title',mo.title);
  ok('mobile: cards are not held to the table box height',await m.evaluate(()=>getComputedStyle(document.querySelector('.wrap')).maxHeight==='none'));
  ok('mobile: source links wrap under their label',await m.evaluate(()=>{const td=document.querySelector('#t tbody td.srcl');return !td||getComputedStyle(td).display==='block'}));
