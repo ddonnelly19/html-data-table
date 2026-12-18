@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.16.0 (2026-12-18)
+
+### Added
+- A footer line at the bottom of every built page: "Built with html-data-table 1.16.0 · generated 2026-12-18 12:34 CST". The version is the builder's; the time is the build time in the builder's local time zone, with the UTC time in the `<time datetime>` attribute. Set `SOURCE_DATE_EPOCH` (seconds) for a reproducible build. Templates without `__BUILT__` still build without the footer. A rebuild now changes the page even when the rows are the same, so a page kept in git shows a one-line diff for the timestamp.
+
 ## 1.15.1 (2026-12-18)
 
 ### Changed

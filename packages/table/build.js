@@ -54,13 +54,19 @@ function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__d
     let at=cols.findIndex((/** @type {any} */ c)=>c.src);if(at<0)at=cols.length;
     cols=[...cols.slice(0,at),{k:'chk',l:'Last Checked',date:1,dh:1},...cols.slice(at)];
   }
+  // Footer: the builder version and when the page was built (local time with its zone; the <time> element holds UTC).
+  // SOURCE_DATE_EPOCH (seconds) fixes the time for a reproducible build.
+  const at=process.env.SOURCE_DATE_EPOCH?new Date(+process.env.SOURCE_DATE_EPOCH*1000):new Date();
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZoneName:'short'}).formatToParts(at).map(p=>[p.type,p.value]));
+  const when=`${parts.year}-${parts.month}-${parts.day} ${parts.hour==='24'?'00':parts.hour}:${parts.minute} ${parts.timeZoneName}`;
+  const ver=require('./package.json').version;
   /** @type {Record<string,any>} */
-  const sub={__CONFIG__:json(spec.config),__COLS__:json(cols),__META__:json(meta),__DATA__:json(columnar(rows)),
+  const sub={__BUILT__:`<div class="built" id="built">Built with html-data-table ${esc(ver)} · generated <time datetime="${at.toISOString()}">${esc(when)}</time></div>`,__CONFIG__:json(spec.config),__COLS__:json(cols),__META__:json(meta),__DATA__:json(columnar(rows)),
     __TITLE__:esc(spec.title),__SUBTITLE__:(spec.subtitle||'').replaceAll('{count}',()=>rows.length),__NOTES__:spec.notes||'',
     __LINKS__:(spec.links||[]).length?`<nav class="hlinks" aria-label="Related pages">${spec.links.map((/** @type {any} */ l)=>`<a href="${esc(l.href)}"${l.tip?` title="${esc(l.tip)}"`:''}${l.newTab?' target="_blank" rel="noopener"':''}>${esc(l.text)}</a>`).join('')}</nav>`:''};
   let s=fs.readFileSync(tpl,'utf8').replace(/\r\n/g,'\n');
   if(spec.config.source)s=withLoader(s,{source:spec.config.source,cols,idCols:ids,keyCol:spec.config.keyCol,snapshot:rows.length});
-  for(const k in sub)if(!s.includes(k)&&(k!=='__LINKS__'||sub[k]))die('template is missing '+k);  // __LINKS__ is optional for older templates
+  for(const k in sub)if(!s.includes(k)&&(k!=='__LINKS__'||sub[k])&&k!=='__BUILT__')die('template is missing '+k);  // __LINKS__ and __BUILT__ are optional for older templates
   // One pass over the template, so placeholder text or "$" inside a value is left alone.
   return s.replace(new RegExp(Object.keys(sub).join('|'),'g'),k=>sub[k]);
 }
