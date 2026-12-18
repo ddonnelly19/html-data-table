@@ -192,13 +192,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #t tbody td.cid{display:block;text-align:left;font-weight:600;font-size:15px}
 :root.cards #t tbody td.cid::before{content:none}
 :root.cards #t tbody td.srcl:not(.hide){display:block;text-align:left}:root.cards #t tbody td.srcl::before{display:block}  /* source links wrap under their label */
-/* cards: the summary row becomes a summary card after the cards, with the same figures and labels */
-:root.cards #t{display:flex;flex-direction:column}:root.cards #t thead{order:-2}:root.cards #t tfoot{display:block;margin-top:10px}:root.cards #t tfoot.off{display:none}
-:root.cards #t tfoot tr{border:1px solid var(--line);border-radius:8px;background:var(--head);padding:6px 12px}
-:root.cards #t tfoot tr::before{content:"Summary · " attr(data-sum);display:block;font-weight:600;color:var(--ink);font-size:14px;margin-bottom:2px}
-:root.cards #t tfoot td{position:static;display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right;background:none;font-size:13px}
-:root.cards #t tfoot td::before{content:attr(data-lt);color:var(--mute);text-align:left;flex:none}
-:root.cards #t tfoot td.se,:root.cards #t tfoot td.sc0,:root.cards #t tfoot td.hide{display:none}
+:root.cards #t tfoot{display:none}
 :root.cards #t .fzl{box-shadow:none}
 :root.cards #t tbody tr.ch{box-shadow:inset 3px 0 color-mix(in srgb,var(--acc) 45%,transparent)}  /* the child bar on the card: the first cell is the frozen one, whose shadow the rule above removes */
 :root.cards #t tbody tr.vsp{grid-column:1/-1;border:0;background:none;padding:0}:root.cards #t tbody tr.vsp td{display:block;padding:0}:root.cards #t.virt td.wd{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root.cards #t.virt td.wd::before{display:inline;margin-right:12px}
@@ -249,7 +243,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <label>Row density <select id="densesel"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
 <label title="Show each column's tags under its header (and in the card labels)"><input type="checkbox" id="ctagbox"> Show column tags</label></div></details>
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
-<label class="keep" title="Average and range of each number column for the rows shown (a summary card above the cards on phones)"><input type="checkbox" id="smry"> Summary row</label>
+<label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
 <label class="keep" id="grplbl" title="Group the rows by the values of one column; click a group heading to collapse it">Group by <select id="grpsel"><option value="">None</option></select></label><button id="grpall" type="button" hidden>Collapse all</button>
 <label id="treelbl" hidden title="Show the rows under each parent row (every parent has its own arrow too)"><input type="checkbox" id="treeon"> <span id="treetxt">Show children</span></label>
 <label id="starlbl" hidden title="Show only the rows you starred (★); stars are kept in this browser and in view links"><input type="checkbox" id="staron"> Starred only <span class="tcnt" id="starcnt"></span></label>
@@ -678,16 +672,15 @@ ctBox.onchange=()=>{setCtags(ctBox.checked,true);afterRender()};
 tb.addEventListener("click",e=>{const b=e.target.closest(".gtog");if(!b)return;const l=b.dataset.g;grpClosed.has(l)?grpClosed.delete(l):grpClosed.add(l);render();afterRender();const nb=[...tb.querySelectorAll(".gtog")].find(x=>x.dataset.g===l);if(nb)nb.focus()});
 function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return intf(c,v);return decf(v,1)}
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
- tfootTr.dataset.sum=`${rows.length.toLocaleString(LOCALE)} of ${DATA.length.toLocaleString(LOCALE)} rows`;
  tfootTr.innerHTML=COLS.map((c,i)=>{
   if(c.n){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");if(!v.length)return `<td class="n">—</td>`;
    const avg=v.reduce((a,b)=>a+b,0)/v.length,mn=Math.min(...v),mx=Math.max(...v);
    return `<td class="n" title="Average, then min–max, of the ${v.length} shown rows that have a ${esc(c.l)} value (${rows.length-v.length} blank)">avg <b>${fmtNum(c,avg)}</b><br>${fmtNum(c,mn)}–${fmtNum(c,mx)}</td>`}
-  if(i===first)return `<td class="sc0"><b>${rows.length.toLocaleString(LOCALE)}</b> rows<br>of ${DATA.length.toLocaleString(LOCALE)}</td>`;
+  if(i===first)return `<td><b>${rows.length.toLocaleString(LOCALE)}</b> rows<br>of ${DATA.length.toLocaleString(LOCALE)}</td>`;
   if(c.date){const v=rows.map(d=>d[c.k]).filter(isDate).sort();if(!v.length)return `<td>—</td>`;return `<td title="Earliest and latest ${esc(c.l)} of the ${v.length} shown rows that have one (${rows.length-v.length} blank)">${esc(dateText(v[0]))}<br>to ${esc(dateText(v[v.length-1]))}</td>`}
   if(c.list){const n=new Set(rows.flatMap(d=>d[c.k].map(x=>x.v))).size,t=rows.reduce((a,d)=>a+d[c.k].length,0);return `<td title="Distinct values among the rows shown (${t.toLocaleString(LOCALE)} items in all)">${n} value${n===1?"":"s"}</td>`}
   if(c.sel){const n=new Set(rows.map(d=>String(d[c.k]??"—")).filter(x=>x!=="—")).size;return `<td title="Distinct values among the rows shown">${n} value${n===1?"":"s"}</td>`}
-  return '<td class="se"></td>'}).join("")}
+  return '<td></td>'}).join("")}
 function freeze(){const t=document.getElementById("t");
  t.querySelectorAll(".fz").forEach(e=>{e.classList.remove("fz","fzl");e.style.left="";if(e._bg!==undefined){e.style.background=e._bg;e.style.backgroundImage="";delete e._bg}});
  if(!frz)return;const ths=[...h.children];const idx=[];for(let i=0;i<COLS.length&&idx.length<frz;i++)if(!off(COLS[i]))idx.push(i);
