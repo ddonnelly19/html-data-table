@@ -1,6 +1,6 @@
 {
   "name": "@hdt/model",
-  "version": "1.14.1",
+  "version": "1.15.0",
   "private": true,
   "description": "Data model: source mapping, merge with survivorship and provenance, validation, schema import",
   "main": "merge.js",

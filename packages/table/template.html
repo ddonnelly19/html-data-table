@@ -28,6 +28,14 @@ h1{margin:0 0 4px;font-size:20px}
 .lst{list-style:none;margin:0;padding:0}.lst li{margin:0}.more{color:var(--mute);font-size:12px;white-space:nowrap}
 :root.cards #t tbody td.lc .lw{text-align:right}
 #t tbody tr.vsp{height:auto;cursor:default}#t tbody tr.vsp:hover{background:none}#t tbody tr.vsp td{padding:0;border:0}
+/* column tags under the headers (and in the card labels) */
+th .ctgs{display:flex;flex-wrap:wrap;gap:2px;margin-top:2px;font-size:10px;font-weight:400;white-space:normal}th.n .ctgs{justify-content:flex-end}
+.ctg1{border:1px solid var(--line);border-radius:999px;padding:0 6px;color:var(--mute);line-height:1.5}
+/* group header rows */
+#t tbody tr.grp td{background:var(--head);border-top:2px solid var(--line)}#t tbody tr.grp:hover{background:none}
+.gtog{font:inherit;width:100%;text-align:left;padding:7px 10px;border:0;background:none;color:var(--ink);cursor:pointer;display:flex;gap:8px;align-items:baseline;white-space:normal}.gtog .cnt{color:var(--mute);font-weight:400;font-size:12px}
+.gtog:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+:root.cards #t tbody tr.grp{margin-top:6px}:root.cards #t tbody tr.grp td{background:none;border:0}:root.cards #t tbody tr.grp td::before{content:none}
 #chipbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 24px 8px}#chipbar[hidden]{display:none}#chips,#toggles{display:contents}
 #toggles label{display:inline-flex;gap:6px;align-items:center;padding:2px 10px 2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;cursor:pointer}#toggles label:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}#toggles label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:1px}#toggles input{margin:0}
 .byes{color:var(--good,#2f9e44)}.bno{color:var(--mute)}
@@ -118,6 +126,9 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 .chip{display:inline-block;padding:0 6px;border-radius:4px;font-variant-numeric:tabular-nums}
 .dnote{color:var(--mute);font-size:12px;margin-top:2px}
 .unit{color:var(--mute)}
+/* details panel laid out like a card: muted label left, value right, no row lines */
+.dcard,.dcard tbody{display:block}.dcard{width:auto;margin:12px;padding:6px 12px;border:1px solid var(--line);border-radius:8px}
+.dcard tr{display:flex;justify-content:space-between;gap:12px}.dcard th,.dcard td{display:block;border:0;padding:3px 0;width:auto;overflow-wrap:anywhere}.dcard th{flex:none;max-width:45%}.dcard td{text-align:right}
 /* compare */
 #cmpbar{position:fixed;left:50%;bottom:16px;transform:translate(-50%,150%);background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:8px 12px;display:flex;gap:10px;align-items:center;z-index:30;transition:transform .18s;font-size:13px}
 #cmpbar.open{transform:translate(-50%,0)}#cmpbar.warn{border-color:var(--warn)}#cmpbar.warn .cmsg{color:var(--warn)}
@@ -158,7 +169,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 @media screen{
 :root.cards header{padding:14px 14px 6px}
 :root.cards .bar{padding:6px 14px 10px}:root.cards .bar input[type=search]{min-width:0;width:100%;flex:1 1 100%}
-:root.cards .bar>label,:root.cards #keysbtn{display:none}:root.cards .bar .count{margin-left:0;flex:1 1 100%}
+:root.cards .bar>label:not(.keep),:root.cards #keysbtn{display:none}:root.cards .bar .count{margin-left:0;flex:1 1 100%}
 :root.cards #fbtn{display:inline-block}
 #pbtn{display:none}#pbtn.has{display:inline-block}
 :root.noprov tr.prov,:root.noprov .dnote.prov,:root.noprov .dis1+.dnote,:root.noprov .dism,:root.noprov #cmpstl{display:none}:root.noprov .dis1,:root.noprov #t td.dis{color:inherit;font-weight:inherit;box-shadow:none;cursor:auto}  /* provenance hidden: table, cards, details and compare */
@@ -177,11 +188,17 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #t tbody tr{border:1px solid var(--line);border-radius:8px;background:var(--card);margin-bottom:8px;padding:6px 12px}
 :root.cards #t tbody td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
 :root.cards #t tbody td.hide,:root.cards #t thead th.hide{display:none}
-:root.cards #t tbody td::before{content:attr(data-l);color:var(--mute);text-align:left;flex:none}
+:root.cards #t tbody td::before{content:attr(data-lt);color:var(--mute);text-align:left;flex:none}
 :root.cards #t tbody td.cid{display:block;text-align:left;font-weight:600;font-size:15px}
 :root.cards #t tbody td.cid::before{content:none}
 :root.cards #t tbody td.srcl:not(.hide){display:block;text-align:left}:root.cards #t tbody td.srcl::before{display:block}  /* source links wrap under their label */
-:root.cards #t tfoot{display:none}
+/* cards: the summary row becomes a summary card above the cards, with the same figures and labels */
+:root.cards #t{display:flex;flex-direction:column}:root.cards #t thead{order:-2}:root.cards #t tfoot{order:-1;display:block;margin-bottom:10px}:root.cards #t tfoot.off{display:none}
+:root.cards #t tfoot tr{border:1px solid var(--line);border-radius:8px;background:var(--head);padding:6px 12px}
+:root.cards #t tfoot tr::before{content:"Summary · " attr(data-sum);display:block;font-weight:600;color:var(--ink);font-size:14px;margin-bottom:2px}
+:root.cards #t tfoot td{position:static;display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right;background:none;font-size:13px}
+:root.cards #t tfoot td::before{content:attr(data-lt);color:var(--mute);text-align:left;flex:none}
+:root.cards #t tfoot td.se,:root.cards #t tfoot td.sc0,:root.cards #t tfoot td.hide{display:none}
 :root.cards #t .fzl{box-shadow:none}
 :root.cards #t tbody tr.ch{box-shadow:inset 3px 0 color-mix(in srgb,var(--acc) 45%,transparent)}  /* the child bar on the card: the first cell is the frozen one, whose shadow the rule above removes */
 :root.cards #t tbody tr.vsp{grid-column:1/-1;border:0;background:none;padding:0}:root.cards #t tbody tr.vsp td{display:block;padding:0}:root.cards #t.virt td.wd{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root.cards #t.virt td.wd::before{display:inline;margin-right:12px}
@@ -229,9 +246,11 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <details id="disp" style="position:relative"><summary style="cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card)" title="Layout, theme and row density">Display ▾</summary><div class="vpop" style="width:240px">
 <label>Theme <select id="themesel"><option value="auto">Auto (system)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
 <label>Layout <select id="layoutsel"><option value="auto">Auto (cards on narrow screens)</option><option value="table">Table</option><option value="cards">Cards</option></select></label>
-<label>Row density <select id="densesel"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label></div></details>
+<label>Row density <select id="densesel"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+<label title="Show each column's tags under its header (and in the card labels)"><input type="checkbox" id="ctagbox"> Show column tags</label></div></details>
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
-<label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
+<label class="keep" title="Average and range of each number column for the rows shown (a summary card above the cards on phones)"><input type="checkbox" id="smry"> Summary row</label>
+<label class="keep" id="grplbl" title="Group the rows by the values of one column; click a group heading to collapse it">Group by <select id="grpsel"><option value="">None</option></select></label><button id="grpall" type="button" hidden>Collapse all</button>
 <label id="treelbl" hidden title="Show the rows under each parent row (every parent has its own arrow too)"><input type="checkbox" id="treeon"> <span id="treetxt">Show children</span></label>
 <label id="starlbl" hidden title="Show only the rows you starred (★); stars are kept in this browser and in view links"><input type="checkbox" id="staron"> Starred only <span class="tcnt" id="starcnt"></span></label>
 <button id="fbtn" type="button" aria-expanded="false" title="Show the filter fields">Filters</button>
@@ -393,10 +412,12 @@ function openMS(c,btn){const same=msPop&&msPop._k===c.k;closeMS();if(same)return
 function numMatch(v,e){e=e.replace(/[\p{Sc}\s]/gu,"");if(NUM_PARTS.group)e=e.split(NUM_PARTS.group).join("");if(NUM_PARTS.decimal&&NUM_PARTS.decimal!==".")e=e.split(NUM_PARTS.decimal).join(".");if(!e)return true;let m;
  if(m=e.match(/^(>=|<=|>|<|=)?(-?\d*\.?\d+)$/)){const x=+m[2];switch(m[1]){case">":return v>x;case"<":return v<x;case">=":return v>=x;case"<=":return v<=x;default:return v===x}}
  if(m=e.match(/^(\d*\.?\d+)-(\d*\.?\d+)$/))return v>=+m[1]&&v<=+m[2];return true}
-const MOBILE=matchMedia("(max-width:700px)");let layout="auto",cardsNow=false;
+const MOBILE=matchMedia("(max-width:700px)");let layout="auto",cardsNow=false,ctagsOn=false,grpK="";const grpClosed=new Set();
+const tagColor=t=>{const m=(CONFIG.tags||{})[t]||{};return m.color?` style="border-color:${esc(m.color)};color:color-mix(in srgb,${esc(m.color)} 60%,var(--ink))"`:""};
+const tagChips=c=>{const tg=ctagsOn?tagsOf(c.k):[];return tg.length?`<span class="ctgs">${tg.map(t=>`<span class="ctg1"${tagColor(t)}>${esc(t)}</span>`).join("")}</span>`:""};
 function applyLayout(){const on=layout==="cards"||(layout==="auto"&&MOBILE.matches);const ch=on!==cardsNow;cardsNow=on;document.documentElement.classList.toggle("cards",on);if(!on)document.body.classList.remove("showf");return ch}
 function labelCells(){if(!cardsNow)return;
- document.querySelectorAll("#t tbody tr:not(.vsp),#t thead tr.f").forEach(tr=>{const body=tr.parentNode.tagName==="TBODY";[...tr.children].forEach((td,i)=>{const c=COLS[i];if(!c)return;td.dataset.l=c.l;if(body)td.classList.toggle("cid",ID.includes(c.k))})})}
+ document.querySelectorAll("#t tbody tr:not(.vsp),#t tfoot tr,#t thead tr.f").forEach(tr=>{const body=tr.parentNode.tagName==="TBODY";[...tr.children].forEach((td,i)=>{const c=COLS[i];if(!c)return;td.dataset.l=c.l;const tg=ctagsOn?tagsOf(c.k):[];td.dataset.lt=c.l+(tg.length?" · "+tg.join(", "):"");if(body)td.classList.toggle("cid",ID.includes(c.k))})})}
 function setProv(on,re){noProv=!on;document.documentElement.classList.toggle("noprov",!on);const b=document.getElementById("pbtn");b.setAttribute("aria-pressed",on);b.textContent=on?"Hide provenance":"Show provenance";store.setItem(K("prov"),on?"1":"0");if(re){applyCols();if(typeof freeze==="function")freeze();if(detKey&&dp.classList.contains("open"))openDetail(detKey);if(cmpModal.open)drawCmp()}}
 document.getElementById("pbtn").onclick=()=>setProv(noProv,true);
 MOBILE.addEventListener("change",()=>{if(applyLayout()&&typeof render==="function")render()});
@@ -441,7 +462,8 @@ const rowHtml=d=>{const m=TREE.get(d);return `<tr data-k="${esc(rowKey(d))}"${m&
   if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td style="white-space:normal;min-width:260px">${linked(c,d,esc(v))}</td>`;
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
   return `<td>${linked(c,d,esc(v))}</td>`}).join("")+"</tr>"};
-const useVirt=()=>!printing&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
+const grpHtml=g=>`<tr class="vsp grp"><td colspan="${COLS.length}"><button type="button" class="gtog" data-g="${esc(g.l)}" aria-expanded="${g.open}"><span aria-hidden="true">${g.open?"▾":"▸"}</span> ${esc(COLBY[grpK].l)}: <b>${esc(g.l)}</b> <span class="cnt">(${g.rows.length.toLocaleString(LOCALE)})</span></button></td></tr>`;
+const useVirt=()=>!printing&&!window._groups&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
  const show=(c,d)=>{const v=d[c.k],L=listOf(c,d);if(L)return L.length?L.slice(0,listMax(c)).map(x=>x.v).join(", ")+(L.length>listMax(c)?" +"+(L.length-listMax(c))+" more":""):"—";return v==null?"—":c.date?dateText(v):c.money?money(c,v):c.n?(c.int?intf(c,v):decf(v,c.dec??1)):String(v)};
@@ -452,7 +474,7 @@ function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off
 const vTop=()=>vCards?Math.max(0,-tb.getBoundingClientRect().top):document.querySelector(".wrap").scrollTop,vView=()=>vCards?innerHeight:document.querySelector(".wrap").clientHeight;
 function paintRows(full){const rows=window._shown,t=document.getElementById("t");virtNow=useVirt();
  if(!virtNow){if(t.classList.contains("virt")){t.classList.remove("virt");t.style.width="";t.style.removeProperty("--rh");[...h.children].forEach(th=>th.style.width="")}
-  tb.innerHTML=rows.map(rowHtml).join("");paintedFrom=0;paintedTo=rows.length;vC=1;return}
+  tb.innerHTML=window._groups?window._groups.map(g=>grpHtml(g)+(g.open?g.rows.map(rowHtml).join(""):"")).join(""):rows.map(rowHtml).join("");paintedFrom=0;paintedTo=rows.length;vC=1;return}
  if(full||!t.classList.contains("virt")||vCards!==cardsNow){vCards=cardsNow;t.classList.add("virt");
   if(vCards){t.style.width="";[...h.children].forEach(th=>th.style.width="")}else{const wd=colWidths(rows);[...h.children].forEach((th,i)=>th.style.width=wd[i]+"px");t.style.width=wd.reduce((a,x,i)=>a+(hidden.has(COLS[i].k)?0:x),0)+"px"}
   t.style.removeProperty("--rh");tb.innerHTML=rows.slice(0,60).map(rowHtml).join("");applyCols0();labelCells();const trs=[...tb.children];
@@ -481,7 +503,7 @@ document.addEventListener("error",e=>{const im=e.target,b=im&&im.tagName==="IMG"
 window.addEventListener("beforeprint",()=>{tb.querySelectorAll('img[loading=lazy]').forEach(i=>i.loading="eager");printFit();if(!virtNow)return;printing=true;paintRows(true);postPaint()});
 window.addEventListener("afterprint",()=>{document.documentElement.style.removeProperty("--pz");document.documentElement.classList.remove("pfit");if(!printing)return;printing=false;paintRows(true);postPaint()});
 // Make row i (index in the shown rows) exist in the DOM and visible; returns its <tr>
-function ensureRow(i){const rows=window._shown;if(i<0||i>=rows.length)return null;if(!virtNow)return tb.children[i]||null;
+function ensureRow(i){const rows=window._shown;if(i<0||i>=rows.length)return null;if(!virtNow)return window._groups?tb.querySelector(`tr[data-k="${CSS.escape(rowKey(rows[i]))}"]`):tb.children[i]||null;
  if(vCards){const abs=tb.getBoundingClientRect().top+scrollY+Math.floor(i/vC)*rowH,card=rowH-VGAP;
   if(abs<scrollY+8)scrollTo(0,Math.max(0,abs-8));else if(abs+card>scrollY+innerHeight)scrollTo(0,abs+card-innerHeight+8)}
  else{const w=document.querySelector(".wrap"),hh=document.querySelector("#t thead").offsetHeight,fh=document.querySelector("#t tfoot").offsetHeight,vis=w.clientHeight-hh-fh,top=i*rowH;
@@ -536,10 +558,18 @@ function render(){
  rows=rows.map(d=>({d,s:SL.map(([sc])=>sortVal(sc,d)),i:IDC.map(c=>String(mk(sortVal(c,d)??"—")))})).sort((A,B)=>{
   for(let j=0;j<SL.length;j++){const x=A.s[j],y=B.s[j];if(x==null||y==null){if(x==null&&y==null)continue;return x==null?1:-1}const r=typeof x==="number"?x-y:CMP_TXT(String(x),String(y));if(r)return r*SL[j][1]}
   for(let j=0;j<IDC.length;j++){const r=CMP_NUM(A.i[j],B.i[j]);if(r)return r}return 0}).map(o=>o.d);
- [...h.children].forEach((th,i)=>{const c=COLS[i];th.title=thTitle(c);const si=sortL.findIndex(x=>x[0]===c.k);th.innerHTML=esc(c.l)+badge(c)+(si>=0?`<span class="arr">${sortL[si][1]>0?"▲":"▼"}${sortL.length>1?`<sup>${si+1}</sup>`:""}</span>`:!sortL.length&&ID.includes(c.k)?`<span class="arr">▲</span>`:"")});
+ [...h.children].forEach((th,i)=>{const c=COLS[i];th.title=thTitle(c);const si=sortL.findIndex(x=>x[0]===c.k);th.innerHTML=esc(c.l)+badge(c)+(si>=0?`<span class="arr">${sortL[si][1]>0?"▲":"▼"}${sortL.length>1?`<sup>${si+1}</sup>`:""}</span>`:!sortL.length&&ID.includes(c.k)?`<span class="arr">▲</span>`:"")+tagChips(c)});
  let exportRows=rows;if(PCOL){const t=arrange(rows);rows=t.shown;exportRows=t.all}
+ const all=rows;window._groups=null;
+ if(grpK&&COLBY[grpK]&&!PCOL){const gc=COLBY[grpK],m=new Map();  // grouping: rows keep their sort inside each group; groups sort by value (the first sort key's direction when it is the group column), blanks last
+  rows.forEach(d=>{const l=grpLabel(gc,d);if(!m.has(l))m.set(l,[]);m.get(l).push(d)});
+  const dir=sortL.length&&sortL[0][0]===grpK?sortL[0][1]:1;
+  const gs=[...m].map(([l,r])=>({l,rows:r,open:!grpClosed.has(l),v:gc.n?r[0][gc.k]:l}));
+  gs.sort((a,b)=>a.l==="—"||b.l==="—"?(a.l===b.l?0:a.l==="—"?1:-1):(typeof a.v==="number"&&typeof b.v==="number"?a.v-b.v:CMP_NUM(String(a.v),String(b.v)))*dir);
+  window._groups=gs;exportRows=gs.flatMap(g=>g.rows);rows=gs.flatMap(g=>g.open?g.rows:[]);
+  grpBtn.textContent=gs.some(g=>g.open)?"Collapse all":"Expand all"}
  window._shown=rows;window._export=exportRows;
- if(typeof buildSummary==="function")buildSummary(rows);
+ if(typeof buildSummary==="function")buildSummary(all);
  paintRows(true);
 
  const cnt=document.getElementById("count"),ctxt=`Showing ${matched} of ${DATA.length}`+(PCOL&&exportRows.length>rows.length?` (${exportRows.length-rows.length} more in closed groups)`:"");if(cnt.textContent!==ctxt){const first=!cnt.textContent;cnt.textContent=ctxt;if(!first)announce(ctxt)};document.querySelector("#csort .ccount").textContent=`${matched} of ${DATA.length}`;syncTreeBox();
@@ -633,17 +663,31 @@ function setLayout(v){layout=v==="table"||v==="cards"?v:"auto";layoutSel.value=l
 setLayout(store.getItem(K("layout"))||CONFIG.layout);
 document.getElementById("pbtn").classList.toggle("has",COLS.some(isProv)||DATA.some(d=>d.dis));setProv(store.getItem(K("prov"))!=="0");setTheme(store.getItem(K("theme")));setDensity(store.getItem(K("density")));
 document.querySelector("#t tfoot").classList.toggle("off",!smOn);
+// ---- Group by one column; column tags under the headers ----
+const grpSel=document.getElementById("grpsel"),grpBtn=document.getElementById("grpall"),ctBox=document.getElementById("ctagbox"),DEF_GRP=CONFIG.groupBy||"",DEF_CT=!!CONFIG.columnTags;
+const canGroup=c=>!!c&&!c.img&&!c.src&&!c.list;
+const grpLabel=(c,d)=>{const v=d[c.k];if(c.date)return isDate(v)?v.slice(0,4):"—";if(c.n)return v==null?"—":fmtNum(c,v);return v==null||v===""?"—":String(v)};  // dates group by year
+grpSel.innerHTML='<option value="">None</option>'+COLS.filter(canGroup).map(c=>`<option value="${esc(c.k)}">${esc(c.l)}</option>`).join("");
+document.getElementById("grplbl").hidden=!!PCOL;  // child rows already nest under their parent
+function setGroup(k,re){grpK=!PCOL&&canGroup(COLBY[k])?k:"";grpSel.value=grpK;grpClosed.clear();grpBtn.hidden=!grpK;store.setItem(K("group"),grpK);if(re&&window._shown)render()}
+function setCtags(on,re){ctagsOn=!!on;ctBox.checked=ctagsOn;rootEl.classList.toggle("ctags",ctagsOn);store.setItem(K("ctags"),ctagsOn?"1":"0");if(re&&window._shown)render()}
+setGroup(store.getItem(K("group"))??DEF_GRP);setCtags((store.getItem(K("ctags"))??(DEF_CT?"1":"0"))==="1");
+grpSel.onchange=()=>{setGroup(grpSel.value,true);afterRender()};
+grpBtn.onclick=()=>{const gs=window._groups||[],anyOpen=gs.some(g=>g.open);gs.forEach(g=>anyOpen?grpClosed.add(g.l):grpClosed.delete(g.l));render();afterRender()};
+ctBox.onchange=()=>{setCtags(ctBox.checked,true);afterRender()};
+tb.addEventListener("click",e=>{const b=e.target.closest(".gtog");if(!b)return;const l=b.dataset.g;grpClosed.has(l)?grpClosed.delete(l):grpClosed.add(l);render();afterRender();const nb=[...tb.querySelectorAll(".gtog")].find(x=>x.dataset.g===l);if(nb)nb.focus()});
 function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return intf(c,v);return decf(v,1)}
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
+ tfootTr.dataset.sum=`${rows.length.toLocaleString(LOCALE)} of ${DATA.length.toLocaleString(LOCALE)} rows`;
  tfootTr.innerHTML=COLS.map((c,i)=>{
   if(c.n){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");if(!v.length)return `<td class="n">—</td>`;
    const avg=v.reduce((a,b)=>a+b,0)/v.length,mn=Math.min(...v),mx=Math.max(...v);
    return `<td class="n" title="Average, then min–max, of the ${v.length} shown rows that have a ${esc(c.l)} value (${rows.length-v.length} blank)">avg <b>${fmtNum(c,avg)}</b><br>${fmtNum(c,mn)}–${fmtNum(c,mx)}</td>`}
-  if(i===first)return `<td><b>${rows.length.toLocaleString(LOCALE)}</b> rows<br>of ${DATA.length.toLocaleString(LOCALE)}</td>`;
+  if(i===first)return `<td class="sc0"><b>${rows.length.toLocaleString(LOCALE)}</b> rows<br>of ${DATA.length.toLocaleString(LOCALE)}</td>`;
   if(c.date){const v=rows.map(d=>d[c.k]).filter(isDate).sort();if(!v.length)return `<td>—</td>`;return `<td title="Earliest and latest ${esc(c.l)} of the ${v.length} shown rows that have one (${rows.length-v.length} blank)">${esc(dateText(v[0]))}<br>to ${esc(dateText(v[v.length-1]))}</td>`}
   if(c.list){const n=new Set(rows.flatMap(d=>d[c.k].map(x=>x.v))).size,t=rows.reduce((a,d)=>a+d[c.k].length,0);return `<td title="Distinct values among the rows shown (${t.toLocaleString(LOCALE)} items in all)">${n} value${n===1?"":"s"}</td>`}
   if(c.sel){const n=new Set(rows.map(d=>String(d[c.k]??"—")).filter(x=>x!=="—")).size;return `<td title="Distinct values among the rows shown">${n} value${n===1?"":"s"}</td>`}
-  return "<td></td>"}).join("")}
+  return '<td class="se"></td>'}).join("")}
 function freeze(){const t=document.getElementById("t");
  t.querySelectorAll(".fz").forEach(e=>{e.classList.remove("fz","fzl");e.style.left="";if(e._bg!==undefined){e.style.background=e._bg;e.style.backgroundImage="";delete e._bg}});
  if(!frz)return;const ths=[...h.children];const idx=[];for(let i=0;i<COLS.length&&idx.length<frz;i++)if(!off(COLS[i]))idx.push(i);
@@ -655,7 +699,7 @@ const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
- if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
+ if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(grpK!==DEF_GRP)st.gb=grpK;if(ctagsOn!==DEF_CT)st.ct=ctagsOn?1:0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
 function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];tgOn.clear();(Array.isArray(st.g)?st.g:[]).forEach(x=>tgOn.add(String(x)));Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
  const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
@@ -667,6 +711,7 @@ function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
  if(st.t||st.to||st.tx){Object.assign(utags,cleanTags(st.t));Object.assign(tover,cleanOver(st.to));cleanHide(st.tx).forEach(t=>thide.add(t));saveTags()}editTag=null;drawCols();
  frz=st.z??DEF_FRZ;frzSel.value=String(frz);store.setItem(K("freeze"),frz);
  smOn=st.sm!==0;smBox.checked=smOn;store.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
+ setGroup(typeof st.gb==="string"?st.gb:DEF_GRP);setCtags(st.ct==null?DEF_CT:!!st.ct);
  if(st.ly)setLayout(st.ly);if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);
  if(PCOL){treeOpen=st.xo==null?DEF_TREE:!!st.xo;treeFlip.clear();(Array.isArray(st.xf)?st.xf:[]).forEach(k=>treeFlip.add(String(k)))}
  closeMS();buildHeader();render()}
@@ -725,7 +770,7 @@ function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  dp.innerHTML=`<div class="dhead"><div><div class="dtitle">${titleOf(d)[0]}</div><div class="dsub">${titleOf(d)[1]}</div></div><button data-a="x" title="Close (Esc)">×</button></div>
  <div class="dnav"><button data-a="prev" ${pos<=0?"disabled":""}>‹ Prev</button><span>${pos<0?"not in current filter":(pos+1)+" of "+window._shown.length}</span><button data-a="next" ${pos<0||pos>=window._shown.length-1?"disabled":""}>Next ›</button>
  ${d.claims?`<button data-a="srcv" title="Every source's value for each field, side by side, with why the shown value won">Source values</button>`:""}<label style="margin-left:auto"><input type="checkbox" data-a="cmp" ${cmp.has(k)?"checked":""}> Compare</label></div>
- <table class="dtab">${COLS.map(c=>`<tr class="${hidden.has(c.k)?"dhid":""}${isProv(c)?" prov":""}"><th>${esc(c.l)}${hidden.has(c.k)?' <span title="Hidden in the table">◌</span>':""}</th><td>${fmtVal(c,d)}${provNote(c,d)}</td></tr>`).join("")}</table>`;
+ <table class="dtab dcard">${COLS.map(c=>`<tr class="${hidden.has(c.k)?"dhid":""}${isProv(c)?" prov":""}"><th>${esc(c.l)}${ctagsOn&&tagsOf(c.k).length?" · "+esc(tagsOf(c.k).join(", ")):""}${hidden.has(c.k)?' <span title="Hidden in the table">◌</span>':""}</th><td>${fmtVal(c,d)}${provNote(c,d)}</td></tr>`).join("")}</table>`;
  dp.classList.add("open");markRows()}
 // Per-value statements (d.claims = {colKey: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}], reason}]}, from merge.js)
 function provNote(c,d){const C=d.claims&&d.claims[c.k];if(!Array.isArray(C)||!C.length)return "";const N=(META&&META.sourceIds)||{};
