@@ -2,6 +2,16 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.15.0 (2026-12-18)
+
+### Added
+- Group by: a toolbar select groups the rows by one column (dates by year, numbers by value, blanks last). Each group has a heading with its row count that collapses and expands, with a Collapse all / Expand all button. Rows keep their sort inside a group; exports and the summary cover every row, collapsed or not. The choice is kept per table and carried in view links (`gb`); `config.groupBy` sets a default. Not offered on tables with parent/child rows; grouped tables are not virtualised.
+- Show column tags (Display ▾): each column's tags appear as small chips under its header and after the label on cards. Kept per table and carried in view links (`ct`); `config.columnTags: true` sets the default.
+
+### Changed
+- The details panel is laid out like a card (muted label left, value right, no row lines, in a bordered box) and shows column tags after the label when "Show column tags" is on.
+- Cards now show the summary: the Summary row checkbox is available on phones, and the summary becomes a "Summary · N of M rows" card after the cards with the same labelled figures as the table's summary row.
+
 ## 1.14.1 (2026-12-18)
 
 ### Fixed

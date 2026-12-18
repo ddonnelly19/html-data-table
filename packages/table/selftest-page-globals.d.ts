@@ -13,6 +13,7 @@ declare var virtNow: boolean;
 declare var detKey: string | null;
 declare var axe: any;
 declare var _ev: any[];
+declare function tagsOf(k: string): string[];
 declare function applyCols(...a: any[]): any;
 declare function applyState(...a: any[]): any;
 declare function drawCols(...a: any[]): any;
