@@ -10,7 +10,7 @@ When the template or skill changes in a release, raise the version in `package.j
 
 ### Changed
 - The details panel is laid out like a card (muted label left, value right, no row lines, in a bordered box) and shows column tags after the label when "Show column tags" is on.
-- Cards now show the summary: the Summary row checkbox is available on phones, and the summary becomes a "Summary · N of M rows" card above the cards with the same labelled figures as the table's summary row.
+- Cards now show the summary: the Summary row checkbox is available on phones, and the summary becomes a "Summary · N of M rows" card after the cards with the same labelled figures as the table's summary row.
 
 ## 1.14.1 (2026-12-18)
 

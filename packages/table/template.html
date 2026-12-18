@@ -192,8 +192,8 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 :root.cards #t tbody td.cid{display:block;text-align:left;font-weight:600;font-size:15px}
 :root.cards #t tbody td.cid::before{content:none}
 :root.cards #t tbody td.srcl:not(.hide){display:block;text-align:left}:root.cards #t tbody td.srcl::before{display:block}  /* source links wrap under their label */
-/* cards: the summary row becomes a summary card above the cards, with the same figures and labels */
-:root.cards #t{display:flex;flex-direction:column}:root.cards #t thead{order:-2}:root.cards #t tfoot{order:-1;display:block;margin-bottom:10px}:root.cards #t tfoot.off{display:none}
+/* cards: the summary row becomes a summary card after the cards, with the same figures and labels */
+:root.cards #t{display:flex;flex-direction:column}:root.cards #t thead{order:-2}:root.cards #t tfoot{display:block;margin-top:10px}:root.cards #t tfoot.off{display:none}
 :root.cards #t tfoot tr{border:1px solid var(--line);border-radius:8px;background:var(--head);padding:6px 12px}
 :root.cards #t tfoot tr::before{content:"Summary · " attr(data-sum);display:block;font-weight:600;color:var(--ink);font-size:14px;margin-bottom:2px}
 :root.cards #t tfoot td{position:static;display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right;background:none;font-size:13px}
