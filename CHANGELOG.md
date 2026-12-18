@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.15.1 (2026-12-18)
+
+### Changed
+- Cards no longer show a summary card: the Summary row is hidden on phones again, as before 1.15.0, and its checkbox stays off the phone toolbar. Group by stays on phones.
+
 ## 1.15.0 (2026-12-18)
 
 ### Added
