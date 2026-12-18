@@ -13,6 +13,10 @@ const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  
 /** @param {string} n */
 const get=n=>JSON.parse(/** @type {RegExpMatchArray} */ (html.match(new RegExp('^const '+n+'=(.*);$','m')))[1]);
 ok('only the template closes the script',html.split('</script>').length===2);
+{const m=html.match(/<div class="built" id="built">Built with html-data-table (\d+\.\d+\.\d+) · generated <time datetime="([^"]+)">([^<]+)<\/time><\/div>/);
+ ok('footer names the builder version and the build time',!!m&&m[1]===require('./package.json').version&&Math.abs(Date.parse(m[2])-Date.now())<120000&&/^\d{4}-\d\d-\d\d \d\d:\d\d \S+$/.test(m[3]),m?m[3]:'no footer');
+ process.env.SOURCE_DATE_EPOCH='1766000000';const fixed=build({title:'T',notes:'',config:{key:'t',idCols:['id']},cols:[{k:'id',l:'Id'}],meta:{asOf:'',sources:{}}},[{id:'1'}]);delete process.env.SOURCE_DATE_EPOCH;
+ ok('SOURCE_DATE_EPOCH fixes the build time',fixed.includes('datetime="2025-12-17T19:33:20.000Z"'))}
 (async()=>{
  ok('config, columns and meta are unchanged',get('CONFIG').x===v&&get('COLS')[0].l===v&&get('META').asOf===v);
  const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'hdt-build-')),'hostile.html');fs.writeFileSync(file,html);
