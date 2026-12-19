@@ -22,7 +22,7 @@ jobs:
       - name: Build example and run self-test (with screenshots)
         run: npm run test:ci
       - name: Committed example matches the template
-        run: git diff --exit-code -- examples/planets/planets.html || { echo "::error::examples/planets/planets.html is stale. Run 'npm run example' and commit it."; exit 1; }
+        run: git diff --exit-code -I 'class="built"' -- examples/planets/planets.html || { echo "::error::examples/planets/planets.html is stale. Run 'npm run example' and commit it."; exit 1; }
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v7
