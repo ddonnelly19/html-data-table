@@ -98,6 +98,11 @@ function validate(spec,rows){
       if(r.claims!=null&&!(isObj(r.claims)&&Object.values(r.claims).every(l=>Array.isArray(l)&&l.every(x=>isObj(x)&&RANKS.includes(x.rank)&&Array.isArray(x.refs)&&x.refs.every((/** @type {any} */ f)=>isObj(f)&&isStr(f.source))))))
         err(at+': claims must be {column: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}]}]}');
     });
+    if(isObj(cfg)&&isStr(cfg.keyCol)){  // keyCol is the row key in the page (stars, compare, details, links, parents): one value per row, never repeated
+      const seen=new Map(),dup=[];let blank=0;
+      rows.forEach((r,i)=>{if(!isObj(r))return;const v=r[cfg.keyCol];if(v==null||v===''||v==='—'){blank++;return}const k=String(v);if(seen.has(k))dup.push([k,seen.get(k),i]);else seen.set(k,i)});
+      if(blank)err(`config.keyCol: ${blank} row(s) have no ${cfg.keyCol} value; every row needs its own key`);
+      if(dup.length)err(`config.keyCol: ${dup.length} row(s) repeat a ${cfg.keyCol} value, e.g. ${JSON.stringify(dup[0][0])} in rows ${dup[0][1]} and ${dup[0][2]}; keyCol values must be unique`)}
     if(isObj(cfg)&&isStr(cfg.parentCol)&&isStr(cfg.keyCol)){  // parents must be rows, and must not loop
       const by=new Map(rows.filter(isObj).map((/** @type {any} */ r)=>[String(r[cfg.keyCol]),r])),par=(/** @type {any} */ r)=>{const v=r[cfg.parentCol];return v==null||v===''||v==='—'?null:by.get(String(v))||null};
       const lost=rows.filter(r=>isObj(r)&&r[cfg.parentCol]!=null&&r[cfg.parentCol]!==''&&r[cfg.parentCol]!=='—'&&!par(r));
