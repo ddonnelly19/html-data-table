@@ -262,7 +262,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <div class="wrap"><table id="t" aria-labelledby="ttl"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
 <div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>, <b>-20..-5</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
-<div class="built" id="built">Built with html-data-table 1.16.0 · generated <time datetime="2026-12-19T17:35:28.860Z">2026-12-19 17:35 UTC</time></div>
+<div class="built" id="built">Built with html-data-table 1.16.0 · generated <time datetime="2026-12-19T17:36:50.676Z">2026-12-19 17:36 UTC</time></div>
 </main>
 <script>
 // Generic data table template. build.js fills the placeholders listed in the README.
@@ -315,6 +315,9 @@ const money=(c,v)=>{if(isCurr(c.money))return new Intl.NumberFormat(LOCALE,{styl
 const intf=(c,v)=>c.group===false?String(Math.round(v)):Math.round(v).toLocaleString(LOCALE);
 // smallest and largest of a list by a loop: Math.min(...list) overflows the stack past about 120,000 values
 const minMax=a=>{let lo=Infinity,hi=-Infinity;for(const x of a){if(x<lo)lo=x;if(x>hi)hi=x}return [lo,hi]};
+// better: "high" (default for numbers), "low" (price, time, weight: the heat scale runs the other way and Compare marks the lowest) or "none" (default for money)
+const betterOf=c=>c.better==="low"||c.better==="high"||c.better==="none"?c.better:c.money?"none":"high";
+const heatOf=(c,v)=>heat(betterOf(c)==="low"?1-v/c.heat:v/c.heat);
 const heat=f=>f<0.3?"#e03131":f<0.5?"#f08c00":f<0.65?"#fab005":f<0.8?"#74b816":"#2f9e44";
 // yes/no columns (c.bool): values read as booleans from true/false or yes/no, y/n, 1/0, on/off text; shown, filtered and exported as Yes / No (JSON: true / false)
 const BOOL_T=/^(true|yes|y|1|on)$/i,BOOL_F=/^(false|no|n|0|off)$/i;
@@ -372,7 +375,7 @@ const tover=cleanOver(loadLS("tover","{}")),thide=new Set(cleanHide(loadLS("thid
 const saveTags=()=>{store.setItem(K("tags"),JSON.stringify(utags));store.setItem(K("tover"),JSON.stringify(tover));store.setItem(K("thide"),JSON.stringify([...thide]))};
 const tagCols=t=>tover[t]||SPEC_TAGS[t]||utags[t]||[];
 const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>!thide.has(t)&&tagCols(t).includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
-const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src||c.img?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
+const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.n&&c.better==="low"&&"Lower is better",c.n&&c.better==="high"&&c.money&&"Higher is better",c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src||c.img?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
 (function(){const saved=loadLS("order","null");if(Array.isArray(saved)){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
 // Number filters: >7, <=5.5, =3, 6-8, -20--5 or -20..-5 (either end may be negative); the locale's grouping and decimal marks are read. numTest gives the test, or null for text that is no number filter
 function numNorm(e){e=e.replace(/[\p{Sc}\s]/gu,"");if(NUM_PARTS.group)e=e.split(NUM_PARTS.group).join("");if(NUM_PARTS.decimal&&NUM_PARTS.decimal!==".")e=e.split(NUM_PARTS.decimal).join(".");return e}
@@ -467,7 +470,7 @@ const rowHtml=d=>{const m=TREE.get(d);return `<tr data-k="${esc(rowKey(d))}"${m&
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
   if(c.money)return `<td class="n">${money(c,v)}</td>`;
   const txt=c.n?(c.int?intf(c,v):decf(v,c.dec??1)):"";
-  if(c.heat)return `<td class="n" style="background:${heat(v/c.heat)}33">${txt}</td>`;
+  if(c.heat)return `<td class="n" style="background:${heatOf(c,v)}33">${txt}</td>`;
   if(c.n)return `<td class="n">${txt}</td>`;
   if(c.date)return isDate(v)?`<td class="dt" title="${esc(v)}">${linked(c,d,esc(dateText(v)))}</td>`:`<td style="color:var(--mute)">—</td>`;
   if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td style="white-space:normal;min-width:260px">${linked(c,d,esc(v))}</td>`;
@@ -810,7 +813,7 @@ function fmtVal0(c,d){const v=d[c.k];
  if(c.money)return money(c,v);
  if(c.bool&&(v==="Yes"||v==="No"))return v==="Yes"?'<span class="byes"><span aria-hidden="true">✓ </span>Yes</span>':'<span class="bno"><span aria-hidden="true">✗ </span>No</span>';
  if(c.int)return intf(c,v);
- if(c.heat)return `<span class="chip" style="background:${heat(v/c.heat)}33">${c.int?intf(c,v):decf(v,c.dec??1)}</span>`;
+ if(c.heat)return `<span class="chip" style="background:${heatOf(c,v)}33">${c.int?intf(c,v):decf(v,c.dec??1)}</span>`;
  if(c.n)return decf(v,c.dec??1);
  if(c.k===STATUS)return esc(v)+(d.note?`<div class="dnote">${esc(d.note)}</div>`:"");
  return linked(c,d,esc(v))}
@@ -892,12 +895,12 @@ cmpModal.addEventListener("change",e=>{if(e.target.id==="cmpdiff"||e.target.id==
 function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);const only=document.getElementById("cmpdiff")?.checked;
  const hasCl=items.some(d=>d.claims),stEl=document.getElementById("cmpst"),showSt=hasCl&&!noProv&&(stEl?stEl.checked:true);  // statements under each value
  const rows=COLS.filter(c=>!c.src).map(c=>{const vals=items.map(d=>d[c.k]);const same=vals.every(v=>JSON.stringify(v)===JSON.stringify(vals[0]));if(only&&same)return "";
-  let hi=null;if(c.n&&!c.money){const nums=vals.filter(v=>typeof v==="number");if(nums.length>1&&new Set(nums).size>1)hi=minMax(nums)[1]}
+  let hi=null;const bt=c.n?betterOf(c):"none";if(bt!=="none"){const nums=vals.filter(v=>typeof v==="number");if(nums.length>1&&new Set(nums).size>1)hi=minMax(nums)[bt==="low"?0:1]}
   return `<tr class="${same?"same":""}${isProv(c)?" prov":""}"><th>${esc(c.l)}</th>${items.map(d=>`<td class="${hi!=null&&d[c.k]===hi?"hi":""}">${fmtVal(c,d)}${showSt?provNote(c,d):""}</td>`).join("")}</tr>`}).join("");
  const srcRow=COLS.filter(c=>c.src).map(c=>`<tr class="prov"><th>${esc(c.l)}</th>${items.map(d=>`<td>${fmtVal(c,d)}</td>`).join("")}</tr>`).join("");
  cmpModal.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Compare ${items.length} ${CONFIG.rowNoun||"rows"}</div><label style="margin-left:auto;margin-right:12px;font-size:13px"><input type="checkbox" id="cmpdiff" ${only?"checked":""}> Only rows that differ</label>${hasCl?`<label id="cmpstl" style="margin-right:12px;font-size:13px" title="Every source value under each cell, with its references"><input type="checkbox" id="cmpst" ${showSt?"checked":""}> Statements</label>`:""}<button data-a="x" title="Close (Esc)">×</button></div>
  <div class="cscroll"><table class="ctab"><thead><tr><th></th>${items.map(d=>`<th>${titleOf(d)[0]}<div class="dsub">${titleOf(d)[1]}</div><button data-rm="${esc(rowKey(d))}" title="Remove from compare">Remove</button></th>`).join("")}</tr></thead><tbody>${rows}${srcRow}</tbody></table></div>
- <div class="dnote" style="padding:8px 14px">Bold green = highest value in a number row (no judgement on whether higher is better; costs are not highlighted). Grey rows are the same for all of them.</div>`}
+ <div class="dnote" style="padding:8px 14px">Bold green = the best value in a number row: the highest, or the lowest where the column says lower is better; money is marked only when its column says which is better. Grey rows are the same for all of them.</div>`}
 // hook into render / view state
 const _afterRender0=afterRender;afterRender=function(){addCmpBoxes();_afterRender0();if(!window._vp&&detKey&&dp.classList.contains("open"))openDetail(detKey)};
 const _getState0=getState;getState=function(){const st=_getState0();if(cmp.size)st.c=[...cmp];return st};
@@ -981,7 +984,7 @@ function showHist(c,th){if(c.sel)return showBreakdown(c,th);if(c.date)return sho
   let lo,w,nb;if(stat){lo=Math.floor(mn);nb=Math.max(1,Math.ceil(mx+1e-9)-lo);w=1}else{nb=Math.min(10,Math.max(1,new Set(v).size));lo=mn;w=(mx-mn)/nb||1}
   const bins=Array.from({length:nb},(_,i)=>({a:lo+i*w,b:lo+(i+1)*w,n:0}));v.forEach(x=>{let i=Math.floor((x-lo)/w);if(i>=nb)i=nb-1;if(i<0)i=0;bins[i].n++});
   const top=minMax(bins.map(b=>b.n))[1];const fmt=x=>c.money?money(c,x):c.int?intf(c,x):stat?String(x):decf(x,1);
-  const col=b=>{const m=(b.a+b.b)/2;return c.heat?heat(m/c.heat):"var(--acc)"};
+  const col=b=>{const m=(b.a+b.b)/2;return c.heat?heatOf(c,m):"var(--acc)"};
   p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${v.length} rows shown${blank?`, ${blank} blank`:""}</span><div class="hbars">`+
    bins.map((b,i)=>{const label=stat?`${fmt(b.a)}–${fmt(b.b-0.1)}`:`${fmt(b.a)}–${fmt(b.b)}`;return `<div class="hrow" data-i="${i}" title="Click to filter ${esc(c.l)} to ${label}"><span class="hl">${label}</span><span class="hb"><span style="width:${top?Math.max(2,b.n/top*100):0}%;background:${col(b)}"></span></span><span class="hn">${b.n}</span></div>`}).join("")+
    `</div><div class="dnote">Click a bar to filter to that range.</div>`;

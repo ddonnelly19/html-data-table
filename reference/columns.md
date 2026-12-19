@@ -8,6 +8,7 @@ Each entry of `cols` is `{k, l, ...flags}`. `node packages/table/build.js --init
 - `dh` hidden by default. `tags: [names]` column tags for the picker.
 - `unit` unit symbol shown after the header label (unless the label already has it) and after values in the details panel and compare view.
 - `agg` the summary row figure for a number column: `"avg"` (default, with min–max), `"sum"`, `"median"`, `"min"` or `"max"`; set to anything but `"avg"`, it also shows in Group by headings. `config.summary` sets it for every number column.
+- `better`: `"high"` (default for number columns), `"low"` (price, time, weight, error rate: the `heat` tint runs green for low values and Compare marks the lowest) or `"none"` (default for money: no mark).
 - `link` the data field holding an address that makes the value a link (opens a new tab).
 - `wide` wrapping text. `sel` a choice filter (multi-select with counts, and a value breakdown on the header).
 

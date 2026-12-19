@@ -40,6 +40,11 @@
 /** @type {any} */ var window;
 /** @type {any} */ var location;
 /** @type {any} */ var localStorage;
+/** @type {any} */ var markRows;
+/** @type {any} */ var fmtVal;
+/** @type {any} */ var drawCmp;
+/** @type {any} */ var heat;
+/** @type {any} */ var heatOf;
 /** @type {any} */ var fmtNum;
 /** @type {any} */ var COLBY;
 /** @type {any} */ var minMax;
@@ -389,6 +394,12 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   const g=await p.evaluate(()=>COLS.find(c=>c.sel&&!hidden.has(c.k)).k);await p.selectOption('#grpsel',g);const head=await p.evaluate(()=>document.querySelector('#t tbody tr.grp').textContent);
   const href=await p.evaluate(()=>location.href);await p.selectOption('#grpsel','');await p.selectOption(sel,'avg');
   ok('summary: sum figure, group headings, view link (#180)',r1[1].includes(r1[0])&&/ sum /.test(head)&&/"ag":\{/.test(decodeURIComponent(href)),JSON.stringify({r1,head:head.slice(0,90)}))}}
+ // #181: better:"low" reverses the heat scale and makes Compare mark the lowest value
+ {const r=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money);const ks=DATA.slice(0,2).map(rowKey);ks.forEach(k=>cmp.add(k));c.better='low';drawCmp();
+   const lo=Math.min(...DATA.slice(0,2).map(d=>d[c.k]));const row=[...document.querySelectorAll('#cmpm .ctab tbody tr')].find(tr=>tr.querySelector('th').textContent===c.l);
+   const hiTxt=row&&row.querySelector('td.hi')?row.querySelector('td.hi').textContent:'';const h=heatOf({heat:10,better:'low'},9)===heat(0.1);
+   delete c.better;cmp.clear();markRows();return {hiTxt,lo:fmtVal(c,{[c.k]:lo}),h}});
+  ok('better: low marks the lowest in Compare and reverses heat (#181)',r.h&&r.hiTxt.startsWith(String(r.lo).replace(/<[^>]+>/g,'')),JSON.stringify(r))}
  // #178: number filters read negative ranges, and text that is no number filter is marked instead of quietly matching
  {const ti=await p.evaluate(()=>COLS.findIndex(c=>c.k==='temp'));if(ti>=0){const sel=`#t thead tr.f th:nth-child(${ti+1}) input`;const res={};
   for(const e of ['-200--100','-200..-100','..-150','>-70','-100-0','abc']){await p.fill(sel,e);await p.waitForTimeout(250);res[e]=await p.evaluate(s=>[window._shown.length,document.querySelector(s).classList.contains('bad'),document.getElementById('chips').textContent.includes('not a number filter')],sel)}
