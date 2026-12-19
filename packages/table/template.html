@@ -632,9 +632,11 @@ function saveFile(name,blob){
 // exports hold every matching row, also those under a closed parent, and a Parent column when rows have parents
 const xRows=()=>window._export||window._shown,xCols=()=>{let cols=COLS.filter(c=>!hidden.has(c.k));if(PCOL&&!COLS.some(c=>c.k===PCOL))cols=[...cols,{k:PCOL,l:"Parent"}];
  if(stars.size){for(const d of DATA)d.__star=stars.has(rowKey(d))?"Yes":"No";cols=[{k:"__star",l:"Starred",bool:1},...cols]}return cols};  // a Starred column when any row is starred
+// CSV: a text cell that starts with = + - @, a tab or a carriage return would open as a formula in a spreadsheet, so it gets a leading ' (OWASP CSV injection); numbers stay as they are
+const csvSafe=(c,v)=>typeof v==="string"&&!c.n&&/^[=+\-@\t\r]/.test(v)?"'"+v:v;
 document.getElementById("csv").onclick=()=>{const cols=xCols();const q=v=>{const s=v==null?"":String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>s.n+": "+s.u).join("; ");if(c.list)return cellText(c,d);if(c.k===STATUS&&d.note)return v+" ("+d.note+")";return v};
- const lines=[cols.map(c=>q(c.l)).join(","),...xRows().map(d=>cols.map(c=>q(val(d,c))).join(","))];
+ const lines=[cols.map(c=>q(c.l)).join(","),...xRows().map(d=>cols.map(c=>q(csvSafe(c,val(d,c)))).join(","))];
  saveFile(CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".csv",new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}))};
 document.getElementById("json").onclick=()=>{const cols=xCols();
  const out=xRows().map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):c.img?(v&&v!=="—"?{url:v}:null):c.list?listJson(v||[]):c.bool&&(v==="Yes"||v==="No")?v==="Yes":(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});

@@ -367,6 +367,11 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   await p.click('#reset');ok('Clear filters unticks grouped toggles',await p.evaluate(()=>!tgOn.size&&!document.querySelector('#toggles input:checked')))}
  // exports
  for(const id of ['csv','json','md']){await p.click('#exp summary');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)]);ok('export '+id,!!dl.suggestedFilename(),dl.suggestedFilename())}
+ // #177: a text cell that starts with = + - @ is written with a leading ' so a spreadsheet does not run it; numbers keep their minus sign
+ {const k0=await p.evaluate(()=>{const c=COLS.find(c=>!c.n&&!c.src&&!c.img&&!c.list&&!ID.includes(c.k)&&!hidden.has(c.k));const d=window._shown[0];window._csvX=[d,c.k,d[c.k]];d[c.k]='=HYPERLINK("http://x.invalid","y")';render();return c.l});
+  await p.click('#exp summary');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#csv')]);const txt=require('fs').readFileSync(/** @type {string} */ (await dl.path()),'utf8');
+  await p.evaluate(()=>{const [d,k,v]=window._csvX;d[k]=v;render()});
+  ok('CSV export: formula-like text gets a leading quote',txt.includes(`"'=HYPERLINK(""http://x.invalid"",""y"")"`)&&!/,=HYPERLINK/.test(txt),k0)}
  // artifact viewer: Export saves through claude.use("downloads"), and falls back to a download link when the capability is unavailable
  {const url=p.url().split('#')[0].split('?')[0];
   const v=await ctx.newPage();await v.addInitScript(()=>{const w=/** @type {any} */(window);w.__saved=[];w.claude={use:(/** @type {string} */ n)=>Promise.resolve(n==='downloads'?{save:async(/** @type {any} */ o)=>{w.__saved.push({f:o.filename,blob:o.data instanceof Blob,size:o.data.size})}}:null)}});
