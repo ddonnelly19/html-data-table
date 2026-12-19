@@ -24,7 +24,7 @@ const {merge}=require('./packages/model/merge.js');
   console.log(`${report.entities} rows; disagreements: `+(d.length?d.map(([k,n])=>k+' '+n).join(', '):'none')+(report.deprecated?`; ${report.deprecated} deprecated values`:''));
   // data management page, linked both ways with the table page
   const rel=(/** @type {any} */ from,/** @type {any} */ to)=>path.relative(path.dirname(path.resolve(from)),path.resolve(to)).split(path.sep).join('/');
-  if(manOut){fs.writeFileSync(manOut,require('./packages/table/manage.js').manage(JSON.parse(fs.readFileSync(pkgFile,'utf8')),res,{tableHref:out&&rel(manOut,out)}));console.log('wrote '+manOut)
+  if(manOut){fs.writeFileSync(manOut,require('./packages/table/manage.js').manage(JSON.parse(fs.readFileSync(pkgFile,'utf8')),res,{tableHref:out&&rel(manOut,out),pkgFile:path.basename(pkgFile)}));console.log('wrote '+manOut)
     if(out)spec.links=[...(spec.links||[]),{href:rel(out,manOut),text:'Data management',tip:'Sources, survivorship rules, field mapping, conflicts and deprecated values'}]}
   if(odOut){const od=require('./packages/model/odata.js').toOData(JSON.parse(fs.readFileSync(pkgFile,'utf8')),res);fs.mkdirSync(odOut,{recursive:true});
     for(const[n,t]of Object.entries(od.files))fs.writeFileSync(path.join(odOut,n),t);console.log(`wrote ${odOut}/ (OData: $metadata, index.json and ${od.sets.length} entity sets: ${od.sets.join(', ')})`)}

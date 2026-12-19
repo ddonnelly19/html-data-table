@@ -40,6 +40,8 @@
 /** @type {any} */ var window;
 /** @type {any} */ var location;
 /** @type {any} */ var localStorage;
+/** @type {any} */ var grpBin;
+/** @type {any} */ var grpK;
 /** @type {any} */ var markRows;
 /** @type {any} */ var fmtVal;
 /** @type {any} */ var drawCmp;
@@ -381,13 +383,13 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  // #179 / #182: a number column groups into ranges; collapsed groups are saved and carried in view links ("all" for Collapse all)
  {const nk=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money&&new Set(DATA.map(d=>d[c.k])).size>5);return c&&c.k});if(nk){
   await p.selectOption('#grpsel',nk);const each=await p.evaluate(()=>[window._groups.length,!document.getElementById('grpbin').hidden]);
-  await p.selectOption('#grpbin','5');const five=await p.evaluate(()=>window._groups.map(g=>g.l));
+  await p.selectOption('#grpbin','5');const five=await p.evaluate(()=>window._groups.map((/** @type {any} */ g)=>g.l));
   await p.click('#grpall');const href=await p.evaluate(()=>location.href);
   const c7=await b.newContext();const q7=await c7.newPage();await q7.goto(href);await q7.waitForTimeout(150);
-  const re=await q7.evaluate(()=>[window._groups.length,window._groups.every(g=>!g.open),window._shown.length,document.getElementById('count').textContent]);await c7.close();
-  await p.reload();await p.waitForTimeout(150);const kept=await p.evaluate(()=>[grpK,grpBin,window._groups&&window._groups.every(g=>!g.open)]);
+  const re=await q7.evaluate(()=>[window._groups.length,window._groups.every((/** @type {any} */ g)=>!g.open),window._shown.length,document.getElementById('count').textContent]);await c7.close();
+  await p.reload();await p.waitForTimeout(150);const kept=await p.evaluate(()=>[grpK,grpBin,window._groups&&window._groups.every((/** @type {any} */ g)=>!g.open)]);
   await p.click('#grpall');await p.selectOption('#grpsel','');
-  ok('group by: ranges for a number column, collapsed groups kept and in links (#179, #182)',each[1]&&five.length>1&&five.length<=5&&five.every(l=>l==='—'||l.includes(' – '))&&/"gc":"all"/.test(decodeURIComponent(href))&&re[1]&&re[2]===0&&/collapsed groups/.test(re[3])&&kept[0]===nk&&kept[1]==='5'&&kept[2],JSON.stringify({each,five,re,kept}))}}
+  ok('group by: ranges for a number column, collapsed groups kept and in links (#179, #182)',each[1]&&five.length>1&&five.length<=5&&five.every((/** @type {string} */ l)=>l==='—'||l.includes(' – '))&&/"gc":"all"/.test(decodeURIComponent(href))&&re[1]&&re[2]===0&&/collapsed groups/.test(re[3])&&kept[0]===nk&&kept[1]==='5'&&kept[2],JSON.stringify({each,five,re,kept}))}}
  // #180: the summary cell's select switches its figure (sum, median, …), kept per table and in links; with Group by on, group headings show it too
  {const nk=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money&&!hidden.has(c.k));return c&&c.k});if(nk){const sel=`#t tfoot select.agg[data-k="${nk}"]`;
   await p.selectOption(sel,'sum');const r1=await p.evaluate(k=>{const c=COLBY[k];const want=fmtNum(c,DATA.reduce((a,d)=>a+(typeof d[k]==='number'?d[k]:0),0));return [want,document.querySelector(`#t tfoot select.agg[data-k="${k}"]`).closest('td').textContent]},nk);
@@ -401,10 +403,10 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
    delete c.better;cmp.clear();markRows();return {hiTxt,lo:fmtVal(c,{[c.k]:lo}),h}});
   ok('better: low marks the lowest in Compare and reverses heat (#181)',r.h&&r.hiTxt.startsWith(String(r.lo).replace(/<[^>]+>/g,'')),JSON.stringify(r))}
  // #178: number filters read negative ranges, and text that is no number filter is marked instead of quietly matching
- {const ti=await p.evaluate(()=>COLS.findIndex(c=>c.k==='temp'));if(ti>=0){const sel=`#t thead tr.f th:nth-child(${ti+1}) input`;const res={};
+ {const ti=await p.evaluate(()=>COLS.findIndex(c=>c.k==='temp'));if(ti>=0){const sel=`#t thead tr.f th:nth-child(${ti+1}) input`;const res=/** @type {Record<string,any>} */ ({});
   for(const e of ['-200--100','-200..-100','..-150','>-70','-100-0','abc']){await p.fill(sel,e);await p.waitForTimeout(250);res[e]=await p.evaluate(s=>[window._shown.length,document.querySelector(s).classList.contains('bad'),document.getElementById('chips').textContent.includes('not a number filter')],sel)}
   await p.fill(sel,'');await p.waitForTimeout(250);
-  const exp={'-200--100':4,'-200..-100':4,'..-150':3,'>-70':4,'-100-0':1};
+  const exp=/** @type {Record<string,number>} */ ({'-200--100':4,'-200..-100':4,'..-150':3,'>-70':4,'-100-0':1});
   ok('number filters: negative ranges and unreadable text (#178)',Object.entries(exp).every(([e,n])=>res[e][0]===n&&!res[e][1])&&res.abc[0]===9&&res.abc[1]&&res.abc[2],JSON.stringify(res))}}
  // #177: a text cell that starts with = + - @ is written with a leading ' so a spreadsheet does not run it; numbers keep their minus sign
  {const k0=await p.evaluate(()=>{const c=COLS.find(c=>!c.n&&!c.src&&!c.img&&!c.list&&!ID.includes(c.k)&&!hidden.has(c.k));const d=window._shown[0];window._csvX=[d,c.k,d[c.k]];d[c.k]='=HYPERLINK("http://x.invalid","y")';render();return c.l});

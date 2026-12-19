@@ -100,7 +100,7 @@ function validate(spec,rows){
         err(at+': claims must be {column: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}]}]}');
     });
     if(isObj(cfg)&&isStr(cfg.keyCol)){  // keyCol is the row key in the page (stars, compare, details, links, parents): one value per row, never repeated
-      const seen=new Map(),dup=[];let blank=0;
+      const seen=new Map(),dup=/** @type {any[][]} */ ([]);let blank=0;
       rows.forEach((r,i)=>{if(!isObj(r))return;const v=r[cfg.keyCol];if(v==null||v===''||v==='—'){blank++;return}const k=String(v);if(seen.has(k))dup.push([k,seen.get(k),i]);else seen.set(k,i)});
       if(blank)err(`config.keyCol: ${blank} row(s) have no ${cfg.keyCol} value; every row needs its own key`);
       if(dup.length)err(`config.keyCol: ${dup.length} row(s) repeat a ${cfg.keyCol} value, e.g. ${JSON.stringify(dup[0][0])} in rows ${dup[0][1]} and ${dup[0][2]}; keyCol values must be unique`)}

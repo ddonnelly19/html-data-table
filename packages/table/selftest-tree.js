@@ -32,7 +32,7 @@ ok('validate: parentCol needs keyCol',validate(Object.assign(spec(),{config:{key
 {const loop=copy();loop[0].parent='v4';ok('validate: a loop in parent links is an error',validate(spec(),loop).errors.some(e=>/own ancestor/.test(e)))}
 {const d=copy();d[1].id=d[0].id;ok('validate: a repeated keyCol value is an error (#174)',validate(spec(),d).errors.some(e=>/repeat a id value/.test(e)),validate(spec(),d).errors.join('; '))}
 {const d=copy();delete d[1].id;ok('validate: a row without a keyCol value is an error (#174)',validate(spec(),d).errors.some(e=>/have no id value/.test(e)))}
-{const sp=spec();sp.config.idCols=['name','kind'];delete sp.config.keyCol;delete sp.config.parentCol;const d=copy().slice(0,2);d[0].name='a|b';d[0].kind='c';d[1].name='a';d[1].kind='b|c';
+{const sp=/** @type {any} */ (spec());sp.config.idCols=['name','kind'];delete sp.config.keyCol;delete sp.config.parentCol;const d=copy().slice(0,2);d[0].name='a|b';d[0].kind='c';d[1].name='a';d[1].kind='b|c';
  const r=require('child_process').spawnSync(process.execPath,['-e',`require(${JSON.stringify(path.join(__dirname,'build.js'))}).build(${JSON.stringify(sp)},${JSON.stringify(d)})`],{encoding:'utf8'});
  ok('build: idCols that collide once joined with "|" stop the build (#174)',r.status!==0&&/joined with/.test(r.stderr),r.stderr.slice(0,200))}
 ok('validate: childrenOpen must be true or false',validate(spec({childrenOpen:'no'}),copy()).errors.some(e=>/childrenOpen/.test(e)));

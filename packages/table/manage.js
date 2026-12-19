@@ -7,6 +7,10 @@
 // fields, value and key problems, conflicts (rows where sources disagree) and deprecated values.
 //   manage(pkg, result, {tableHref})  ->  HTML string     (result = merge(pkg, ...))
 
+const fs=require('fs'),path=require('path'),M=require('../model/mapping.js');
+const RULES=['fresh','priority','recency','majority','completeness','trust'];  // survivorship rules merge.js knows (its RULES)
+// JSON and script text that cannot close the <script> element
+const BS=String.fromCharCode(92),json=(/** @type {any} */ v)=>JSON.stringify(v).replace(/</g,BS+'u003c'),safe=(/** @type {string} */ t)=>t.replace(/<\/script/gi,BS+'u003c/script');
 const esc=(/** @type {any} */ s)=>String(s??'').replace(/[&<>"']/g,c=>(/** @type {Record<string,string>} */ ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}))[c]);
 const days=(/** @type {any} */ a,/** @type {any} */ b)=>Math.round((Date.parse(a)-Date.parse(b))/864e5);
 const show=(/** @type {any} */ v)=>v==null||v===''?'—':Array.isArray(v)?v.map(x=>x&&typeof x==='object'?x.v??x.name:x).join('; '):typeof v==='object'?JSON.stringify(v):String(v);
@@ -28,7 +32,7 @@ const table=(/** @type {any} */ id,/** @type {any} */ head,/** @type {any} */ ro
   :`<p class="empty">${esc(empty)}</p>`;
 const h=(/** @type {any} */ s)=>({html:s}),plural=(/** @type {any} */ n,/** @type {any} */ w)=>`${n} ${w}${n===1?'':'s'}`;
 
-function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tableHref?:string,maxRows?:number}} */ opts={}){
+function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tableHref?:string,maxRows?:number,pkgFile?:string}} */ opts={}){
   const{rows,report}=result,R=new Map(pkg.resources.map((/** @type {any} */ r)=>[r.name,r]));
   const T=pkg.resources.find((/** @type {any} */ r)=>r['x-merge']),X=T['x-merge'],S=X.survivorship||{},F=T.schema.fields;
   const K=/** @type {any} */ ([].concat(T.schema.primaryKey))[0],label=F.find((/** @type {any} */ f)=>f.name!==K&&(f.type||'string')==='string'&&f['x-formula']==null);
@@ -44,7 +48,7 @@ function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tab
   const srcRows=src.map((/** @type {any} */ s)=>{const r=report.sources[s.name]||{},f=s['x-fetch'],link=s.sources&&s.sources[0]&&s.sources[0].path;
     const probs=Object.values(r.issues||{}).reduce((a,x)=>a+x.count,0);
     return[{html:`<b>${esc(s.name)}</b>`,cls:'nw'},h(link&&/^https?:/.test(link)?`<a href="${esc(link)}" target="_blank" rel="noopener">${esc(s.title||s.name)}</a>`:esc(s.title||s.name)),
-      s['x-priority']??'—',s['x-trust']??'—',s['x-staleDays']??S.maxAgeDays??'—',{html:esc(s['x-retrieved']),cls:'nw'},{html:`${days(asOf,s['x-retrieved'])}${stale(s)?' <span class="tag bad">stale</span>':''}`,cls:'n'},
+      ...[['x-priority',s['x-priority']],['x-trust',s['x-trust']],['x-staleDays',s['x-staleDays']??S.maxAgeDays]].map(([p,v])=>({html:`<span class="ev" data-src="${esc(s.name)}" data-p="${p}">${esc(v??'—')}</span>`,cls:typeof v==='number'?'n':''})),{html:esc(s['x-retrieved']),cls:'nw'},{html:`${days(asOf,s['x-retrieved'])}${stale(s)?' <span class="tag bad">stale</span>':''}`,cls:'n'},
       h(f?esc([f.agent&&[f.agent.name,f.agent.version].filter(Boolean).join(' '),f.method].filter(Boolean).join(' · '))+(f.startedAt?`<div class="mute">${esc(f.startedAt)}${f.endedAt?' → '+esc(f.endedAt):''}</div>`:'')+(f.note?`<div class="mute">${esc(f.note)}</div>`:''):'<span class="mute">not recorded</span>'),
       r.records??0,r.matched??0,{html:r.unmatchedCount?`<span class="warn">${r.unmatchedCount}</span>`:'0',cls:'n'},{html:r.duplicates?`<span class="warn">${r.duplicates.length}</span>`:'0',cls:'n'},
       {html:(r.unmapped||[]).length?`<a href="#unmapped">${r.unmapped.length}</a>`:'0',cls:'n'},{html:probs?`<a href="#problems" class="warn">${probs}</a>`:'0',cls:'n'}]});
@@ -53,8 +57,9 @@ function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tab
   const ruleText=(/** @type {any} */ r)=>[r.rules&&'rules: '+r.rules.join(' → '),r.priority&&'priority: '+Object.entries(r.priority).map(([k,v])=>k+' '+v).join(', '),
     r.trust&&'trust: '+Object.entries(r.trust).map(([k,v])=>k+' '+v).join(', '),r.decay&&`decay: half-life ${r.decay.halfLifeDays} d${r.decay.min!=null?', min '+r.decay.min:''}`,
     r.maxAgeDays!=null&&`stale after ${r.maxAgeDays} d`,r.tolerance!=null&&'tolerance '+r.tolerance,r.compare&&'compare '+r.compare,r.flag===false&&'never flagged'].filter(Boolean).join(' · ');
-  const ruleRows=[['Whole table',ruleText({...S,rules:S.rules||['fresh','priority','recency']})||'—']];
-  for(const[k,r]of Object.entries(S.fields||{}))ruleRows.push([fieldTitle(k),ruleText(r)||'—']);
+  const rl=(/** @type {string} */ rf,/** @type {string} */ t)=>h(`<span class="rl" data-rf="${esc(rf)}">${esc(t)}</span>`);  // marked for Edit settings (manage-edit.js)
+  const ruleRows=[['Whole table',rl('',ruleText({...S,rules:S.rules||['fresh','priority','recency']})||'—')]];
+  for(const[k,r]of Object.entries(S.fields||{}))ruleRows.push([fieldTitle(k),rl(k,ruleText(r)||'—')]);
   if(S.classes)for(const[v,c]of Object.entries(S.classes.values||{})){ruleRows.push([`${fieldTitle(S.classes.field)} = ${v}`,ruleText(c)||'—']);
     for(const[k,r]of Object.entries(c.fields||{}))ruleRows.push([`${fieldTitle(S.classes.field)} = ${v}: ${fieldTitle(k)}`,ruleText(r)||'—'])}
 
@@ -65,12 +70,13 @@ function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tab
     return[h(`<b>${esc(lab)}</b><div class="mute">${esc(n)}${col?' · '+col:''}</div>`),[f.type||'string',f.unit].filter(Boolean).join(' · '),
       h((x.tags||[]).map((/** @type {any} */ t)=>`<span class="tag">${esc(t)}</span>`).join(' ')),
       ...src.map((/** @type {any} */ s)=>{const M=s['x-map']||{},m=n===K?M.key:(M.fields||{})[n];if(fx!=null)return h('<span class="mute">—</span>');
-        if(m==null)return h('<span class="mute">not mapped</span>');const c=n===K?(report.sources[s.name]||{}).matched:(filled[n]||{})[s.name]||0;
-        return h(`<code>${esc(mapText(m))}</code><div class="mute">${c} of ${rows.length} rows</div>`)}),
+        const at=`class="mc" data-src="${esc(s.name)}" data-f="${esc(n)}"`;
+        if(m==null)return h(`<div ${at}><span class="mute">not mapped</span></div>`);const c=n===K?(report.sources[s.name]||{}).matched:(filled[n]||{})[s.name]||0;
+        return h(`<div ${at}><code>${esc(mapText(m))}</code><div class="mute">${c} of ${rows.length} rows</div></div>`)}),
       fx!=null?h(`<code>= ${esc(fx)}</code>`):'']});
 
   // unmapped fields and problems
-  const unRows=src.flatMap((/** @type {any} */ s)=>((report.sources[s.name]||{}).unmapped||[]).map((/** @type {any} */ u)=>[s.name,h(`<code>${esc(u.field)}</code>`),u.count,u.sample]));
+  const unRows=src.flatMap((/** @type {any} */ s)=>((report.sources[s.name]||{}).unmapped||[]).map((/** @type {any} */ u)=>[s.name,h(`<code class="um" data-src="${esc(s.name)}" data-u="${esc(u.field)}">${esc(u.field)}</code>`),u.count,u.sample]));
   const probRows=src.flatMap((/** @type {any} */ s)=>{const r=report.sources[s.name]||{};return[
     ...Object.entries(r.issues||{}).map(([k,x])=>[s.name,k,x.count,x.samples.map(show).join(', ')]),
     ...(r.unmatchedCount?[[s.name,'record without a key',r.unmatchedCount,(r.unmatched||[]).map(show).join(', ')]]:[]),
@@ -128,6 +134,12 @@ document.querySelectorAll('th').forEach(th=>th.addEventListener('click',()=>{con
   const val=tr=>{const s=tr.children[i].innerText.trim(),n=parseFloat(s.replace(/,/g,''));return /^-?[\\d,.]+%?$/.test(s)&&!isNaN(n)?n:s.toLowerCase()};
   [...b.rows].sort((x,y)=>{const a=val(x),c=val(y);return(a<c?-1:a>c?1:0)*dir}).forEach(tr=>b.appendChild(tr))}));
 document.getElementById('q').addEventListener('input',e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('tbody tr').forEach(tr=>{tr.hidden=!!q&&!tr.innerText.toLowerCase().includes(q)})});
+</script>
+<script>
+// Edit settings (manage-edit.js): the package as built, the units and rules it accepts
+window.HDT_EDIT=${json({pkg,units:[...Object.keys(M.UNITS),...Object.keys(M.ALIAS||{})],rules:RULES,file:opts.pkgFile||'datapackage.json'})};
+window.mapText=${safe(mapText.toString())};
+${safe(fs.readFileSync(path.join(__dirname,'manage-edit.js'),'utf8'))}
 </script></body></html>
 `;
 }

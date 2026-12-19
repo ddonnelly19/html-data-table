@@ -217,6 +217,28 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   await page.setViewportSize({width:1280,height:720});await page.emulateMedia({colorScheme:null});
   await page.fill('#q','owner');
   ok('manage: the filter box filters every table',await page.evaluate(()=>[...document.querySelectorAll('tbody tr')].filter(tr=>!tr.hidden).length)===1);
+  // #183: Edit settings: change a mapping, a source priority and the rules, check what is wrong as you type, keep the edits over a reload, download the package; the next merge applies it
+  await page.fill('#q','');await page.evaluate(()=>localStorage.clear());await page.reload();await page.click('#editbtn');
+  await page.click('.mc[data-src="network-b"][data-f="wind"] .ed');await page.fill('#medit input[name=from]','wind_mph');await page.fill('#medit input[name=unit]','furlongs');
+  const bad=await page.textContent('#merr');await page.fill('#medit input[name=from]','/wind_mph');await page.fill('#medit input[name=unit]','[mi_i]/h');await page.fill('#medit input[name=round]','0');await page.click('#msave');
+  const pr='.ev[data-src="network-a"][data-p="x-priority"] input';await page.fill(pr,'30');await page.dispatchEvent(pr,'change');
+  const rr='.rl[data-rf=""] input[data-a=rules]';await page.fill(rr,'priority, nonsense');await page.dispatchEvent(rr,'change');const rbad=await page.textContent('.rl[data-rf=""] .err');
+  await page.fill(rr,'priority, recency');await page.dispatchEvent(rr,'change');
+  const ums=await page.$('td:has(.um[data-src="network-a"]) select');if(ums)await ums.selectOption('name');
+  const ch=await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().map((/** @type {any} */ c)=>c.what+': '+c.from+' -> '+c.to));
+  ok('manage edit: checks pointers, units and rules as you type',/pointer starts with \//.test(bad||'')&&/Unknown unit "furlongs"/.test(bad||'')&&/Unknown rule: nonsense/.test(rbad||''),bad+' | '+rbad);
+  ok('manage edit: changes listed (mapping, priority, rules, an unmapped field mapped)',ch.length===4&&ch.some((/** @type {string} */ c)=>/Network B · Mean Wind: \/wind_mph · from \[mi_i\]\/h -> \/wind_mph · from \[mi_i\]\/h · round 0/.test(c))&&ch.some((/** @type {string} */ c)=>/Network A · priority: 10 -> 30/.test(c))&&ch.some((/** @type {string} */ c)=>/Rules · Whole table/.test(c))&&ch.some((/** @type {string} */ c)=>/Network A · Name: \/name -> \/owner/.test(c)),JSON.stringify(ch));
+  await page.reload();const kept=await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length);
+  await page.click('#editbtn');
+  if(axeSrc){await page.click('.mc[data-src="network-b"][data-f="wind"] .ed');for(const scheme of /** @type {('light'|'dark')[]} */ (['light','dark'])){await page.emulateMedia({colorScheme:scheme});await page.addScriptTag({content:axeSrc});
+    const v=await page.evaluate(async()=>(await /** @type {any} */ (window).axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag22aa']})).violations.map((/** @type {any} */ x)=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target}`));
+    ok(`manage edit: accessibility ${scheme}, editing and in the dialog`,!v.length,v.join('; '))}await page.keyboard.press('Escape');await page.emulateMedia({colorScheme:null})}
+  const [dl]=await Promise.all([page.waitForEvent('download'),page.click('#mdl')]);const edited=JSON.parse(fs.readFileSync(/** @type {string} */ (await dl.path()),'utf8'));
+  const ep=path.join(dir,'edited.json');fs.writeFileSync(ep,JSON.stringify(edited));const dp=path.join(dir,'edited-data.json');
+  cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),ep,'--data',dp]);const er=JSON.parse(fs.readFileSync(dp,'utf8')).find((/** @type {any} */ r)=>r.id==='ST-001');fs.rmSync(ep);fs.rmSync(dp);
+  ok('manage edit: kept over a reload; the downloaded package merges with the edits applied',kept===4&&dl.suggestedFilename()==='datapackage.json'&&edited.resources[0]['x-priority']===30&&er&&er.elev===1219,JSON.stringify({kept,f:dl.suggestedFilename(),elev:er&&er.elev}));
+  await page.click('#mdiscard');ok('manage edit: Discard brings back the package as built',await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length===0&&!localStorage.length));
+  ok('manage edit: no script errors',!errors.length,errors.join('; '));
   fs.mkdirSync(path.join(path.dirname(file),'m'),{recursive:true});
   const cli=cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),path.join(dir,'datapackage.json'),path.join(path.dirname(file),'cli.html'),'--manage',path.join(path.dirname(file),'m','cli-manage.html')]).toString();
   ok('merge.js --manage writes the page and links the table to it',/wrote .*cli-manage\.html/.test(cli)&&/<nav class="hlinks"[^>]*><a href="m\/cli-manage\.html" title="[^"]+">Data management<\/a>/.test(fs.readFileSync(path.join(path.dirname(file),'cli.html'),'utf8'))&&/href="\.\.\/cli\.html"/.test(fs.readFileSync(path.join(path.dirname(file),'m','cli-manage.html'),'utf8')))
