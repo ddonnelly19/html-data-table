@@ -260,7 +260,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <div class="wrap"><table id="t" aria-labelledby="ttl"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
 <div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
-<div class="built" id="built">Built with html-data-table 1.16.0 · generated <time datetime="2026-12-18T18:34:28.318Z">2026-12-18 12:34 CST</time></div>
+<div class="built" id="built">Built with html-data-table 1.16.0 · generated <time datetime="2026-12-19T17:20:06.479Z">2026-12-19 17:20 UTC</time></div>
 </main>
 <script>
 // Generic data table template. build.js fills the placeholders listed in the README.
@@ -309,6 +309,8 @@ const money=(c,v)=>{if(isCurr(c.money))return new Intl.NumberFormat(LOCALE,{styl
  const t=Math.round(v).toLocaleString(LOCALE);return typeof c.money==="string"?t+" "+c.money:"$"+t};
 // whole numbers: "1,234", or "1234" for a column with group:false (years, ids)
 const intf=(c,v)=>c.group===false?String(Math.round(v)):Math.round(v).toLocaleString(LOCALE);
+// smallest and largest of a list by a loop: Math.min(...list) overflows the stack past about 120,000 values
+const minMax=a=>{let lo=Infinity,hi=-Infinity;for(const x of a){if(x<lo)lo=x;if(x>hi)hi=x}return [lo,hi]};
 const heat=f=>f<0.3?"#e03131":f<0.5?"#f08c00":f<0.65?"#fab005":f<0.8?"#74b816":"#2f9e44";
 // yes/no columns (c.bool): values read as booleans from true/false or yes/no, y/n, 1/0, on/off text; shown, filtered and exported as Yes / No (JSON: true / false)
 const BOOL_T=/^(true|yes|y|1|on)$/i,BOOL_F=/^(false|no|n|0|off)$/i;
@@ -367,7 +369,7 @@ const saveTags=()=>{store.setItem(K("tags"),JSON.stringify(utags));store.setItem
 const tagCols=t=>tover[t]||SPEC_TAGS[t]||utags[t]||[];
 const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>!thide.has(t)&&tagCols(t).includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
 const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src||c.img?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
-(function(){const saved=JSON.parse(store.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
+(function(){const saved=loadLS("order","null");if(Array.isArray(saved)){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
 let dragK=null;
 function buildHeader(){h.innerHTML="";f.innerHTML="";
 COLS.forEach(c=>{
@@ -579,7 +581,7 @@ const typedNow=(e,f)=>{if(e.key==="Enter"){clearTimeout(typeT);f()}};
 {const q=document.getElementById("q");q.oninput=()=>typed(render);q.addEventListener("keydown",e=>typedNow(e,render))}
 {const b=document.getElementById("treeon");if(b){if(CONFIG.childLabel)document.getElementById("treetxt").textContent=CONFIG.childLabel;b.onchange=()=>{treeOpen=b.checked;treeFlip.clear();render()}}}
 document.getElementById("reset").onclick=()=>{starOnly=false;document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];tgOn.clear();f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
-var hidden=new Set(JSON.parse(store.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
+var hidden=new Set((a=>Array.isArray(a)?a.map(String):null)(loadLS("hidden","null"))||COLS.filter(c=>c.dh).map(c=>c.k));
 function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>off(c)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
 // ---- Columns picker: All, tags (presets show as tags) (click: show only; Shift+click: add or remove), user tags ----
 const colsDiv=document.getElementById("cols");let editTag=null;
@@ -648,7 +650,7 @@ document.getElementById("md").onclick=()=>{const cols=xCols();const cell=v=>(v==
 document.addEventListener("click",e=>{const x=document.getElementById("exp");if(x.open&&!x.contains(e.target))x.open=false});
 // ---- Summary row, frozen columns, shareable/named views ----
 const tfootTr=document.querySelector("#t tfoot tr");
-let frz=+(store.getItem(K("freeze"))??(CONFIG.freeze??3)), smOn=(store.getItem(K("summary"))??"1")==="1";
+const frzOk=x=>Number.isInteger(x)&&x>=0&&x<=4;let frz=(x=>frzOk(x)?x:frzOk(CONFIG.freeze)?CONFIG.freeze:3)(+(store.getItem(K("freeze"))??(CONFIG.freeze??3))), smOn=(store.getItem(K("summary"))??"1")==="1";
 const frzSel=document.getElementById("frz"),smBox=document.getElementById("smry");
 frzSel.value=String(frz);smBox.checked=smOn;
 const rootEl=document.documentElement,layoutSel=document.getElementById("layoutsel"),themeSel=document.getElementById("themesel"),denseSel=document.getElementById("densesel");
@@ -676,7 +678,7 @@ function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return intf(c,v);retu
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
  tfootTr.innerHTML=COLS.map((c,i)=>{
   if(c.n){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");if(!v.length)return `<td class="n">—</td>`;
-   const avg=v.reduce((a,b)=>a+b,0)/v.length,mn=Math.min(...v),mx=Math.max(...v);
+   const avg=v.reduce((a,b)=>a+b,0)/v.length,[mn,mx]=minMax(v);
    return `<td class="n" title="Average, then min–max, of the ${v.length} shown rows that have a ${esc(c.l)} value (${rows.length-v.length} blank)">avg <b>${fmtNum(c,avg)}</b><br>${fmtNum(c,mn)}–${fmtNum(c,mx)}</td>`}
   if(i===first)return `<td><b>${rows.length.toLocaleString(LOCALE)}</b> rows<br>of ${DATA.length.toLocaleString(LOCALE)}</td>`;
   if(c.date){const v=rows.map(d=>d[c.k]).filter(isDate).sort();if(!v.length)return `<td>—</td>`;return `<td title="Earliest and latest ${esc(c.l)} of the ${v.length} shown rows that have one (${rows.length-v.length} blank)">${esc(dateText(v[0]))}<br>to ${esc(dateText(v[v.length-1]))}</td>`}
@@ -695,7 +697,17 @@ function getState(){const st={};const q=document.getElementById("q").value;if(q)
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
  if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(grpK!==DEF_GRP)st.gb=grpK;if(ctagsOn!==DEF_CT)st.ct=ctagsOn?1:0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
-function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
+// A view state from a link, a saved view or CONFIG.defaultView, with every field of the wrong type dropped, so a hand-edited or cut-off link cannot stop the page
+const isObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o),strs=a=>Array.isArray(a)?a.filter(x=>typeof x==="string"||typeof x==="number").map(String):undefined;
+function cleanState(st){if(!isObj(st))return {};const o={};
+ if(typeof st.q==="string")o.q=st.q;
+ if(isObj(st.f)){o.f={};for(const [k,v] of Object.entries(st.f)){const c=COLBY[k];if(!c)continue;if(c.sel){const a=strs(Array.isArray(v)?v:[v]);if(a&&a.length)o.f[k]=a}else if(typeof v==="string"||typeof v==="number")o.f[k]=String(v)}}
+ if(Array.isArray(st.s))o.s=Array.isArray(st.s[0])?st.s.filter(x=>Array.isArray(x)&&typeof x[0]==="string"):typeof st.s[0]==="string"?[st.s]:[];
+ for(const k of ["h","o","g","st","xf","tx","c"]){const a=strs(st[k]);if(a)o[k]=a}
+ if(frzOk(st.z))o.z=st.z;if(st.sm===0)o.sm=0;if(typeof st.gb==="string")o.gb=st.gb;if(st.ct===0||st.ct===1)o.ct=st.ct;if(st.so)o.so=1;if(st.xo===0||st.xo===1)o.xo=st.xo;
+ for(const k of ["ly","th","dn"])if(typeof st[k]==="string")o[k]=st[k];for(const k of ["t","to"])if(isObj(st[k]))o[k]=st[k];
+ return o}
+function applyState(st){st=cleanState(st);document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];tgOn.clear();(Array.isArray(st.g)?st.g:[]).forEach(x=>tgOn.add(String(x)));Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
  const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
  sortL=sl.filter(x=>Array.isArray(x)&&COLS.some(c=>c.k===x[0])).map(x=>[x[0],x[1]<0?-1:1]).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);
@@ -724,7 +736,7 @@ smBox.onchange=()=>{smOn=smBox.checked;store.setItem(K("summary"),smOn?"1":"0");
 window.addEventListener("resize",()=>{clearTimeout(_fzT);_fzT=setTimeout(freeze,100)});
 window.addEventListener("hashchange",()=>{const st=readHash();if(st)applyState(st)});
 // named views. The default view is applied when the page opens without a #view= link: the one this browser chose (K("defview"), a saved view's name), else CONFIG.defaultView (a view state written in the spec).
-const loadViews=()=>{try{return JSON.parse(store.getItem(K("views"))||"[]")}catch(e){return []}};
+const loadViews=()=>{try{const L=JSON.parse(store.getItem(K("views"))||"[]");return Array.isArray(L)?L.filter(v=>v&&typeof v.name==="string"&&v.state&&typeof v.state==="object"):[]}catch(e){return []}};
 const defName=()=>{try{return store.getItem(K("defview"))||""}catch(e){return ""}};
 function defaultState(){const n=defName();const v=n&&loadViews().find(x=>x.name===n);if(v)return v.state;const d=CONFIG.defaultView;return d&&typeof d==="object"&&!Array.isArray(d)?d:null}
 if(window.__HDT_NOSTORE)document.getElementById("vnostore").hidden=false;
@@ -837,7 +849,7 @@ cmpModal.addEventListener("change",e=>{if(e.target.id==="cmpdiff"||e.target.id==
 function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);const only=document.getElementById("cmpdiff")?.checked;
  const hasCl=items.some(d=>d.claims),stEl=document.getElementById("cmpst"),showSt=hasCl&&!noProv&&(stEl?stEl.checked:true);  // statements under each value
  const rows=COLS.filter(c=>!c.src).map(c=>{const vals=items.map(d=>d[c.k]);const same=vals.every(v=>JSON.stringify(v)===JSON.stringify(vals[0]));if(only&&same)return "";
-  let hi=null;if(c.n&&!c.money){const nums=vals.filter(v=>typeof v==="number");if(nums.length>1&&new Set(nums).size>1)hi=Math.max(...nums)}
+  let hi=null;if(c.n&&!c.money){const nums=vals.filter(v=>typeof v==="number");if(nums.length>1&&new Set(nums).size>1)hi=minMax(nums)[1]}
   return `<tr class="${same?"same":""}${isProv(c)?" prov":""}"><th>${esc(c.l)}</th>${items.map(d=>`<td class="${hi!=null&&d[c.k]===hi?"hi":""}">${fmtVal(c,d)}${showSt?provNote(c,d):""}</td>`).join("")}</tr>`}).join("");
  const srcRow=COLS.filter(c=>c.src).map(c=>`<tr class="prov"><th>${esc(c.l)}</th>${items.map(d=>`<td>${fmtVal(c,d)}</td>`).join("")}</tr>`).join("");
  cmpModal.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Compare ${items.length} ${CONFIG.rowNoun||"rows"}</div><label style="margin-left:auto;margin-right:12px;font-size:13px"><input type="checkbox" id="cmpdiff" ${only?"checked":""}> Only rows that differ</label>${hasCl?`<label id="cmpstl" style="margin-right:12px;font-size:13px" title="Every source value under each cell, with its references"><input type="checkbox" id="cmpst" ${showSt?"checked":""}> Statements</label>`:""}<button data-a="x" title="Close (Esc)">×</button></div>
@@ -846,7 +858,7 @@ function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);con
 // hook into render / view state
 const _afterRender0=afterRender;afterRender=function(){addCmpBoxes();_afterRender0();if(!window._vp&&detKey&&dp.classList.contains("open"))openDetail(detKey)};
 const _getState0=getState;getState=function(){const st=_getState0();if(cmp.size)st.c=[...cmp];return st};
-const _applyState0=applyState;applyState=function(st){cmp.clear();((st&&st.c)||[]).forEach(k=>{if(BYKEY.has(k)&&cmp.size<CMP_MAX)cmp.add(k)});_applyState0(st)};
+const _applyState0=applyState;applyState=function(st){st=cleanState(st);cmp.clear();(st.c||[]).forEach(k=>{if(BYKEY.has(k)&&cmp.size<CMP_MAX)cmp.add(k)});_applyState0(st)};
 
 // ---- Source disagreements on the cell (d.dis = {colKey:[{s:source,v:value}], shown source in d.disShown}) ----
 // disShown is one source for the row, or {colKey: source} when the shown source differs per column
@@ -922,10 +934,10 @@ const cancelHist=()=>{clearTimeout(histT);hideHist()};
 function showHist(c,th){if(c.sel)return showBreakdown(c,th);if(c.date)return showDateHist(c,th);hideHist();const rows=window._shown||[];const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const blank=rows.length-v.length;
  const p=document.createElement("div");p.className="histpop";
  if(!v.length){p.innerHTML=`<b>${esc(c.l)}</b><div class="dnote">No values in the rows shown.</div>`}else{
-  let mn=Math.min(...v),mx=Math.max(...v);const stat=c.heat===10&&!c.int&&mx<=10;
+  let [mn,mx]=minMax(v);const stat=c.heat===10&&!c.int&&mx<=10;
   let lo,w,nb;if(stat){lo=Math.floor(mn);nb=Math.max(1,Math.ceil(mx+1e-9)-lo);w=1}else{nb=Math.min(10,Math.max(1,new Set(v).size));lo=mn;w=(mx-mn)/nb||1}
   const bins=Array.from({length:nb},(_,i)=>({a:lo+i*w,b:lo+(i+1)*w,n:0}));v.forEach(x=>{let i=Math.floor((x-lo)/w);if(i>=nb)i=nb-1;if(i<0)i=0;bins[i].n++});
-  const top=Math.max(...bins.map(b=>b.n));const fmt=x=>c.money?money(c,x):c.int?intf(c,x):stat?String(x):decf(x,1);
+  const top=minMax(bins.map(b=>b.n))[1];const fmt=x=>c.money?money(c,x):c.int?intf(c,x):stat?String(x):decf(x,1);
   const col=b=>{const m=(b.a+b.b)/2;return c.heat?heat(m/c.heat):"var(--acc)"};
   p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${v.length} rows shown${blank?`, ${blank} blank`:""}</span><div class="hbars">`+
    bins.map((b,i)=>{const label=stat?`${fmt(b.a)}–${fmt(b.b-0.1)}`:`${fmt(b.a)}–${fmt(b.b)}`;return `<div class="hrow" data-i="${i}" title="Click to filter ${esc(c.l)} to ${label}"><span class="hl">${label}</span><span class="hb"><span style="width:${top?Math.max(2,b.n/top*100):0}%;background:${col(b)}"></span></span><span class="hn">${b.n}</span></div>`}).join("")+
@@ -946,7 +958,7 @@ function showDateHist(c,th){hideHist();const rows=window._shown||[];const v=rows
   else{const st=unit==="year"?1:10;for(let y=unit==="year"?ly:Math.floor(ly/10)*10;y<=hy;y+=st)keys.push(String(y))}
   const cnt=new Map(keys.map(k=>[k,0]));v.forEach(x=>{const k=keyOf(x);cnt.set(k,(cnt.get(k)||0)+1)});
   const bins=[...cnt].map(([k,n])=>({k,n,label:unit==="decade"?k+"s":unit==="year"?k:dateText(k),f:unit==="decade"?k+".."+(+k+9):k}));
-  const top=Math.max(...bins.map(b=>b.n));
+  const top=minMax(bins.map(b=>b.n))[1];
   p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${v.length} rows shown${blank?`, ${blank} blank`:""} · by ${unit}</span><div class="hbars">`+
    bins.map((b,i)=>`<div class="hrow" data-i="${i}" title="Click to filter ${esc(c.l)} to ${esc(b.label)}"><span class="hl">${esc(b.label)}</span><span class="hb"><span style="width:${top?Math.max(b.n?2:0,b.n/top*100):0}%;background:var(--acc)"></span></span><span class="hn">${b.n}</span></div>`).join("")+
    `</div><div class="dnote">Click a bar to filter to that ${unit}.</div>`;
@@ -968,7 +980,7 @@ function showBreakdown(c,th){hideHist();const rows=window._shown||[],counts=new 
  const all=[...counts].sort((a,b)=>(a[0]==="—")-(b[0]==="—")||b[1]-a[1]||a[0].localeCompare(b[0])),vals=all.slice(0,BREAK_MAX),rest=all.slice(BREAK_MAX);
  const p=document.createElement("div");p.className="histpop";
  if(!rows.length){p.innerHTML=`<b>${esc(c.l)}</b><div class="dnote">No values in the rows shown.</div>`}else{
-  const top=Math.max(...vals.map(x=>x[1])),pct=n=>{const x=n/rows.length*100;return x<1?"<1%":Math.round(x)+"%"};
+  const top=minMax(vals.map(x=>x[1]))[1],pct=n=>{const x=n/rows.length*100;return x<1?"<1%":Math.round(x)+"%"};
   p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${rows.length} rows shown, ${all.length} value${all.length===1?"":"s"}</span><div class="hbars">`+
    vals.map(([v,n],i)=>`<div class="hrow" data-i="${i}" title="${esc(v)}: ${n} (${pct(n)}). Click to filter."><span class="hl">${esc(v)}</span><span class="hb"><span style="width:${Math.max(2,n/top*100)}%;background:${c.k===STATUS?statusColor(v):"var(--acc)"}"></span></span><span class="hn">${n}</span><span class="hp">${pct(n)}</span></div>`).join("")+
    `</div>`+(rest.length?`<div class="dnote">${rest.length} more value${rest.length===1?"":"s"} (${rest.reduce((s,x)=>s+x[1],0)} rows): use the filter menu.</div>`:"")+`<div class="dnote">Click a bar to filter to that value; click it again to clear.</div>`;

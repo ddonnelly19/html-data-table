@@ -398,6 +398,13 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   const r=await nb.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,note:!(/** @type {any} */(document.getElementById('vnostore'))).hidden}));
   await nb.click('#t thead tr.h th:nth-child(2)');const sorted=await nb.evaluate(()=>sortL.length===1);
   ok('storage blocked: rows show, sorting works, Views says settings are not kept',r.rows>0&&r.note&&sorted&&!nbErr.length,JSON.stringify(r)+' '+nbErr.join(' | '));await nb.close()}
+ // #175: a stored setting that is not valid JSON, or a view link with fields of the wrong type, falls back to the default instead of blanking the page
+ {const u=p.url().split('#')[0].split('?')[0];const bad=/** @type {[string,string|null,string][]} */([['hidden','{bad',''],['order','{bad',''],['views','{"x":1}',''],['freeze','"x"',''],
+   [null,null,'#view='+encodeURIComponent(JSON.stringify({f:{name:{a:1},dia:[1],type:"Terrestrial"}}))],[null,null,'#view='+encodeURIComponent(JSON.stringify({h:'x',s:7,o:{},g:3,c:'x',st:{}}))],[null,null,'#view=%7B%22q%22%3A']]);
+  const res=[];for(const [k,v,hash] of bad){const c=await b.newContext();const q=await c.newPage();const er=/** @type {string[]} */([]);q.on('pageerror',e=>er.push(e.message));await q.goto(u);
+   if(k)await q.evaluate(([k,v])=>localStorage.setItem(CONFIG.key+k,/** @type {string} */ (v)),[k,v]);await q.goto(u+hash);if(hash)await q.reload();await q.waitForTimeout(150);
+   const n=await q.evaluate(()=>document.querySelectorAll('#t tbody tr[data-k]').length);res.push([k||hash.slice(0,30),n,er[0]||'']);await c.close()}
+  ok('bad stored settings and malformed view links still show the rows',res.every(r=>r[1]>0&&!r[2]),JSON.stringify(res.filter(r=>!(r[1]>0&&!r[2]))))}
  if(shots)await p.screenshot({path:path.join(shots,'table.png')});
  // accessibility audit (axe-core, WCAG 2 A/AA) in light and dark: details panel, compare, columns picker
  let axeSrc=null;try{axeSrc=require('fs').readFileSync(require.resolve('axe-core/axe.min.js',{paths:[process.cwd(),__dirname]}),'utf8')}catch(e){}

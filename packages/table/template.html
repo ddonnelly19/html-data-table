@@ -369,7 +369,7 @@ const saveTags=()=>{store.setItem(K("tags"),JSON.stringify(utags));store.setItem
 const tagCols=t=>tover[t]||SPEC_TAGS[t]||utags[t]||[];
 const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>!thide.has(t)&&tagCols(t).includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
 const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src||c.img?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
-(function(){const saved=JSON.parse(store.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
+(function(){const saved=loadLS("order","null");if(Array.isArray(saved)){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
 let dragK=null;
 function buildHeader(){h.innerHTML="";f.innerHTML="";
 COLS.forEach(c=>{
@@ -581,7 +581,7 @@ const typedNow=(e,f)=>{if(e.key==="Enter"){clearTimeout(typeT);f()}};
 {const q=document.getElementById("q");q.oninput=()=>typed(render);q.addEventListener("keydown",e=>typedNow(e,render))}
 {const b=document.getElementById("treeon");if(b){if(CONFIG.childLabel)document.getElementById("treetxt").textContent=CONFIG.childLabel;b.onchange=()=>{treeOpen=b.checked;treeFlip.clear();render()}}}
 document.getElementById("reset").onclick=()=>{starOnly=false;document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];tgOn.clear();f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
-var hidden=new Set(JSON.parse(store.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
+var hidden=new Set((a=>Array.isArray(a)?a.map(String):null)(loadLS("hidden","null"))||COLS.filter(c=>c.dh).map(c=>c.k));
 function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>off(c)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
 // ---- Columns picker: All, tags (presets show as tags) (click: show only; Shift+click: add or remove), user tags ----
 const colsDiv=document.getElementById("cols");let editTag=null;
@@ -650,7 +650,7 @@ document.getElementById("md").onclick=()=>{const cols=xCols();const cell=v=>(v==
 document.addEventListener("click",e=>{const x=document.getElementById("exp");if(x.open&&!x.contains(e.target))x.open=false});
 // ---- Summary row, frozen columns, shareable/named views ----
 const tfootTr=document.querySelector("#t tfoot tr");
-let frz=+(store.getItem(K("freeze"))??(CONFIG.freeze??3)), smOn=(store.getItem(K("summary"))??"1")==="1";
+const frzOk=x=>Number.isInteger(x)&&x>=0&&x<=4;let frz=(x=>frzOk(x)?x:frzOk(CONFIG.freeze)?CONFIG.freeze:3)(+(store.getItem(K("freeze"))??(CONFIG.freeze??3))), smOn=(store.getItem(K("summary"))??"1")==="1";
 const frzSel=document.getElementById("frz"),smBox=document.getElementById("smry");
 frzSel.value=String(frz);smBox.checked=smOn;
 const rootEl=document.documentElement,layoutSel=document.getElementById("layoutsel"),themeSel=document.getElementById("themesel"),denseSel=document.getElementById("densesel");
@@ -697,7 +697,17 @@ function getState(){const st={};const q=document.getElementById("q").value;if(q)
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
  if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(grpK!==DEF_GRP)st.gb=grpK;if(ctagsOn!==DEF_CT)st.ct=ctagsOn?1:0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
-function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
+// A view state from a link, a saved view or CONFIG.defaultView, with every field of the wrong type dropped, so a hand-edited or cut-off link cannot stop the page
+const isObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o),strs=a=>Array.isArray(a)?a.filter(x=>typeof x==="string"||typeof x==="number").map(String):undefined;
+function cleanState(st){if(!isObj(st))return {};const o={};
+ if(typeof st.q==="string")o.q=st.q;
+ if(isObj(st.f)){o.f={};for(const [k,v] of Object.entries(st.f)){const c=COLBY[k];if(!c)continue;if(c.sel){const a=strs(Array.isArray(v)?v:[v]);if(a&&a.length)o.f[k]=a}else if(typeof v==="string"||typeof v==="number")o.f[k]=String(v)}}
+ if(Array.isArray(st.s))o.s=Array.isArray(st.s[0])?st.s.filter(x=>Array.isArray(x)&&typeof x[0]==="string"):typeof st.s[0]==="string"?[st.s]:[];
+ for(const k of ["h","o","g","st","xf","tx","c"]){const a=strs(st[k]);if(a)o[k]=a}
+ if(frzOk(st.z))o.z=st.z;if(st.sm===0)o.sm=0;if(typeof st.gb==="string")o.gb=st.gb;if(st.ct===0||st.ct===1)o.ct=st.ct;if(st.so)o.so=1;if(st.xo===0||st.xo===1)o.xo=st.xo;
+ for(const k of ["ly","th","dn"])if(typeof st[k]==="string")o[k]=st[k];for(const k of ["t","to"])if(isObj(st[k]))o[k]=st[k];
+ return o}
+function applyState(st){st=cleanState(st);document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];tgOn.clear();(Array.isArray(st.g)?st.g:[]).forEach(x=>tgOn.add(String(x)));Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
  const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
  sortL=sl.filter(x=>Array.isArray(x)&&COLS.some(c=>c.k===x[0])).map(x=>[x[0],x[1]<0?-1:1]).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);
@@ -726,7 +736,7 @@ smBox.onchange=()=>{smOn=smBox.checked;store.setItem(K("summary"),smOn?"1":"0");
 window.addEventListener("resize",()=>{clearTimeout(_fzT);_fzT=setTimeout(freeze,100)});
 window.addEventListener("hashchange",()=>{const st=readHash();if(st)applyState(st)});
 // named views. The default view is applied when the page opens without a #view= link: the one this browser chose (K("defview"), a saved view's name), else CONFIG.defaultView (a view state written in the spec).
-const loadViews=()=>{try{return JSON.parse(store.getItem(K("views"))||"[]")}catch(e){return []}};
+const loadViews=()=>{try{const L=JSON.parse(store.getItem(K("views"))||"[]");return Array.isArray(L)?L.filter(v=>v&&typeof v.name==="string"&&v.state&&typeof v.state==="object"):[]}catch(e){return []}};
 const defName=()=>{try{return store.getItem(K("defview"))||""}catch(e){return ""}};
 function defaultState(){const n=defName();const v=n&&loadViews().find(x=>x.name===n);if(v)return v.state;const d=CONFIG.defaultView;return d&&typeof d==="object"&&!Array.isArray(d)?d:null}
 if(window.__HDT_NOSTORE)document.getElementById("vnostore").hidden=false;
@@ -848,7 +858,7 @@ function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);con
 // hook into render / view state
 const _afterRender0=afterRender;afterRender=function(){addCmpBoxes();_afterRender0();if(!window._vp&&detKey&&dp.classList.contains("open"))openDetail(detKey)};
 const _getState0=getState;getState=function(){const st=_getState0();if(cmp.size)st.c=[...cmp];return st};
-const _applyState0=applyState;applyState=function(st){cmp.clear();((st&&st.c)||[]).forEach(k=>{if(BYKEY.has(k)&&cmp.size<CMP_MAX)cmp.add(k)});_applyState0(st)};
+const _applyState0=applyState;applyState=function(st){st=cleanState(st);cmp.clear();(st.c||[]).forEach(k=>{if(BYKEY.has(k)&&cmp.size<CMP_MAX)cmp.add(k)});_applyState0(st)};
 
 // ---- Source disagreements on the cell (d.dis = {colKey:[{s:source,v:value}], shown source in d.disShown}) ----
 // disShown is one source for the row, or {colKey: source} when the shown source differs per column
