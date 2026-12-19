@@ -36,6 +36,8 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 - Provenance: per-row source links, status, cells where sources disagree, data-as-of and per-row "last checked" dates
 - Keyboard shortcuts (`?` lists them) and full keyboard use of rows, headers and dialogs; WCAG AA contrast in light and dark, checked with axe-core in the self-test
 
+**Downstream tables:** CI can rebuild tables in other repositories with each change and report what breaks ([docs/downstream.md](docs/downstream.md)).
+
 **How it all fits:** [docs/how-it-works.md](docs/how-it-works.md) has the diagrams (pipeline, merge, provenance, extract cache, browser).
 
 ## Layout

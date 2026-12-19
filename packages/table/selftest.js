@@ -116,7 +116,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  await p.click('#chips button');
  ok('chips: x removes sort',await p.evaluate(()=>sortL.length===0&&document.querySelectorAll('#chips button').length===0));
  // quick filters share the chip bar
- ok('chip bar: quick filters sit in it, not in the toolbar',await p.evaluate(()=>document.querySelectorAll('#chipbar #toggles input[data-t]').length>0&&document.querySelectorAll('.bar input[data-t]').length===0&&!document.getElementById('chipbar').hidden));
+ if(await p.evaluate(()=>TOGGLES.length))ok('chip bar: quick filters sit in it, not in the toolbar',await p.evaluate(()=>document.querySelectorAll('#chipbar #toggles input[data-t]').length>0&&document.querySelectorAll('.bar input[data-t]').length===0&&!document.getElementById('chipbar').hidden));
  if(await p.evaluate(()=>TOGGLES.some(t=>t.filter&&t.filter.col==='type'))){
   const ti=await p.evaluate(()=>TOGGLES.findIndex(t=>t.filter&&t.filter.col==='type'));
   await p.check(`#toggles input[data-t="${ti}"]`);await p.waitForTimeout(150);
@@ -125,7 +125,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   ok('chip bar: a hand-made filter on that column gets a chip, the toggle unticks',await p.evaluate(i=>document.querySelectorAll('#chips button').length===1&&!document.querySelector(`#toggles input[data-t="${i}"]`).checked,ti));
   await p.click('#reset');await p.waitForTimeout(100)}
  // multi-select filter chips: pick values in the popup, see one chip, remove it
- const msf=await p.evaluate(()=>{const c=COLS.find(c=>c.sel&&!c.src&&new Set(DATA.map(d=>String(d[c.k]))).size>=3);return c&&{k:c.k,l:c.l,i:COLS.indexOf(c),vals:[...new Set(DATA.map(d=>String(d[c.k])))].sort((a,b)=>a==="—"?1:b==="—"?-1:a.localeCompare(b))}});
+ const msf=await p.evaluate(()=>{const c=COLS.find(c=>c.sel&&!c.src&&!hidden.has(c.k)&&new Set(DATA.map(d=>String(d[c.k]))).size>=3);return c&&{k:c.k,l:c.l,i:COLS.indexOf(c),vals:[...new Set(DATA.map(d=>String(d[c.k])))].sort((a,b)=>a==="—"?1:b==="—"?-1:a.localeCompare(b))}});
  if(msf){
   await p.click(`#t thead tr.f th:nth-child(${msf.i+1}) button.ms`);
   const boxes=await p.$$('.mspop .mslist input');await boxes[0].check();await boxes[1].check();
@@ -389,7 +389,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   const re=await q7.evaluate(()=>[window._groups.length,window._groups.every((/** @type {any} */ g)=>!g.open),window._shown.length,document.getElementById('count').textContent]);await c7.close();
   await p.reload();await p.waitForTimeout(150);const kept=await p.evaluate(()=>[grpK,grpBin,window._groups&&window._groups.every((/** @type {any} */ g)=>!g.open)]);
   await p.click('#grpall');await p.selectOption('#grpsel','');
-  ok('group by: ranges for a number column, collapsed groups kept and in links (#179, #182)',each[1]&&five.length>1&&five.length<=5&&five.every((/** @type {string} */ l)=>l==='—'||l.includes(' – '))&&/"gc":"all"/.test(decodeURIComponent(href))&&re[1]&&re[2]===0&&/collapsed groups/.test(re[3])&&kept[0]===nk&&kept[1]==='5'&&kept[2],JSON.stringify({each,five,re,kept}))}}
+  ok('group by: ranges for a number column, collapsed groups kept and in links (#179, #182)',each[1]&&five.filter((/** @type {string} */ l)=>l!=='—').length>1&&five.filter((/** @type {string} */ l)=>l!=='—').length<=5&&five.every((/** @type {string} */ l)=>l==='—'||l.includes(' – '))&&/"gc":"all"/.test(decodeURIComponent(href))&&re[1]&&re[2]===0&&/collapsed groups/.test(re[3])&&kept[0]===nk&&kept[1]==='5'&&kept[2],JSON.stringify({each,five,re,kept}))}}
  // #180: the summary cell's select switches its figure (sum, median, …), kept per table and in links; with Group by on, group headings show it too
  {const nk=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money&&!hidden.has(c.k));return c&&c.k});if(nk){const sel=`#t tfoot select.agg[data-k="${nk}"]`;
   await p.selectOption(sel,'sum');const r1=await p.evaluate(k=>{const c=COLBY[k];const want=fmtNum(c,DATA.reduce((a,d)=>a+(typeof d[k]==='number'?d[k]:0),0));return [want,document.querySelector(`#t tfoot select.agg[data-k="${k}"]`).closest('td').textContent]},nk);
@@ -397,8 +397,10 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   const href=await p.evaluate(()=>location.href);await p.selectOption('#grpsel','');await p.selectOption(sel,'avg');
   ok('summary: sum figure, group headings, view link (#180)',r1[1].includes(r1[0])&&/ sum /.test(head)&&/"ag":\{/.test(decodeURIComponent(href)),JSON.stringify({r1,head:head.slice(0,90)}))}}
  // #181: better:"low" reverses the heat scale and makes Compare mark the lowest value
- {const r=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money);const ks=DATA.slice(0,2).map(rowKey);ks.forEach(k=>cmp.add(k));c.better='low';drawCmp();
-   const lo=Math.min(...DATA.slice(0,2).map(d=>d[c.k]));const row=[...document.querySelectorAll('#cmpm .ctab tbody tr')].find(tr=>tr.querySelector('th').textContent===c.l);
+ {const r=await p.evaluate(()=>{// two rows with different numbers in the first number column, so Compare has a lowest to mark (pages may have blanks)
+   const c=COLS.find(c=>c.n&&!c.money);const num=DATA.filter(d=>typeof d[c.k]==='number');const two=[num[0],num.find(d=>d[c.k]!==num[0][c.k])];
+   two.map(rowKey).forEach(k=>cmp.add(k));c.better='low';drawCmp();
+   const lo=Math.min(...two.map(d=>d[c.k]));const row=[...document.querySelectorAll('#cmpm .ctab tbody tr')].find(tr=>tr.querySelector('th').textContent===c.l);
    const hiTxt=row&&row.querySelector('td.hi')?row.querySelector('td.hi').textContent:'';const h=heatOf({heat:10,better:'low'},9)===heat(0.1);
    delete c.better;cmp.clear();markRows();return {hiTxt,lo:fmtVal(c,{[c.k]:lo}),h}});
   ok('better: low marks the lowest in Compare and reverses heat (#181)',r.h&&r.hiTxt.startsWith(String(r.lo).replace(/<[^>]+>/g,'')),JSON.stringify(r))}

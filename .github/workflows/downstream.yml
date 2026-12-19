@@ -1,0 +1,116 @@
+name: downstream
+
+# Rebuilds tables in other repositories with the html-data-table code under test and checks them, then reports:
+# a comment on the pull request, or (on main and manual runs) an issue that stays open while a table fails.
+# Which tables: the DOWNSTREAM_TABLES repository variable (JSON, see docs/downstream.md).
+# Reading private repositories: the DOWNSTREAM_TOKEN secret (a token with read access to their contents).
+# With either one missing, or on a pull request from a fork, the workflow does nothing.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: downstream-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      tables: ${{ steps.plan.outputs.tables }}
+    steps:
+      - id: plan
+        env:
+          TABLES: ${{ vars.DOWNSTREAM_TABLES }}
+          HAS_TOKEN: ${{ secrets.DOWNSTREAM_TOKEN != '' }}
+        run: |
+          if [ -z "$TABLES" ]; then
+            echo "::notice::The DOWNSTREAM_TABLES repository variable is not set, so there are no downstream tables to check."
+            echo 'tables=[]' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$HAS_TOKEN" != true ]; then
+            echo "::warning::The DOWNSTREAM_TOKEN secret is not available (not set, or a pull request from a fork), so downstream tables were not checked."
+            echo 'tables=[]' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          names=$(jq -ce '[.tables[].name]' <<<"$TABLES") || { echo "::error::DOWNSTREAM_TABLES is not valid JSON with a tables list"; exit 1; }
+          echo "tables=$names" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: plan
+    if: needs.plan.outputs.tables != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        table: ${{ fromJSON(needs.plan.outputs.tables) }}
+    env:
+      TABLES: ${{ vars.DOWNSTREAM_TABLES }}
+      NAME: ${{ matrix.table }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: html-data-table
+      - name: Table settings
+        id: table
+        run: |
+          echo "$TABLES" > "$RUNNER_TEMP/tables.json"
+          jq -r --arg n "$NAME" '.tables[] | select(.name == $n) | "repo=\(.repo)\nref=\(.ref // "")\nnode=\(.node // "22")"' "$RUNNER_TEMP/tables.json" >> "$GITHUB_OUTPUT"
+      - name: Check out the table's repository
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ steps.table.outputs.repo }}
+          ref: ${{ steps.table.outputs.ref }}
+          token: ${{ secrets.DOWNSTREAM_TOKEN }}
+          path: downstream
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.table.outputs.node }}
+      - name: Install html-data-table and Chromium
+        working-directory: html-data-table
+        run: npm ci && npx playwright install chromium
+      - name: Rebuild and check the table
+        run: node html-data-table/scripts/downstream.js "$RUNNER_TEMP/tables.json" "$NAME" downstream --out results
+      - name: Job summary
+        if: always()
+        run: cat "results/$NAME.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No result for $NAME" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: downstream-${{ matrix.table }}
+          path: results/
+          if-no-files-found: ignore
+
+  report:
+    needs: [plan, check]
+    if: always() && needs.plan.outputs.tables != '[]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: downstream-*
+          merge-multiple: true
+          path: results
+      - run: bash .github/downstream-report.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TABLES: ${{ needs.plan.outputs.tables }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

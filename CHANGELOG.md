@@ -2,6 +2,14 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## Unreleased
+
+### Added
+- CI: `.github/workflows/downstream.yml` rebuilds tables in other repositories with the code under test, runs their tests, the page self-test and a load check, and reports on the pull request (or in an issue for main). Tables are listed in the `DOWNSTREAM_TABLES` repository variable; see [docs/downstream.md](docs/downstream.md).
+
+### Fixed
+- `selftest.js` runs on any built table, not just the planets example: the chip bar check needs quick filters only when the page has them, the multi-select filter check picks a visible column, Group by ranges allow a blank group, and the `better: "low"` check picks two rows with different numbers.
+
 ## 1.17.0 (2026-12-19)
 
 ### Added

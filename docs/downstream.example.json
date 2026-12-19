@@ -1,0 +1,15 @@
+{
+  "tables": [
+    {
+      "name": "my-table",
+      "repo": "owner/repo",
+      "ref": "main",
+      "install": ".",
+      "dir": "table",
+      "test": ["npm test"],
+      "build": ["npm run build"],
+      "pages": ["out/table.html"],
+      "load": ["out/manage.html"]
+    }
+  ]
+}
