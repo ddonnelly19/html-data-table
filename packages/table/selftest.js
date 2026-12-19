@@ -40,6 +40,10 @@
 /** @type {any} */ var window;
 /** @type {any} */ var location;
 /** @type {any} */ var localStorage;
+/** @type {any} */ var minMax;
+/** @type {any} */ var buildSummary;
+/** @type {any} */ var rowKey;
+/** @type {any} */ var toggleStar;
 /** @type {any} */ var dispatchEvent;
 /** @type {any} */ var Event;
 const path=require('path');/** @type {any} */let pw;try{pw=require('playwright')}catch(e){try{pw=require(process.env.PLAYWRIGHT_PATH||'playwright-core')}catch(_){console.error('Install Playwright: npm i -D playwright && npx playwright install chromium');process.exit(2)}}
@@ -294,7 +298,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  ok('edit tag columns',await p.evaluate(k=>!utags.Selftest.includes(k)&&!hidden.has(k)&&editTag===null,drop));
  await p.click('#cols button[data-t="Selftest"]');ok('user tag shows its columns',await p.evaluate(k=>hidden.has(k)||ID.includes(k),drop));
  const thref=await p.evaluate(()=>location.href);const c2=await b.newContext();const p3=await c2.newPage();await p3.goto(thref);
- ok('user tag in view link',await p3.evaluate(()=>!!utags.Selftest&&JSON.parse(localStorage.getItem(CONFIG.key+'tags')||'{}').Selftest!==undefined));await c2.close();
+ ok('user tag in view link, not saved as your own (#176)',await p3.evaluate(()=>!!utags.Selftest&&JSON.parse(localStorage.getItem(CONFIG.key+'tags')||'{}').Selftest===undefined));await c2.close();
  if(shots)await p.screenshot({path:path.join(shots,'tags.png')});
  await p.click('#cols button[data-x="Selftest"]');ok('delete tag',await p.evaluate(()=>!utags.Selftest&&!document.querySelector('#cols button[data-t="Selftest"]')&&!location.hash.includes('Selftest')));
  // spec tags: edit (saved as an override, marked), hide, carried in a view link, Reset tags restores both
@@ -390,6 +394,11 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   await sp.reload();const kept=await sp.evaluate(()=>stars.size);
   await sp.click('#exp summary');const [dl]=await Promise.all([sp.waitForEvent('download'),sp.click('#csv')]);const head=require('fs').readFileSync(/** @type {string} */ (await dl.path()),'utf8').split('\n')[0];
   ok('stars: shortlist by click and *, Starred only, reload, view link, export',a.n===2&&!a.det&&a.box&&a.pressed===2&&only===2&&link[0]===2&&link[1]===2&&kept===2&&/^\uFEFF?Starred,/.test(head),JSON.stringify({a,only,link,kept,head:head.slice(0,30)}));
+  // #176: a link's stars show for its view only; your own shortlist changes only when you star a row
+  {const c6=await b.newContext();const s6=await c6.newPage();await s6.goto(href);const shown=await s6.evaluate(()=>stars.size);
+   await s6.uncheck('#staron');await s6.evaluate(()=>{const k=DATA.map(rowKey).find(k=>!stars.has(k));toggleStar(k)});const after=await s6.evaluate(()=>[stars.size,JSON.parse(localStorage.getItem(CONFIG.key+'stars')||'[]').length]);
+   await s6.goto(u);await s6.waitForTimeout(100);const plain=await s6.evaluate(()=>stars.size);await c6.close();
+   ok('stars: a link\'s stars are not saved as your own (#176)',shown===2&&after[1]===1&&plain===1,JSON.stringify({shown,after,plain}))}
   await sp.evaluate(()=>localStorage.removeItem(CONFIG.key+'stars'));await sp.close()}
  // screen readers: the table is named by the page title, the search box has a label, and a polite live region announces the row count after a change
  {const u=p.url().split('#')[0].split('?')[0];const sr=await ctx.newPage();await sr.goto(u);await sr.waitForTimeout(100);

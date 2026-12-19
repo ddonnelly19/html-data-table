@@ -293,7 +293,9 @@ const PCOL=CONFIG.parentCol||null,DEF_TREE=CONFIG.childrenOpen!==false;let treeO
 let sortL=[];const filt={};
 // Starred rows (★): a shortlist by row key, saved per table and carried in view links; "Starred only" filters to it
 const stars=new Set((()=>{try{const a=JSON.parse(store.getItem(K("stars"))||"[]");return Array.isArray(a)?a.map(String):[]}catch(e){return []}})());let starOnly=false;
-const saveStars=()=>store.setItem(K("stars"),JSON.stringify([...stars]));  // sort keys in order: [[colKey, 1 asc | -1 desc], ...]; empty = identity columns
+// own: the shortlist saved for this browser. stars: the one shown, which is a view link's when it carries stars (st); a link's stars join your own only when you star them
+const own=new Set(stars);
+const saveStars=()=>store.setItem(K("stars"),JSON.stringify([...own]));  // sort keys in order: [[colKey, 1 asc | -1 desc], ...]; empty = identity columns
 const h=document.querySelector("tr.h"),f=document.querySelector("tr.f"),tb=document.querySelector("tbody");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // money: 1 gives "$1,234"; a unit string goes after the number, e.g. money:"CR" gives "51,750 CR"
@@ -715,9 +717,9 @@ function applyState(st){st=cleanState(st);document.getElementById("q").value=st.
  sortL=sl.filter(x=>Array.isArray(x)&&COLS.some(c=>c.k===x[0])).map(x=>[x[0],x[1]<0?-1:1]).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);
  const ord=Array.isArray(st.o)?st.o:DEFAULT_ORDER;const pos=k=>{const i=ord.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((a,b)=>pos(a.k)-pos(b.k));
  if(st.o)store.setItem(K("order"),JSON.stringify(COLS.map(c=>c.k)));else store.removeItem(K("order"));
- if(Array.isArray(st.st)&&st.st.length){st.st.forEach(k=>stars.add(String(k)));saveStars()}starOnly=!!st.so&&stars.size>0;
+ stars.clear();(st.st&&st.st.length?st.st:[...own]).forEach(k=>stars.add(String(k)));starOnly=!!st.so&&stars.size>0;  // a link's stars show for its view and are not saved
  hidden.clear();(st.h||[]).forEach(k=>hidden.add(k));store.setItem(K("hidden"),JSON.stringify([...hidden]));
- if(st.t||st.to||st.tx){Object.assign(utags,cleanTags(st.t));Object.assign(tover,cleanOver(st.to));cleanHide(st.tx).forEach(t=>thide.add(t));saveTags()}editTag=null;drawCols();
+ if(st.t||st.to||st.tx){Object.assign(utags,cleanTags(st.t));Object.assign(tover,cleanOver(st.to));cleanHide(st.tx).forEach(t=>thide.add(t))}editTag=null;drawCols();  // a link's tags are used for the visit; they are saved only once you change a tag
  frz=st.z??DEF_FRZ;frzSel.value=String(frz);store.setItem(K("freeze"),frz);
  smOn=st.sm!==0;smBox.checked=smOn;store.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
  setGroup(typeof st.gb==="string"?st.gb:DEF_GRP);setCtags(st.ct==null?DEF_CT:!!st.ct);
@@ -816,7 +818,7 @@ function openSrcView(k){const d=BYKEY.get(k);if(!d||!d.claims)return;srcvKey=k;c
 dp.addEventListener("change",e=>{if(e.target.dataset.a==="cmp")toggleCmp(detKey,e.target.checked)});
 tb.addEventListener("click",e=>{if(e.target.closest("a,input,button"))return;if(String(getSelection()))return;const tr=e.target.closest("tr[data-k]");if(!tr)return;
  tr.dataset.k===detKey?closeDetail():openDetail(tr.dataset.k)});
-function toggleStar(k){if(stars.has(k))stars.delete(k);else stars.add(k);saveStars();
+function toggleStar(k){if(stars.has(k)){stars.delete(k);own.delete(k)}else{stars.add(k);own.add(k)}saveStars();
  const tr=rowEl(k),b=tr&&tr.querySelector(".star");if(b){const on=stars.has(k);b.setAttribute("aria-pressed",on);b.textContent=on?"★":"☆";b.title=on?"Starred: click to remove from your shortlist (*)":"Star: add to your shortlist (*)"}
  syncStarBox();if(starOnly)render();else drawChips()}
 function syncStarBox(){const l=document.getElementById("starlbl");if(!l)return;l.hidden=!stars.size&&!starOnly;document.getElementById("staron").checked=starOnly;document.getElementById("starcnt").textContent=nf(stars.size)}
@@ -1035,7 +1037,7 @@ function syncToggles(){document.querySelectorAll("#toggles input[data-t]").forEa
   else if(t.filter){const ks=tgCols(t);if(on){filt[t.filter.col]=[...t.vals];if(ks){t.prev=new Set(hidden);setAll([...ID,...ks])}}else{delete filt[t.filter.col];if(ks)restoreCols(t)}f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()}
   else on?setAll([...ID,...tgCols(t)]):setAll(null)});
  const _ar=afterRender;afterRender=function(){_ar();syncToggles();toggleCounts()};
- const _as=applyState;applyState=function(st){st=st||{};const add={};TOGGLES.forEach(t=>{if(t.id&&st[t.id]&&t.filter&&!t.group&&!(st.f&&st.f[t.filter.col]))add[t.filter.col]=[...t.vals]});
+ const _as=applyState;applyState=function(st){st=isObj(st)?st:{};const add={};TOGGLES.forEach(t=>{if(t.id&&st[t.id]&&t.filter&&!t.group&&!(st.f&&st.f[t.filter.col]))add[t.filter.col]=[...t.vals]});
   const g=TOGGLES.filter(t=>t.group&&t.id&&st[t.id]).map(t=>t.key);if(g.length)st=Object.assign({},st,{g:[...new Set([...(Array.isArray(st.g)?st.g:[]),...g])]});
   if(Object.keys(add).length)st=Object.assign({},st,{f:Object.assign({},st.f,add)});_as(st)};
  syncToggles();toggleCounts()})();
