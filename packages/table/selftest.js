@@ -383,13 +383,13 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  // #179 / #182: a number column groups into ranges; collapsed groups are saved and carried in view links ("all" for Collapse all)
  {const nk=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money&&new Set(DATA.map(d=>d[c.k])).size>5);return c&&c.k});if(nk){
   await p.selectOption('#grpsel',nk);const each=await p.evaluate(()=>[window._groups.length,!document.getElementById('grpbin').hidden]);
-  await p.selectOption('#grpbin','5');const five=await p.evaluate(()=>window._groups.map((/** @type {any} */ g)=>g.l));
+  await p.selectOption('#grpbin','5');const five=await p.evaluate(()=>window._groups.map((/** @type {any} */ g)=>g.l)),rng=five.filter((/** @type {string} */ l)=>l!=='—').length;
   await p.click('#grpall');const href=await p.evaluate(()=>location.href);
   const c7=await b.newContext();const q7=await c7.newPage();await q7.goto(href);await q7.waitForTimeout(150);
   const re=await q7.evaluate(()=>[window._groups.length,window._groups.every((/** @type {any} */ g)=>!g.open),window._shown.length,document.getElementById('count').textContent]);await c7.close();
   await p.reload();await p.waitForTimeout(150);const kept=await p.evaluate(()=>[grpK,grpBin,window._groups&&window._groups.every((/** @type {any} */ g)=>!g.open)]);
   await p.click('#grpall');await p.selectOption('#grpsel','');
-  ok('group by: ranges for a number column, collapsed groups kept and in links (#179, #182)',each[1]&&five.filter((/** @type {string} */ l)=>l!=='—').length>1&&five.filter((/** @type {string} */ l)=>l!=='—').length<=5&&five.every((/** @type {string} */ l)=>l==='—'||l.includes(' – '))&&/"gc":"all"/.test(decodeURIComponent(href))&&re[1]&&re[2]===0&&/collapsed groups/.test(re[3])&&kept[0]===nk&&kept[1]==='5'&&kept[2],JSON.stringify({each,five,re,kept}))}}
+  ok('group by: ranges for a number column, collapsed groups kept and in links (#179, #182)',each[1]&&rng>1&&rng<=5&&five.every((/** @type {string} */ l)=>l==='—'||l.includes(' – '))&&/"gc":"all"/.test(decodeURIComponent(href))&&re[1]&&re[2]===0&&/collapsed groups/.test(re[3])&&kept[0]===nk&&kept[1]==='5'&&kept[2],JSON.stringify({each,five,re,kept}))}}
  // #180: the summary cell's select switches its figure (sum, median, …), kept per table and in links; with Group by on, group headings show it too
  {const nk=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money&&!hidden.has(c.k));return c&&c.k});if(nk){const sel=`#t tfoot select.agg[data-k="${nk}"]`;
   await p.selectOption(sel,'sum');const r1=await p.evaluate(k=>{const c=COLBY[k];const want=fmtNum(c,DATA.reduce((a,d)=>a+(typeof d[k]==='number'?d[k]:0),0));return [want,document.querySelector(`#t tfoot select.agg[data-k="${k}"]`).closest('td').textContent]},nk);
@@ -397,9 +397,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   const href=await p.evaluate(()=>location.href);await p.selectOption('#grpsel','');await p.selectOption(sel,'avg');
   ok('summary: sum figure, group headings, view link (#180)',r1[1].includes(r1[0])&&/ sum /.test(head)&&/"ag":\{/.test(decodeURIComponent(href)),JSON.stringify({r1,head:head.slice(0,90)}))}}
  // #181: better:"low" reverses the heat scale and makes Compare mark the lowest value
- {const r=await p.evaluate(()=>{// two rows with different numbers in the first number column, so Compare has a lowest to mark (pages may have blanks)
-   const c=COLS.find(c=>c.n&&!c.money);const num=DATA.filter(d=>typeof d[c.k]==='number');const two=[num[0],num.find(d=>d[c.k]!==num[0][c.k])];
-   two.map(rowKey).forEach(k=>cmp.add(k));c.better='low';drawCmp();
+ {const r=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money&&new Set(DATA.map(d=>d[c.k]).filter(v=>typeof v==='number')).size>1);const a=DATA.find(d=>typeof d[c.k]==='number'),two=[a,DATA.find(d=>typeof d[c.k]==='number'&&d[c.k]!==a[c.k])];const ks=two.map(rowKey);ks.forEach(k=>cmp.add(k));c.better='low';drawCmp();
    const lo=Math.min(...two.map(d=>d[c.k]));const row=[...document.querySelectorAll('#cmpm .ctab tbody tr')].find(tr=>tr.querySelector('th').textContent===c.l);
    const hiTxt=row&&row.querySelector('td.hi')?row.querySelector('td.hi').textContent:'';const h=heatOf({heat:10,better:'low'},9)===heat(0.1);
    delete c.better;cmp.clear();markRows();return {hiTxt,lo:fmtVal(c,{[c.k]:lo}),h}});

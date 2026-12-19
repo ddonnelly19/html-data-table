@@ -8,7 +8,7 @@ When the template or skill changes in a release, raise the version in `package.j
 - CI: `.github/workflows/downstream.yml` rebuilds tables in other repositories with the code under test, runs their tests, the page self-test and a load check, and reports on the pull request (or in an issue for main). Tables are listed in the `DOWNSTREAM_TABLES` repository variable; see [docs/downstream.md](docs/downstream.md).
 
 ### Fixed
-- `selftest.js` runs on any built table, not just the planets example: the chip bar check needs quick filters only when the page has them, the multi-select filter check picks a visible column, Group by ranges allow a blank group, and the `better: "low"` check picks two rows with different numbers.
+- `selftest.js` runs on any built table, not just the planets example: the chip bar check needs quick filters only when the page has them, and the multi-select filter check picks a visible column (with #185, which fixed the Group by range and `better: "low"` checks).
 
 ## 1.17.0 (2026-12-19)
 
