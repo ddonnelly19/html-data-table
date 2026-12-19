@@ -40,6 +40,19 @@
 /** @type {any} */ var window;
 /** @type {any} */ var location;
 /** @type {any} */ var localStorage;
+/** @type {any} */ var grpBin;
+/** @type {any} */ var grpK;
+/** @type {any} */ var markRows;
+/** @type {any} */ var fmtVal;
+/** @type {any} */ var drawCmp;
+/** @type {any} */ var heat;
+/** @type {any} */ var heatOf;
+/** @type {any} */ var fmtNum;
+/** @type {any} */ var COLBY;
+/** @type {any} */ var minMax;
+/** @type {any} */ var buildSummary;
+/** @type {any} */ var rowKey;
+/** @type {any} */ var toggleStar;
 /** @type {any} */ var dispatchEvent;
 /** @type {any} */ var Event;
 const path=require('path');/** @type {any} */let pw;try{pw=require('playwright')}catch(e){try{pw=require(process.env.PLAYWRIGHT_PATH||'playwright-core')}catch(_){console.error('Install Playwright: npm i -D playwright && npx playwright install chromium');process.exit(2)}}
@@ -294,7 +307,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  ok('edit tag columns',await p.evaluate(k=>!utags.Selftest.includes(k)&&!hidden.has(k)&&editTag===null,drop));
  await p.click('#cols button[data-t="Selftest"]');ok('user tag shows its columns',await p.evaluate(k=>hidden.has(k)||ID.includes(k),drop));
  const thref=await p.evaluate(()=>location.href);const c2=await b.newContext();const p3=await c2.newPage();await p3.goto(thref);
- ok('user tag in view link',await p3.evaluate(()=>!!utags.Selftest&&JSON.parse(localStorage.getItem(CONFIG.key+'tags')||'{}').Selftest!==undefined));await c2.close();
+ ok('user tag in view link, not saved as your own (#176)',await p3.evaluate(()=>!!utags.Selftest&&JSON.parse(localStorage.getItem(CONFIG.key+'tags')||'{}').Selftest===undefined));await c2.close();
  if(shots)await p.screenshot({path:path.join(shots,'tags.png')});
  await p.click('#cols button[data-x="Selftest"]');ok('delete tag',await p.evaluate(()=>!utags.Selftest&&!document.querySelector('#cols button[data-t="Selftest"]')&&!location.hash.includes('Selftest')));
  // spec tags: edit (saved as an override, marked), hide, carried in a view link, Reset tags restores both
@@ -367,6 +380,39 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   await p.click('#reset');ok('Clear filters unticks grouped toggles',await p.evaluate(()=>!tgOn.size&&!document.querySelector('#toggles input:checked')))}
  // exports
  for(const id of ['csv','json','md']){await p.click('#exp summary');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)]);ok('export '+id,!!dl.suggestedFilename(),dl.suggestedFilename())}
+ // #179 / #182: a number column groups into ranges; collapsed groups are saved and carried in view links ("all" for Collapse all)
+ {const nk=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money&&new Set(DATA.map(d=>d[c.k])).size>5);return c&&c.k});if(nk){
+  await p.selectOption('#grpsel',nk);const each=await p.evaluate(()=>[window._groups.length,!document.getElementById('grpbin').hidden]);
+  await p.selectOption('#grpbin','5');const five=await p.evaluate(()=>window._groups.map((/** @type {any} */ g)=>g.l));
+  await p.click('#grpall');const href=await p.evaluate(()=>location.href);
+  const c7=await b.newContext();const q7=await c7.newPage();await q7.goto(href);await q7.waitForTimeout(150);
+  const re=await q7.evaluate(()=>[window._groups.length,window._groups.every((/** @type {any} */ g)=>!g.open),window._shown.length,document.getElementById('count').textContent]);await c7.close();
+  await p.reload();await p.waitForTimeout(150);const kept=await p.evaluate(()=>[grpK,grpBin,window._groups&&window._groups.every((/** @type {any} */ g)=>!g.open)]);
+  await p.click('#grpall');await p.selectOption('#grpsel','');
+  ok('group by: ranges for a number column, collapsed groups kept and in links (#179, #182)',each[1]&&five.length>1&&five.length<=5&&five.every((/** @type {string} */ l)=>l==='—'||l.includes(' – '))&&/"gc":"all"/.test(decodeURIComponent(href))&&re[1]&&re[2]===0&&/collapsed groups/.test(re[3])&&kept[0]===nk&&kept[1]==='5'&&kept[2],JSON.stringify({each,five,re,kept}))}}
+ // #180: the summary cell's select switches its figure (sum, median, …), kept per table and in links; with Group by on, group headings show it too
+ {const nk=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money&&!hidden.has(c.k));return c&&c.k});if(nk){const sel=`#t tfoot select.agg[data-k="${nk}"]`;
+  await p.selectOption(sel,'sum');const r1=await p.evaluate(k=>{const c=COLBY[k];const want=fmtNum(c,DATA.reduce((a,d)=>a+(typeof d[k]==='number'?d[k]:0),0));return [want,document.querySelector(`#t tfoot select.agg[data-k="${k}"]`).closest('td').textContent]},nk);
+  const g=await p.evaluate(()=>COLS.find(c=>c.sel&&!hidden.has(c.k)).k);await p.selectOption('#grpsel',g);const head=await p.evaluate(()=>document.querySelector('#t tbody tr.grp').textContent);
+  const href=await p.evaluate(()=>location.href);await p.selectOption('#grpsel','');await p.selectOption(sel,'avg');
+  ok('summary: sum figure, group headings, view link (#180)',r1[1].includes(r1[0])&&/ sum /.test(head)&&/"ag":\{/.test(decodeURIComponent(href)),JSON.stringify({r1,head:head.slice(0,90)}))}}
+ // #181: better:"low" reverses the heat scale and makes Compare mark the lowest value
+ {const r=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money);const ks=DATA.slice(0,2).map(rowKey);ks.forEach(k=>cmp.add(k));c.better='low';drawCmp();
+   const lo=Math.min(...DATA.slice(0,2).map(d=>d[c.k]));const row=[...document.querySelectorAll('#cmpm .ctab tbody tr')].find(tr=>tr.querySelector('th').textContent===c.l);
+   const hiTxt=row&&row.querySelector('td.hi')?row.querySelector('td.hi').textContent:'';const h=heatOf({heat:10,better:'low'},9)===heat(0.1);
+   delete c.better;cmp.clear();markRows();return {hiTxt,lo:fmtVal(c,{[c.k]:lo}),h}});
+  ok('better: low marks the lowest in Compare and reverses heat (#181)',r.h&&r.hiTxt.startsWith(String(r.lo).replace(/<[^>]+>/g,'')),JSON.stringify(r))}
+ // #178: number filters read negative ranges, and text that is no number filter is marked instead of quietly matching
+ {const ti=await p.evaluate(()=>COLS.findIndex(c=>c.k==='temp'));if(ti>=0){const sel=`#t thead tr.f th:nth-child(${ti+1}) input`;const res=/** @type {Record<string,any>} */ ({});
+  for(const e of ['-200--100','-200..-100','..-150','>-70','-100-0','abc']){await p.fill(sel,e);await p.waitForTimeout(250);res[e]=await p.evaluate(s=>[window._shown.length,document.querySelector(s).classList.contains('bad'),document.getElementById('chips').textContent.includes('not a number filter')],sel)}
+  await p.fill(sel,'');await p.waitForTimeout(250);
+  const exp=/** @type {Record<string,number>} */ ({'-200--100':4,'-200..-100':4,'..-150':3,'>-70':4,'-100-0':1});
+  ok('number filters: negative ranges and unreadable text (#178)',Object.entries(exp).every(([e,n])=>res[e][0]===n&&!res[e][1])&&res.abc[0]===9&&res.abc[1]&&res.abc[2],JSON.stringify(res))}}
+ // #177: a text cell that starts with = + - @ is written with a leading ' so a spreadsheet does not run it; numbers keep their minus sign
+ {const k0=await p.evaluate(()=>{const c=COLS.find(c=>!c.n&&!c.src&&!c.img&&!c.list&&!ID.includes(c.k)&&!hidden.has(c.k));const d=window._shown[0];window._csvX=[d,c.k,d[c.k]];d[c.k]='=HYPERLINK("http://x.invalid","y")';render();return c.l});
+  await p.click('#exp summary');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#csv')]);const txt=require('fs').readFileSync(/** @type {string} */ (await dl.path()),'utf8');
+  await p.evaluate(()=>{const [d,k,v]=window._csvX;d[k]=v;render()});
+  ok('CSV export: formula-like text gets a leading quote',txt.includes(`"'=HYPERLINK(""http://x.invalid"",""y"")"`)&&!/,=HYPERLINK/.test(txt),k0)}
  // artifact viewer: Export saves through claude.use("downloads"), and falls back to a download link when the capability is unavailable
  {const url=p.url().split('#')[0].split('?')[0];
   const v=await ctx.newPage();await v.addInitScript(()=>{const w=/** @type {any} */(window);w.__saved=[];w.claude={use:(/** @type {string} */ n)=>Promise.resolve(n==='downloads'?{save:async(/** @type {any} */ o)=>{w.__saved.push({f:o.filename,blob:o.data instanceof Blob,size:o.data.size})}}:null)}});
@@ -385,6 +431,11 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   await sp.reload();const kept=await sp.evaluate(()=>stars.size);
   await sp.click('#exp summary');const [dl]=await Promise.all([sp.waitForEvent('download'),sp.click('#csv')]);const head=require('fs').readFileSync(/** @type {string} */ (await dl.path()),'utf8').split('\n')[0];
   ok('stars: shortlist by click and *, Starred only, reload, view link, export',a.n===2&&!a.det&&a.box&&a.pressed===2&&only===2&&link[0]===2&&link[1]===2&&kept===2&&/^\uFEFF?Starred,/.test(head),JSON.stringify({a,only,link,kept,head:head.slice(0,30)}));
+  // #176: a link's stars show for its view only; your own shortlist changes only when you star a row
+  {const c6=await b.newContext();const s6=await c6.newPage();await s6.goto(href);const shown=await s6.evaluate(()=>stars.size);
+   await s6.uncheck('#staron');await s6.evaluate(()=>{const k=DATA.map(rowKey).find(k=>!stars.has(k));toggleStar(k)});const after=await s6.evaluate(()=>[stars.size,JSON.parse(localStorage.getItem(CONFIG.key+'stars')||'[]').length]);
+   await s6.goto(u);await s6.waitForTimeout(100);const plain=await s6.evaluate(()=>stars.size);await c6.close();
+   ok('stars: a link\'s stars are not saved as your own (#176)',shown===2&&after[1]===1&&plain===1,JSON.stringify({shown,after,plain}))}
   await sp.evaluate(()=>localStorage.removeItem(CONFIG.key+'stars'));await sp.close()}
  // screen readers: the table is named by the page title, the search box has a label, and a polite live region announces the row count after a change
  {const u=p.url().split('#')[0].split('?')[0];const sr=await ctx.newPage();await sr.goto(u);await sr.waitForTimeout(100);
@@ -398,6 +449,13 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   const r=await nb.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,note:!(/** @type {any} */(document.getElementById('vnostore'))).hidden}));
   await nb.click('#t thead tr.h th:nth-child(2)');const sorted=await nb.evaluate(()=>sortL.length===1);
   ok('storage blocked: rows show, sorting works, Views says settings are not kept',r.rows>0&&r.note&&sorted&&!nbErr.length,JSON.stringify(r)+' '+nbErr.join(' | '));await nb.close()}
+ // #175: a stored setting that is not valid JSON, or a view link with fields of the wrong type, falls back to the default instead of blanking the page
+ {const u=p.url().split('#')[0].split('?')[0];const bad=/** @type {[string,string|null,string][]} */([['hidden','{bad',''],['order','{bad',''],['views','{"x":1}',''],['freeze','"x"',''],
+   [null,null,'#view='+encodeURIComponent(JSON.stringify({f:{name:{a:1},dia:[1],type:"Terrestrial"}}))],[null,null,'#view='+encodeURIComponent(JSON.stringify({h:'x',s:7,o:{},g:3,c:'x',st:{}}))],[null,null,'#view=%7B%22q%22%3A']]);
+  const res=[];for(const [k,v,hash] of bad){const c=await b.newContext();const q=await c.newPage();const er=/** @type {string[]} */([]);q.on('pageerror',e=>er.push(e.message));await q.goto(u);
+   if(k)await q.evaluate(([k,v])=>localStorage.setItem(CONFIG.key+k,/** @type {string} */ (v)),[k,v]);await q.goto(u+hash);if(hash)await q.reload();await q.waitForTimeout(150);
+   const n=await q.evaluate(()=>document.querySelectorAll('#t tbody tr[data-k]').length);res.push([k||hash.slice(0,30),n,er[0]||'']);await c.close()}
+  ok('bad stored settings and malformed view links still show the rows',res.every(r=>r[1]>0&&!r[2]),JSON.stringify(res.filter(r=>!(r[1]>0&&!r[2]))))}
  if(shots)await p.screenshot({path:path.join(shots,'table.png')});
  // accessibility audit (axe-core, WCAG 2 A/AA) in light and dark: details panel, compare, columns picker
  let axeSrc=null;try{axeSrc=require('fs').readFileSync(require.resolve('axe-core/axe.min.js',{paths:[process.cwd(),__dirname]}),'utf8')}catch(e){}

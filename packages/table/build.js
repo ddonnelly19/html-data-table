@@ -43,6 +43,8 @@ function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__d
   const ids=spec.config.idCols;
   const keys=rows.map((/** @type {any} */ r)=>JSON.stringify(ids.map((/** @type {any} */ k)=>String(r[k]))));
   if(new Set(keys).size!==keys.length)die('idCols do not make rows unique; add a column to config.idCols');
+  // the page joins the idCols values with "|" for its row key: values that contain "|" can make two different rows share a key
+  if(!spec.config.keyCol&&new Set(rows.map((/** @type {any} */ r)=>ids.map((/** @type {any} */ k)=>r[k]).join('|'))).size!==rows.length)die('idCols values joined with "|" repeat (a value contains "|"); set config.keyCol to a unique field');
   const meta=spec.meta||{asOf:'',sources:{}},sources=Object.entries(meta.sources||{});
   for(const r of rows){ // per-row Last Checked from source fetch dates, unless the data already has it
     if('chk' in r)continue;

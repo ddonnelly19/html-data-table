@@ -10,6 +10,7 @@ const path=require('path'),fs=require('fs'),os=require('os'),cp=require('child_p
 /** @type {any} */ var COLS;
 /** @type {any} */ var CONFIG;
 /** @type {any} */ var DATA;
+/** @type {any} */ var buildSummary;
 /** @type {any} */ var VGAP;
 /** @type {any} */ var _ev;
 /** @type {any} */ var cmp;
@@ -136,6 +137,9 @@ const toPdf=async(/** @type {import('playwright').Page} */ p,/** @type {any} */ 
  ok('print: every row is in the page while printing',ev[0]&&ev[0][0]==='before'&&ev[0][1]===nVirt.n,JSON.stringify(ev));
  ok('print: the row window is restored afterwards',ev[1]&&ev[1][0]==='after'&&ev[1][1]<100&&await p.evaluate(()=>virtNow));
  if(pdf)ok('print: a PDF of all the rows was produced',pdf.length>20000,`${pdf.length} bytes`);
+ // #173: the summary row and the histograms must not spread a quarter of a million values into Math.min/max (stack overflow)
+ const big=await p.evaluate(()=>{try{const R=Array.from({length:250000},(_,i)=>({...DATA[i%DATA.length],n1:i}));buildSummary(R);const t=document.querySelector('#t tfoot').textContent;render();return {ok:true,t}}catch(e){return {ok:false,t:String(e)}}});
+ ok('summary row over 250,000 rows (no stack overflow)',big.ok&&/249,999/.test(big.t),big.t.slice(0,80));
  ok('no console errors',errs.length===0,errs.slice(0,2).join(' | '));
  await b.close();fs.rmSync(dir,{recursive:true,force:true});
  console.log(fails?`${fails} FAILED`:'ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.error(e);process.exit(1)});

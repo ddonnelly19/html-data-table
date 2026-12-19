@@ -169,5 +169,5 @@ function mapRows(src,data,cols,prov){
   });
   return{rows,issues};
 }
-return{UNITS,unit,symbol,convert,seg,ptr,get,getAll,glob,parseCSV,parseText,records,isBlank,num,norm,mapValue,mapRows};
+return{UNITS,ALIAS,unit,symbol,convert,seg,ptr,get,getAll,glob,parseCSV,parseText,records,isBlank,num,norm,mapValue,mapRows};
 });

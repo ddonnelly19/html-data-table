@@ -13,7 +13,8 @@
 
 ## Look
 - `status`: `{col, colors: [[regex, color]]}` colors the status column's tags.
-- `groupBy`: a column key to group the rows by when the page opens (the user can change it with Group by). `columnTags`: `true` shows each column's tags under its header and on cards by default.
+- `summary`: the summary row figure for every number column without its own `agg`: `"avg"` (default), `"sum"`, `"median"`, `"min"` or `"max"`.
+- `groupBy`: a column key to group the rows by when the page opens (the user can change it with Group by), or `{"col": key, "bins": "10"}` to also set how a number column is grouped (`"5"`, `"10"`, `"20"` ranges, `"each"` value) or a date column (`"month"`, `"decade"`, `"day"`; default by year). `columnTags`: `true` shows each column's tags under its header and on cards by default.
 - `layout`: starting layout, `"auto"`, `"table"` or `"cards"`. The user's choice wins once made.
 - `locale`: a BCP 47 language tag such as `"de-DE"`, or `"auto"` for the reader's browser language; default `en-US`. It sets digit grouping, decimal marks and date names in the table, details, summary and histograms, and number filters read that locale's separators. JSON export keeps plain numbers.
 - `defaultView`: a view state, as in `#view=`, used when the browser has chosen none.

@@ -2,6 +2,24 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.17.0 (2026-12-19)
+
+### Added
+- Data management page: **Edit settings** edits field mappings (a form per field × source, checked as you type), source priority, trust and staleness, and survivorship rules, and maps an unmapped source field in one step. **Your changes** lists every edit, kept in the browser until you download the edited `datapackage.json` (artifact viewer downloads supported), copy it or discard it; the next `merge.js` run applies it (#183).
+- Summary row: a select in each number cell picks its figure: average with min–max, sum, median, min or max. Column flag `agg` and `config.summary` set the default; the choice is kept per table and carried in view links (`ag`), and a figure other than the average also shows in Group by headings (#180).
+- Group by groups a number column into ranges (auto, 5, 10 or 20, or each value) and a date column by year, month, decade or day; `config.groupBy` takes `{col, bins}`. Group labels use the column's own format (#179).
+- Collapsed groups are kept per table and carried in view links (`gc`, `"all"` after Collapse all), and the row count says how many rows they hold (#182).
+- Column flag `better`: `"low"` turns the heat tint around and makes Compare mark the lowest value; `"high"` on a money column marks the highest (#181).
+
+### Fixed
+- Pages over about 150,000 rows opened empty: the summary row and histograms took min and max with `Math.min(...list)`, which overflows the stack (#173).
+- A stored setting that is not valid JSON or a view link with fields of the wrong type no longer blanks the page; they fall back to the defaults (#175).
+- `validate.js` stops the build when `config.keyCol` values repeat or are missing, and `build.js` when `idCols` values collide once joined with `|`; before, the page mixed up those rows (#174).
+- CSV export writes a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return with a leading `'`, so a spreadsheet does not run it as a formula (#177).
+- Opening a view link no longer adds its stars and tags to your own for good: they show for that view, and join yours when you star a row or change a tag (#176).
+- Phones: the toolbar, the header text and the Sort by row are tighter, so the first card starts within the top 400 px again; since 1.15.0 the Group by row pushed it to 414 px with the fonts of the CI runner.
+- Number filters read negative ranges (`-20--5`, `-20..-5`, `..-150`), so histogram bars on negative values filter too; text that is no number filter is outlined in red and named on its chip instead of quietly matching every row (#178).
+
 ## 1.16.0 (2026-12-18)
 
 ### Added

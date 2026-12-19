@@ -61,6 +61,8 @@ td a{color:var(--acc);text-decoration:none}
 .hint{color:var(--mute);font-size:12px;padding:0 24px 16px}
 .built{color:var(--mute);font-size:11px;padding:0 24px 16px}
 .hide{display:none}
+#t tfoot select.agg{font:inherit;font-size:11px;padding:0 2px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--mute)}.gfig{color:var(--mute);font-size:12px}
+tr.f input.bad{border-color:#e03131;box-shadow:0 0 0 1px #e03131}
 #cols label{display:block;white-space:nowrap;font-size:13px;overflow:hidden;text-overflow:ellipsis}
 #cols .ctg{color:var(--mute);font-size:11px}
 /* column tags */
@@ -165,8 +167,8 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 #csort{display:none;align-items:center;gap:6px;padding:0 14px 8px;font-size:13px;color:var(--mute)}#csort select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 6px;max-width:60vw}
 #csort button{font:inherit;min-width:32px;min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 :root.cards #csort{display:flex}#csort .ccount{display:none;margin-left:auto;white-space:nowrap}:root.cards #t thead tr.h{display:none!important}  /* cards: one Sort by list instead of a button per column */
-@media (max-width:500px){:root.cards .bar .count{display:none}:root.cards #csort .ccount{display:inline}:root.cards header{padding:10px 12px 4px}:root.cards header h1{font-size:19px}:root.cards .bar{gap:6px;padding:4px 12px 8px}
- :root.cards .bar>details>summary,:root.cards .bar>button{padding:5px 9px!important;font-size:13px}:root.cards #fresh{font-size:11px}}
+@media (max-width:500px){:root.cards .bar .count{display:none}:root.cards #csort .ccount{display:inline}:root.cards header{padding:8px 12px 2px}:root.cards header .fresh{margin-top:3px}:root.cards header .sub{font-size:12px;line-height:1.35}:root.cards #csort select{padding:3px 6px}:root.cards #csort button{min-height:30px}:root.cards header h1{font-size:19px}:root.cards .bar{gap:4px 6px;padding:2px 12px 6px}:root.cards #csort{padding-bottom:4px}:root.cards #chipbar{padding-bottom:4px}
+ :root.cards .bar>details>summary,:root.cards .bar>button{padding:4px 9px!important;font-size:13px}:root.cards #fresh{font-size:11px}}
 @media screen{
 :root.cards header{padding:14px 14px 6px}
 :root.cards .bar{padding:6px 14px 10px}:root.cards .bar input[type=search]{min-width:0;width:100%;flex:1 1 100%}
@@ -245,7 +247,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <label title="Show each column's tags under its header (and in the card labels)"><input type="checkbox" id="ctagbox"> Show column tags</label></div></details>
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
 <label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
-<label class="keep" id="grplbl" title="Group the rows by the values of one column; click a group heading to collapse it">Group by <select id="grpsel"><option value="">None</option></select></label><button id="grpall" type="button" hidden>Collapse all</button>
+<label class="keep" id="grplbl" title="Group the rows by the values of one column; click a group heading to collapse it">Group by <select id="grpsel"><option value="">None</option></select></label><select id="grpbin" aria-label="Group into" title="Group a number column into ranges, a date column by period" hidden></select><button id="grpall" type="button" hidden>Collapse all</button>
 <label id="treelbl" hidden title="Show the rows under each parent row (every parent has its own arrow too)"><input type="checkbox" id="treeon"> <span id="treetxt">Show children</span></label>
 <label id="starlbl" hidden title="Show only the rows you starred (★); stars are kept in this browser and in view links"><input type="checkbox" id="staron"> Starred only <span class="tcnt" id="starcnt"></span></label>
 <button id="fbtn" type="button" aria-expanded="false" title="Show the filter fields">Filters</button>
@@ -259,7 +261,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <div id="chipbar"><span id="toggles"></span><span id="chips" role="group" aria-label="Active filters and sort"></span></div>
 <div class="wrap"><table id="t" aria-labelledby="ttl"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
-<div class="hint">__NOTES__<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
+<div class="hint">__NOTES__<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>, <b>-20..-5</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
 __BUILT__
 </main>
 <script>
@@ -293,7 +295,9 @@ const PCOL=CONFIG.parentCol||null,DEF_TREE=CONFIG.childrenOpen!==false;let treeO
 let sortL=[];const filt={};
 // Starred rows (★): a shortlist by row key, saved per table and carried in view links; "Starred only" filters to it
 const stars=new Set((()=>{try{const a=JSON.parse(store.getItem(K("stars"))||"[]");return Array.isArray(a)?a.map(String):[]}catch(e){return []}})());let starOnly=false;
-const saveStars=()=>store.setItem(K("stars"),JSON.stringify([...stars]));  // sort keys in order: [[colKey, 1 asc | -1 desc], ...]; empty = identity columns
+// own: the shortlist saved for this browser. stars: the one shown, which is a view link's when it carries stars (st); a link's stars join your own only when you star them
+const own=new Set(stars);
+const saveStars=()=>store.setItem(K("stars"),JSON.stringify([...own]));  // sort keys in order: [[colKey, 1 asc | -1 desc], ...]; empty = identity columns
 const h=document.querySelector("tr.h"),f=document.querySelector("tr.f"),tb=document.querySelector("tbody");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // money: 1 gives "$1,234"; a unit string goes after the number, e.g. money:"CR" gives "51,750 CR"
@@ -309,6 +313,11 @@ const money=(c,v)=>{if(isCurr(c.money))return new Intl.NumberFormat(LOCALE,{styl
  const t=Math.round(v).toLocaleString(LOCALE);return typeof c.money==="string"?t+" "+c.money:"$"+t};
 // whole numbers: "1,234", or "1234" for a column with group:false (years, ids)
 const intf=(c,v)=>c.group===false?String(Math.round(v)):Math.round(v).toLocaleString(LOCALE);
+// smallest and largest of a list by a loop: Math.min(...list) overflows the stack past about 120,000 values
+const minMax=a=>{let lo=Infinity,hi=-Infinity;for(const x of a){if(x<lo)lo=x;if(x>hi)hi=x}return [lo,hi]};
+// better: "high" (default for numbers), "low" (price, time, weight: the heat scale runs the other way and Compare marks the lowest) or "none" (default for money)
+const betterOf=c=>c.better==="low"||c.better==="high"||c.better==="none"?c.better:c.money?"none":"high";
+const heatOf=(c,v)=>heat(betterOf(c)==="low"?1-v/c.heat:v/c.heat);
 const heat=f=>f<0.3?"#e03131":f<0.5?"#f08c00":f<0.65?"#fab005":f<0.8?"#74b816":"#2f9e44";
 // yes/no columns (c.bool): values read as booleans from true/false or yes/no, y/n, 1/0, on/off text; shown, filtered and exported as Yes / No (JSON: true / false)
 const BOOL_T=/^(true|yes|y|1|on)$/i,BOOL_F=/^(false|no|n|0|off)$/i;
@@ -366,8 +375,20 @@ const tover=cleanOver(loadLS("tover","{}")),thide=new Set(cleanHide(loadLS("thid
 const saveTags=()=>{store.setItem(K("tags"),JSON.stringify(utags));store.setItem(K("tover"),JSON.stringify(tover));store.setItem(K("thide"),JSON.stringify([...thide]))};
 const tagCols=t=>tover[t]||SPEC_TAGS[t]||utags[t]||[];
 const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>!thide.has(t)&&tagCols(t).includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
-const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src||c.img?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
-(function(){const saved=JSON.parse(store.getItem(K("order"))||"null");if(saved){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
+const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.n&&c.better==="low"&&"Lower is better",c.n&&c.better==="high"&&c.money&&"Higher is better",c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src||c.img?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
+(function(){const saved=loadLS("order","null");if(Array.isArray(saved)){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
+// Number filters: >7, <=5.5, =3, 6-8, -20--5 or -20..-5 (either end may be negative); the locale's grouping and decimal marks are read. numTest gives the test, or null for text that is no number filter
+function numNorm(e){e=e.replace(/[\p{Sc}\s]/gu,"");if(NUM_PARTS.group)e=e.split(NUM_PARTS.group).join("");if(NUM_PARTS.decimal&&NUM_PARTS.decimal!==".")e=e.split(NUM_PARTS.decimal).join(".");return e}
+const NUM_RE="(-?(?:\\d+\\.?\\d*|\\.\\d+))";
+function numTest(e){e=String(e).replace(/\s/g,"");if(!e)return ()=>true;let m;
+ if(e.includes("..")){const [a,b]=e.split("..").map(numNorm);const ok=x=>x===""||new RegExp("^"+NUM_RE+"$").test(x);if(!ok(a)||!ok(b)||(a===""&&b===""))return null;return v=>(a===""||v>=+a)&&(b===""||v<=+b)}
+ e=numNorm(e);
+ if(m=e.match(new RegExp("^(>=|<=|>|<|=)?"+NUM_RE+"$"))){const x=+m[2];switch(m[1]){case">":return v=>v>x;case"<":return v=>v<x;case">=":return v=>v>=x;case"<=":return v=>v<=x;default:return v=>v===x}}
+ if(m=e.match(new RegExp("^"+NUM_RE+"-"+NUM_RE+"$"))){const a=+m[1],b=+m[2];return v=>v>=Math.min(a,b)&&v<=Math.max(a,b)}
+ return null}
+const numMatch=(v,e)=>{const t=numTest(e);return t?t(v):true};  // text that is no number filter leaves the rows alone; the filter box and its chip say so
+const numBad=(c,e)=>typeof e==="string"&&!!e.trim()&&(c.n?!numTest(e):c.list&&/^#/.test(e)?!numTest(e.slice(1)):false);
+function markNumBox(c,i){const bad=numBad(c,i.value);i.classList.toggle("bad",bad);if(bad){i.setAttribute("aria-invalid","true");i.title="Not a number filter: try >5, <=2.5, 6-8 or -20..-5"}else{i.removeAttribute("aria-invalid");i.title=i.dataset.tip||""}}
 let dragK=null;
 function buildHeader(){h.innerHTML="";f.innerHTML="";
 COLS.forEach(c=>{
@@ -383,7 +404,7 @@ COLS.forEach(c=>{
  h.appendChild(th);
  const fh=document.createElement("th");
  if(c.sel){const b=document.createElement("button");b.className="ms";const upd=()=>{const v=filt[c.k]||[];b.textContent=v.length?(v.length===1?v[0]:v.length+" selected"):"All";b.classList.toggle("on",v.length>0);b.setAttribute("aria-label",c.l+" filter: "+b.textContent)};upd();b._upd=upd;b.onclick=e=>{e.stopPropagation();openMS(c,b)};fh.appendChild(b)}
- else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.date?"YYYY-MM, a..b":c.list?"filter, #>1":"filter";if(c.date)i.title="A date or its start (YYYY-MM), >, <, >=, <= a date, a range a..b, or <30d / >1y relative to today";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";const go=()=>{filt[c.k]=i.value.trim();render()};i.oninput=()=>typed(go);i.addEventListener("keydown",e=>typedNow(e,go));fh.appendChild(i)}
+ else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.date?"YYYY-MM, a..b":c.list?"filter, #>1":"filter";if(c.date)i.title="A date or its start (YYYY-MM), >, <, >=, <= a date, a range a..b, or <30d / >1y relative to today";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";i.dataset.tip=i.title||"";markNumBox(c,i);const go=()=>{filt[c.k]=i.value.trim();markNumBox(c,i);render()};i.oninput=()=>typed(go);i.addEventListener("keydown",e=>typedNow(e,go));fh.appendChild(i)}
  if(!fh.firstChild)fh.innerHTML='<span class="sr">No filter</span>';
  f.appendChild(fh);
 });}
@@ -405,9 +426,6 @@ function openMS(c,btn){const same=msPop&&msPop._k===c.k;closeMS();if(same)return
  p.querySelector("input[type=search]").oninput=e=>{const q=e.target.value.toLowerCase();p.querySelectorAll(".mslist label").forEach(l=>l.style.display=l.textContent.toLowerCase().includes(q)?"":"none")};
  p.querySelectorAll(".msact a").forEach(a=>a.onclick=e=>{e.preventDefault();p.querySelectorAll(".mslist label").forEach(l=>{if(l.style.display!=="none")l.querySelector("input").checked=a.dataset.a==="all"});apply()});
  msPop=p;p.querySelector("input[type=search]").focus()}
-function numMatch(v,e){e=e.replace(/[\p{Sc}\s]/gu,"");if(NUM_PARTS.group)e=e.split(NUM_PARTS.group).join("");if(NUM_PARTS.decimal&&NUM_PARTS.decimal!==".")e=e.split(NUM_PARTS.decimal).join(".");if(!e)return true;let m;
- if(m=e.match(/^(>=|<=|>|<|=)?(-?\d*\.?\d+)$/)){const x=+m[2];switch(m[1]){case">":return v>x;case"<":return v<x;case">=":return v>=x;case"<=":return v<=x;default:return v===x}}
- if(m=e.match(/^(\d*\.?\d+)-(\d*\.?\d+)$/))return v>=+m[1]&&v<=+m[2];return true}
 const MOBILE=matchMedia("(max-width:700px)");let layout="auto",cardsNow=false,ctagsOn=false,grpK="";const grpClosed=new Set();
 const tagColor=t=>{const m=(CONFIG.tags||{})[t]||{};return m.color?` style="border-color:${esc(m.color)};color:color-mix(in srgb,${esc(m.color)} 60%,var(--ink))"`:""};
 const tagChips=c=>{const tg=ctagsOn?tagsOf(c.k):[];return tg.length?`<span class="ctgs">${tg.map(t=>`<span class="ctg1"${tagColor(t)}>${esc(t)}</span>`).join("")}</span>`:""};
@@ -426,7 +444,7 @@ function drawChips(){const box=document.getElementById("chips");if(!box)return;c
  const covered=new Set(typeof TOGGLES!=="undefined"?TOGGLES.filter(t=>t.filter&&toggleOn(t)).map(t=>t.filter.col):[]);  // a pressed quick filter already shows that column's filter
  COLS.forEach((c,i)=>{const e=filt[c.k];if(!e||(Array.isArray(e)&&!e.length)||covered.has(c.k))return;
   const txt=Array.isArray(e)?e.join(", "):e;
-  add(c.l+": "+txt,typeof hidden!=="undefined"&&hidden.has(c.k)?"hidden column":"",()=>{delete filt[c.k];const th=f.children[i];if(th){th.querySelectorAll("input").forEach(x=>x.value="");th.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd())}},"filter "+c.l+" "+txt)});
+  add(c.l+": "+txt,numBad(c,e)?"not a number filter":typeof hidden!=="undefined"&&hidden.has(c.k)?"hidden column":"",()=>{delete filt[c.k];const th=f.children[i];if(th){th.querySelectorAll("input").forEach(x=>x.value="");th.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd())}},"filter "+c.l+" "+txt)});
  sortL.forEach(([k,d],i)=>{const c=COLS.find(x=>x.k===k);if(c)add("Sort: "+c.l+(d>0?" ▲":" ▼"),"",()=>{sortL=sortL.filter((_,j)=>j!==i)},"sort "+c.l)});
  document.getElementById("chipbar").hidden=!out.length&&!document.getElementById("toggles").children.length;
  box.textContent="";out.forEach(o=>{const b=document.createElement("button");b.type="button";b.className=o.note?"hid":"";b.title="Remove this filter"+(o.note?" ("+o.note+")":"");b.setAttribute("aria-label","Remove "+o.aria+(o.note?" ("+o.note+")":""));
@@ -452,13 +470,13 @@ const rowHtml=d=>{const m=TREE.get(d);return `<tr data-k="${esc(rowKey(d))}"${m&
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
   if(c.money)return `<td class="n">${money(c,v)}</td>`;
   const txt=c.n?(c.int?intf(c,v):decf(v,c.dec??1)):"";
-  if(c.heat)return `<td class="n" style="background:${heat(v/c.heat)}33">${txt}</td>`;
+  if(c.heat)return `<td class="n" style="background:${heatOf(c,v)}33">${txt}</td>`;
   if(c.n)return `<td class="n">${txt}</td>`;
   if(c.date)return isDate(v)?`<td class="dt" title="${esc(v)}">${linked(c,d,esc(dateText(v)))}</td>`:`<td style="color:var(--mute)">—</td>`;
   if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td style="white-space:normal;min-width:260px">${linked(c,d,esc(v))}</td>`;
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
   return `<td>${linked(c,d,esc(v))}</td>`}).join("")+"</tr>"};
-const grpHtml=g=>`<tr class="vsp grp"><td colspan="${COLS.length}"><button type="button" class="gtog" data-g="${esc(g.l)}" aria-expanded="${g.open}"><span aria-hidden="true">${g.open?"▾":"▸"}</span> ${esc(COLBY[grpK].l)}: <b>${esc(g.l)}</b> <span class="cnt">(${g.rows.length.toLocaleString(LOCALE)})</span></button></td></tr>`;
+const grpHtml=g=>`<tr class="vsp grp"><td colspan="${COLS.length}"><button type="button" class="gtog" data-g="${esc(g.l)}" aria-expanded="${g.open}"><span aria-hidden="true">${g.open?"▾":"▸"}</span> ${esc(COLBY[grpK].l)}: <b>${esc(g.l)}</b> <span class="cnt">(${g.rows.length.toLocaleString(LOCALE)})</span></button>${COLS.filter(c=>!off(c)&&c.k!==grpK&&aggShown(c)).map(c=>`<span class="gfig"> · ${esc(c.l)} ${esc(aggOf(c))} <b>${aggText(c,g.rows)}</b></span>`).join("")}</td></tr>`;
 const useVirt=()=>!printing&&!window._groups&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
@@ -558,9 +576,10 @@ function render(){
  let exportRows=rows;if(PCOL){const t=arrange(rows);rows=t.shown;exportRows=t.all}
  const all=rows;window._groups=null;
  if(grpK&&COLBY[grpK]&&!PCOL){const gc=COLBY[grpK],m=new Map();  // grouping: rows keep their sort inside each group; groups sort by value (the first sort key's direction when it is the group column), blanks last
-  rows.forEach(d=>{const l=grpLabel(gc,d);if(!m.has(l))m.set(l,[]);m.get(l).push(d)});
+  const gf=grouper(gc,rows);rows.forEach(d=>{const g=gf(d);if(!m.has(g.l))m.set(g.l,{v:g.v,rows:[]});m.get(g.l).rows.push(d)});
   const dir=sortL.length&&sortL[0][0]===grpK?sortL[0][1]:1;
-  const gs=[...m].map(([l,r])=>({l,rows:r,open:!grpClosed.has(l),v:gc.n?r[0][gc.k]:l}));
+  if(grpCloseAll){grpCloseAll=false;m.forEach((_,l)=>grpClosed.add(l));saveClosed()}
+  const gs=[...m].map(([l,g])=>({l,rows:g.rows,open:!grpClosed.has(l),v:g.v}));
   gs.sort((a,b)=>a.l==="—"||b.l==="—"?(a.l===b.l?0:a.l==="—"?1:-1):(typeof a.v==="number"&&typeof b.v==="number"?a.v-b.v:CMP_NUM(String(a.v),String(b.v)))*dir);
   window._groups=gs;exportRows=gs.flatMap(g=>g.rows);rows=gs.flatMap(g=>g.open?g.rows:[]);
   grpBtn.textContent=gs.some(g=>g.open)?"Collapse all":"Expand all"}
@@ -568,7 +587,7 @@ function render(){
  if(typeof buildSummary==="function")buildSummary(all);
  paintRows(true);
 
- const cnt=document.getElementById("count"),ctxt=`Showing ${matched} of ${DATA.length}`+(PCOL&&exportRows.length>rows.length?` (${exportRows.length-rows.length} more in closed groups)`:"");if(cnt.textContent!==ctxt){const first=!cnt.textContent;cnt.textContent=ctxt;if(!first)announce(ctxt)};document.querySelector("#csort .ccount").textContent=`${matched} of ${DATA.length}`;syncTreeBox();
+ const cnt=document.getElementById("count"),ctxt=`Showing ${matched} of ${DATA.length}`+(exportRows.length>rows.length?` (${exportRows.length-rows.length} more in ${PCOL?"closed":"collapsed"} groups)`:"");if(cnt.textContent!==ctxt){const first=!cnt.textContent;cnt.textContent=ctxt;if(!first)announce(ctxt)};document.querySelector("#csort .ccount").textContent=`${matched} of ${DATA.length}`;syncTreeBox();
  if(typeof applyCols==="function")applyCols();
  drawChips();labelCells();syncCsort();syncStarBox();
 }
@@ -579,7 +598,7 @@ const typedNow=(e,f)=>{if(e.key==="Enter"){clearTimeout(typeT);f()}};
 {const q=document.getElementById("q");q.oninput=()=>typed(render);q.addEventListener("keydown",e=>typedNow(e,render))}
 {const b=document.getElementById("treeon");if(b){if(CONFIG.childLabel)document.getElementById("treetxt").textContent=CONFIG.childLabel;b.onchange=()=>{treeOpen=b.checked;treeFlip.clear();render()}}}
 document.getElementById("reset").onclick=()=>{starOnly=false;document.getElementById("q").value="";sortL=[];f.querySelectorAll("input,select").forEach(e=>e.value="");closeMS();for(const k in filt)delete filt[k];tgOn.clear();f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()};
-var hidden=new Set(JSON.parse(store.getItem(K("hidden"))||"null")||COLS.filter(c=>c.dh).map(c=>c.k));
+var hidden=new Set((a=>Array.isArray(a)?a.map(String):null)(loadLS("hidden","null"))||COLS.filter(c=>c.dh).map(c=>c.k));
 function applyCols(){if(!hidden)return;const idx=COLS.map((c,i)=>off(c)?i:-1).filter(i=>i>=0);document.querySelectorAll("#t tr:not(.vsp)").forEach(tr=>[...tr.children].forEach((td,i)=>td.classList.toggle("hide",idx.includes(i))));if(typeof afterRender==="function")afterRender()}
 // ---- Columns picker: All, tags (presets show as tags) (click: show only; Shift+click: add or remove), user tags ----
 const colsDiv=document.getElementById("cols");let editTag=null;
@@ -630,9 +649,11 @@ function saveFile(name,blob){
 // exports hold every matching row, also those under a closed parent, and a Parent column when rows have parents
 const xRows=()=>window._export||window._shown,xCols=()=>{let cols=COLS.filter(c=>!hidden.has(c.k));if(PCOL&&!COLS.some(c=>c.k===PCOL))cols=[...cols,{k:PCOL,l:"Parent"}];
  if(stars.size){for(const d of DATA)d.__star=stars.has(rowKey(d))?"Yes":"No";cols=[{k:"__star",l:"Starred",bool:1},...cols]}return cols};  // a Starred column when any row is starred
+// CSV: a text cell that starts with = + - @, a tab or a carriage return would open as a formula in a spreadsheet, so it gets a leading ' (OWASP CSV injection); numbers stay as they are
+const csvSafe=(c,v)=>typeof v==="string"&&!c.n&&/^[=+\-@\t\r]/.test(v)?"'"+v:v;
 document.getElementById("csv").onclick=()=>{const cols=xCols();const q=v=>{const s=v==null?"":String(v);return /[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
  const val=(d,c)=>{const v=d[c.k];if(c.src)return (v||[]).map(s=>s.n+": "+s.u).join("; ");if(c.list)return cellText(c,d);if(c.k===STATUS&&d.note)return v+" ("+d.note+")";return v};
- const lines=[cols.map(c=>q(c.l)).join(","),...xRows().map(d=>cols.map(c=>q(val(d,c))).join(","))];
+ const lines=[cols.map(c=>q(c.l)).join(","),...xRows().map(d=>cols.map(c=>q(csvSafe(c,val(d,c)))).join(","))];
  saveFile(CONFIG.fileName+"-"+new Date().toISOString().slice(0,10)+".csv",new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}))};
 document.getElementById("json").onclick=()=>{const cols=xCols();
  const out=xRows().map(d=>{const o={};cols.forEach(c=>{const v=d[c.k];o[c.l]=c.src?(v||[]).map(s=>({name:s.n,url:s.u})):c.img?(v&&v!=="—"?{url:v}:null):c.list?listJson(v||[]):c.bool&&(v==="Yes"||v==="No")?v==="Yes":(v==="—"?null:v);if(c.k===STATUS&&d.note)o["Data Status Note"]=d.note});
@@ -648,7 +669,8 @@ document.getElementById("md").onclick=()=>{const cols=xCols();const cell=v=>(v==
 document.addEventListener("click",e=>{const x=document.getElementById("exp");if(x.open&&!x.contains(e.target))x.open=false});
 // ---- Summary row, frozen columns, shareable/named views ----
 const tfootTr=document.querySelector("#t tfoot tr");
-let frz=+(store.getItem(K("freeze"))??(CONFIG.freeze??3)), smOn=(store.getItem(K("summary"))??"1")==="1";
+tfootTr.addEventListener("change",e=>{const t=e.target;if(!t.classList.contains("agg"))return;const c=COLBY[t.dataset.k];if(!c)return;if(t.value===aggDef(c))delete aggSel[c.k];else aggSel[c.k]=t.value;store.setItem(K("agg"),JSON.stringify(aggSel));render();afterRender();const n=tfootTr.querySelector(`select.agg[data-k="${CSS.escape(c.k)}"]`);if(n)n.focus()});
+const frzOk=x=>Number.isInteger(x)&&x>=0&&x<=4;let frz=(x=>frzOk(x)?x:frzOk(CONFIG.freeze)?CONFIG.freeze:3)(+(store.getItem(K("freeze"))??(CONFIG.freeze??3))), smOn=(store.getItem(K("summary"))??"1")==="1";
 const frzSel=document.getElementById("frz"),smBox=document.getElementById("smry");
 frzSel.value=String(frz);smBox.checked=smOn;
 const rootEl=document.documentElement,layoutSel=document.getElementById("layoutsel"),themeSel=document.getElementById("themesel"),denseSel=document.getElementById("densesel");
@@ -660,24 +682,48 @@ setLayout(store.getItem(K("layout"))||CONFIG.layout);
 document.getElementById("pbtn").classList.toggle("has",COLS.some(isProv)||DATA.some(d=>d.dis));setProv(store.getItem(K("prov"))!=="0");setTheme(store.getItem(K("theme")));setDensity(store.getItem(K("density")));
 document.querySelector("#t tfoot").classList.toggle("off",!smOn);
 // ---- Group by one column; column tags under the headers ----
-const grpSel=document.getElementById("grpsel"),grpBtn=document.getElementById("grpall"),ctBox=document.getElementById("ctagbox"),DEF_GRP=CONFIG.groupBy||"",DEF_CT=!!CONFIG.columnTags;
+const grpSel=document.getElementById("grpsel"),grpBtn=document.getElementById("grpall"),ctBox=document.getElementById("ctagbox"),GB=CONFIG.groupBy,DEF_GRP=(GB&&typeof GB==="object"?GB.col:GB)||"",DEF_BIN=GB&&typeof GB==="object"&&GB.bins!=null?String(GB.bins):"",DEF_CT=!!CONFIG.columnTags;
 const canGroup=c=>!!c&&!c.img&&!c.src&&!c.list;
-const grpLabel=(c,d)=>{const v=d[c.k];if(c.date)return isDate(v)?v.slice(0,4):"—";if(c.n)return v==null?"—":fmtNum(c,v);return v==null||v===""?"—":String(v)};  // dates group by year
+// Group into: a number column by ranges ("" auto: each value when there are at most 20, else 10 ranges; "5", "10", "20" ranges; "each" value), a date column by year (""), month, decade or day
+const grpBinSel=document.getElementById("grpbin");let grpBin="",grpCloseAll=false;
+const binOpts=c=>!c?[]:c.date?[["","By year"],["month","By month"],["decade","By decade"],["day","By day"]]:c.n?[["","Auto"],["5","5 ranges"],["10","10 ranges"],["20","20 ranges"],["each","Each value"]]:[];
+const grpNum=(c,v)=>c.money?money(c,v):c.int?intf(c,v):decf(v,c.dec??1);  // a group label in the column's own format
+function grouper(c,rows){const B=grpBin;
+ if(c.date){const u=B||"year";return d=>{const v=d[c.k];if(!isDate(v))return {l:"—"};const k=u==="day"?v.slice(0,10):u==="month"?v.slice(0,7):u==="decade"?v.slice(0,3)+"0":v.slice(0,4);return {l:u==="decade"?k+"s":u==="year"?k:dateText(k),v:k}}}
+ if(c.n){const vals=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const nb=B==="each"?0:B?+B:new Set(vals).size<=20?0:10;
+  if(!nb||!vals.length)return d=>{const v=d[c.k];return typeof v==="number"?{l:grpNum(c,v),v}:{l:"—"}};
+  const [lo,hi]=minMax(vals),w=(hi-lo)/nb||1;
+  return d=>{const v=d[c.k];if(typeof v!=="number")return {l:"—"};const i=Math.max(0,Math.min(nb-1,Math.floor((v-lo)/w))),a=lo+i*w;return {l:grpNum(c,a)+" – "+grpNum(c,a+w),v:a}}}
+ return d=>{const v=d[c.k];return v==null||v===""||v==="—"?{l:"—"}:{l:String(v),v:String(v)}}}
+function syncBin(){const o=binOpts(COLBY[grpK]);grpBinSel.hidden=!o.length;grpBinSel.innerHTML=o.map(([v,l])=>`<option value="${v}">${l}</option>`).join("");if(!o.some(x=>x[0]===grpBin))grpBin="";grpBinSel.value=grpBin;store.setItem(K("gbin"),grpBin)}
+const saveClosed=()=>store.setItem(K("gclosed"),JSON.stringify([...grpClosed]));
 grpSel.innerHTML='<option value="">None</option>'+COLS.filter(canGroup).map(c=>`<option value="${esc(c.k)}">${esc(c.l)}</option>`).join("");
 document.getElementById("grplbl").hidden=!!PCOL;  // child rows already nest under their parent
-function setGroup(k,re){grpK=!PCOL&&canGroup(COLBY[k])?k:"";grpSel.value=grpK;grpClosed.clear();grpBtn.hidden=!grpK;store.setItem(K("group"),grpK);if(re&&window._shown)render()}
+function setGroup(k,re,bin){grpK=!PCOL&&canGroup(COLBY[k])?k:"";grpSel.value=grpK;grpClosed.clear();grpCloseAll=false;grpBtn.hidden=!grpK;store.setItem(K("group"),grpK);grpBin=bin==null?grpBin:String(bin);syncBin();saveClosed();if(re&&window._shown)render()}
 function setCtags(on,re){ctagsOn=!!on;ctBox.checked=ctagsOn;rootEl.classList.toggle("ctags",ctagsOn);store.setItem(K("ctags"),ctagsOn?"1":"0");if(re&&window._shown)render()}
-setGroup(store.getItem(K("group"))??DEF_GRP);setCtags((store.getItem(K("ctags"))??(DEF_CT?"1":"0"))==="1");
-grpSel.onchange=()=>{setGroup(grpSel.value,true);afterRender()};
-grpBtn.onclick=()=>{const gs=window._groups||[],anyOpen=gs.some(g=>g.open);gs.forEach(g=>anyOpen?grpClosed.add(g.l):grpClosed.delete(g.l));render();afterRender()};
+setGroup(store.getItem(K("group"))??DEF_GRP,false,store.getItem(K("gbin"))??DEF_BIN);(a=>{if(Array.isArray(a))a.forEach(l=>grpClosed.add(String(l)))})(loadLS("gclosed","[]"));setCtags((store.getItem(K("ctags"))??(DEF_CT?"1":"0"))==="1");
+grpSel.onchange=()=>{setGroup(grpSel.value,true,"");afterRender()};
+grpBinSel.onchange=()=>{grpBin=grpBinSel.value;store.setItem(K("gbin"),grpBin);grpClosed.clear();saveClosed();render();afterRender()};
+grpBtn.onclick=()=>{const gs=window._groups||[],anyOpen=gs.some(g=>g.open);gs.forEach(g=>anyOpen?grpClosed.add(g.l):grpClosed.delete(g.l));saveClosed();render();afterRender()};
 ctBox.onchange=()=>{setCtags(ctBox.checked,true);afterRender()};
-tb.addEventListener("click",e=>{const b=e.target.closest(".gtog");if(!b)return;const l=b.dataset.g;grpClosed.has(l)?grpClosed.delete(l):grpClosed.add(l);render();afterRender();const nb=[...tb.querySelectorAll(".gtog")].find(x=>x.dataset.g===l);if(nb)nb.focus()});
+tb.addEventListener("click",e=>{const b=e.target.closest(".gtog");if(!b)return;const l=b.dataset.g;grpClosed.has(l)?grpClosed.delete(l):grpClosed.add(l);saveClosed();render();afterRender();const nb=[...tb.querySelectorAll(".gtog")].find(x=>x.dataset.g===l);if(nb)nb.focus()});
 function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return intf(c,v);return decf(v,1)}
+// Summary figures for number columns: avg (with min–max), sum, median, min or max. The column's agg flag, else CONFIG.summary, else avg; the reader's choice (the select in the summary cell) is kept per table and carried in view links (ag)
+const AGGS={avg:"Average",sum:"Total",median:"Median",min:"Lowest",max:"Highest"};
+const aggSel=(a=>{const o={};if(a&&typeof a==="object"&&!Array.isArray(a))for(const [k,v] of Object.entries(a))if(AGGS[v])o[k]=v;return o})(loadLS("agg","{}"));
+const aggDef=c=>{const a=Array.isArray(c.agg)?c.agg[0]:c.agg;return AGGS[a]?a:AGGS[CONFIG.summary]?CONFIG.summary:"avg"};
+const aggOf=c=>aggSel[c.k]||aggDef(c);
+const aggShown=c=>c.n&&(aggSel[c.k]||c.agg!=null||CONFIG.summary!=null)&&aggOf(c)!=="avg";  // figures that also go in group headings: set by the spec or the reader, other than the plain average
+function aggVal(a,v){if(a==="sum")return v.reduce((x,y)=>x+y,0);if(a==="min")return minMax(v)[0];if(a==="max")return minMax(v)[1];
+ if(a==="median"){const s=Float64Array.from(v).sort(),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}return v.reduce((x,y)=>x+y,0)/v.length}
+const aggText=(c,rows)=>{const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");return v.length?fmtNum(c,aggVal(aggOf(c),v)):"—"};
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
  tfootTr.innerHTML=COLS.map((c,i)=>{
-  if(c.n){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");if(!v.length)return `<td class="n">—</td>`;
-   const avg=v.reduce((a,b)=>a+b,0)/v.length,mn=Math.min(...v),mx=Math.max(...v);
-   return `<td class="n" title="Average, then min–max, of the ${v.length} shown rows that have a ${esc(c.l)} value (${rows.length-v.length} blank)">avg <b>${fmtNum(c,avg)}</b><br>${fmtNum(c,mn)}–${fmtNum(c,mx)}</td>`}
+  if(c.n){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const a=aggOf(c);
+   const sel=`<select class="agg" data-k="${esc(c.k)}" aria-label="Summary figure for ${esc(c.l)}">${Object.keys(AGGS).map(x=>`<option value="${x}"${x===a?" selected":""}>${x}</option>`).join("")}</select>`;
+   if(!v.length)return `<td class="n">${sel} —</td>`;
+   const [mn,mx]=minMax(v),val=aggVal(a,v);
+   return `<td class="n" title="${AGGS[a]}${a==="avg"?", then min–max,":""} of the ${v.length} shown rows that have a ${esc(c.l)} value (${rows.length-v.length} blank)">${sel} <b>${fmtNum(c,val)}</b>${a==="avg"?`<br>${fmtNum(c,mn)}–${fmtNum(c,mx)}`:""}</td>`}
   if(i===first)return `<td><b>${rows.length.toLocaleString(LOCALE)}</b> rows<br>of ${DATA.length.toLocaleString(LOCALE)}</td>`;
   if(c.date){const v=rows.map(d=>d[c.k]).filter(isDate).sort();if(!v.length)return `<td>—</td>`;return `<td title="Earliest and latest ${esc(c.l)} of the ${v.length} shown rows that have one (${rows.length-v.length} blank)">${esc(dateText(v[0]))}<br>to ${esc(dateText(v[v.length-1]))}</td>`}
   if(c.list){const n=new Set(rows.flatMap(d=>d[c.k].map(x=>x.v))).size,t=rows.reduce((a,d)=>a+d[c.k].length,0);return `<td title="Distinct values among the rows shown (${t.toLocaleString(LOCALE)} items in all)">${n} value${n===1?"":"s"}</td>`}
@@ -694,19 +740,31 @@ const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
- if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(grpK!==DEF_GRP)st.gb=grpK;if(ctagsOn!==DEF_CT)st.ct=ctagsOn?1:0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
-function applyState(st){st=st||{};document.getElementById("q").value=st.q||"";
+ if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(grpK!==DEF_GRP)st.gb=grpK;if(grpK&&grpBin!==DEF_BIN)st.gn=grpBin;if(grpK&&grpClosed.size){const gs=window._groups||[];st.gc=gs.length&&gs.every(g=>grpClosed.has(g.l))?"all":[...grpClosed]}if(ctagsOn!==DEF_CT)st.ct=ctagsOn?1:0;if(Object.keys(aggSel).length)st.ag={...aggSel};if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
+// A view state from a link, a saved view or CONFIG.defaultView, with every field of the wrong type dropped, so a hand-edited or cut-off link cannot stop the page
+const isObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o),strs=a=>Array.isArray(a)?a.filter(x=>typeof x==="string"||typeof x==="number").map(String):undefined;
+function cleanState(st){if(!isObj(st))return {};const o={};
+ if(typeof st.q==="string")o.q=st.q;
+ if(isObj(st.f)){o.f={};for(const [k,v] of Object.entries(st.f)){const c=COLBY[k];if(!c)continue;if(c.sel){const a=strs(Array.isArray(v)?v:[v]);if(a&&a.length)o.f[k]=a}else if(typeof v==="string"||typeof v==="number")o.f[k]=String(v)}}
+ if(Array.isArray(st.s))o.s=Array.isArray(st.s[0])?st.s.filter(x=>Array.isArray(x)&&typeof x[0]==="string"):typeof st.s[0]==="string"?[st.s]:[];
+ for(const k of ["h","o","g","st","xf","tx","c",...(st.gc==="all"?[]:["gc"])]){const a=strs(st[k]);if(a)o[k]=a}
+ if(frzOk(st.z))o.z=st.z;if(st.sm===0)o.sm=0;if(typeof st.gb==="string")o.gb=st.gb;if(typeof st.gn==="string")o.gn=st.gn;if(st.gc==="all")o.gc="all";if(st.ct===0||st.ct===1)o.ct=st.ct;if(st.so)o.so=1;if(st.xo===0||st.xo===1)o.xo=st.xo;
+ for(const k of ["ly","th","dn"])if(typeof st[k]==="string")o[k]=st[k];for(const k of ["t","to"])if(isObj(st[k]))o[k]=st[k];
+ if(isObj(st.ag)){o.ag={};for(const [k,v] of Object.entries(st.ag))if(COLBY[k]&&AGGS[v])o.ag[k]=v}
+ return o}
+function applyState(st){st=cleanState(st);document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];tgOn.clear();(Array.isArray(st.g)?st.g:[]).forEach(x=>tgOn.add(String(x)));Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
  const sl=!Array.isArray(st.s)?[]:Array.isArray(st.s[0])?st.s:[st.s];  // old links: one [key, dir]
  sortL=sl.filter(x=>Array.isArray(x)&&COLS.some(c=>c.k===x[0])).map(x=>[x[0],x[1]<0?-1:1]).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i);
  const ord=Array.isArray(st.o)?st.o:DEFAULT_ORDER;const pos=k=>{const i=ord.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((a,b)=>pos(a.k)-pos(b.k));
  if(st.o)store.setItem(K("order"),JSON.stringify(COLS.map(c=>c.k)));else store.removeItem(K("order"));
- if(Array.isArray(st.st)&&st.st.length){st.st.forEach(k=>stars.add(String(k)));saveStars()}starOnly=!!st.so&&stars.size>0;
+ stars.clear();(st.st&&st.st.length?st.st:[...own]).forEach(k=>stars.add(String(k)));starOnly=!!st.so&&stars.size>0;  // a link's stars show for its view and are not saved
  hidden.clear();(st.h||[]).forEach(k=>hidden.add(k));store.setItem(K("hidden"),JSON.stringify([...hidden]));
- if(st.t||st.to||st.tx){Object.assign(utags,cleanTags(st.t));Object.assign(tover,cleanOver(st.to));cleanHide(st.tx).forEach(t=>thide.add(t));saveTags()}editTag=null;drawCols();
+ if(st.t||st.to||st.tx){Object.assign(utags,cleanTags(st.t));Object.assign(tover,cleanOver(st.to));cleanHide(st.tx).forEach(t=>thide.add(t))}editTag=null;drawCols();  // a link's tags are used for the visit; they are saved only once you change a tag
  frz=st.z??DEF_FRZ;frzSel.value=String(frz);store.setItem(K("freeze"),frz);
  smOn=st.sm!==0;smBox.checked=smOn;store.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
- setGroup(typeof st.gb==="string"?st.gb:DEF_GRP);setCtags(st.ct==null?DEF_CT:!!st.ct);
+ for(const k in aggSel)delete aggSel[k];Object.assign(aggSel,st.ag||{});store.setItem(K("agg"),JSON.stringify(aggSel));
+ setGroup(typeof st.gb==="string"?st.gb:DEF_GRP,false,typeof st.gn==="string"?st.gn:DEF_BIN);if(st.gc==="all")grpCloseAll=true;else (st.gc||[]).forEach(l=>grpClosed.add(l));saveClosed();setCtags(st.ct==null?DEF_CT:!!st.ct);
  if(st.ly)setLayout(st.ly);if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);
  if(PCOL){treeOpen=st.xo==null?DEF_TREE:!!st.xo;treeFlip.clear();(Array.isArray(st.xf)?st.xf:[]).forEach(k=>treeFlip.add(String(k)))}
  closeMS();buildHeader();render()}
@@ -724,7 +782,7 @@ smBox.onchange=()=>{smOn=smBox.checked;store.setItem(K("summary"),smOn?"1":"0");
 window.addEventListener("resize",()=>{clearTimeout(_fzT);_fzT=setTimeout(freeze,100)});
 window.addEventListener("hashchange",()=>{const st=readHash();if(st)applyState(st)});
 // named views. The default view is applied when the page opens without a #view= link: the one this browser chose (K("defview"), a saved view's name), else CONFIG.defaultView (a view state written in the spec).
-const loadViews=()=>{try{return JSON.parse(store.getItem(K("views"))||"[]")}catch(e){return []}};
+const loadViews=()=>{try{const L=JSON.parse(store.getItem(K("views"))||"[]");return Array.isArray(L)?L.filter(v=>v&&typeof v.name==="string"&&v.state&&typeof v.state==="object"):[]}catch(e){return []}};
 const defName=()=>{try{return store.getItem(K("defview"))||""}catch(e){return ""}};
 function defaultState(){const n=defName();const v=n&&loadViews().find(x=>x.name===n);if(v)return v.state;const d=CONFIG.defaultView;return d&&typeof d==="object"&&!Array.isArray(d)?d:null}
 if(window.__HDT_NOSTORE)document.getElementById("vnostore").hidden=false;
@@ -755,7 +813,7 @@ function fmtVal0(c,d){const v=d[c.k];
  if(c.money)return money(c,v);
  if(c.bool&&(v==="Yes"||v==="No"))return v==="Yes"?'<span class="byes"><span aria-hidden="true">✓ </span>Yes</span>':'<span class="bno"><span aria-hidden="true">✗ </span>No</span>';
  if(c.int)return intf(c,v);
- if(c.heat)return `<span class="chip" style="background:${heat(v/c.heat)}33">${c.int?intf(c,v):decf(v,c.dec??1)}</span>`;
+ if(c.heat)return `<span class="chip" style="background:${heatOf(c,v)}33">${c.int?intf(c,v):decf(v,c.dec??1)}</span>`;
  if(c.n)return decf(v,c.dec??1);
  if(c.k===STATUS)return esc(v)+(d.note?`<div class="dnote">${esc(d.note)}</div>`:"");
  return linked(c,d,esc(v))}
@@ -802,7 +860,7 @@ function openSrcView(k){const d=BYKEY.get(k);if(!d||!d.claims)return;srcvKey=k;c
 dp.addEventListener("change",e=>{if(e.target.dataset.a==="cmp")toggleCmp(detKey,e.target.checked)});
 tb.addEventListener("click",e=>{if(e.target.closest("a,input,button"))return;if(String(getSelection()))return;const tr=e.target.closest("tr[data-k]");if(!tr)return;
  tr.dataset.k===detKey?closeDetail():openDetail(tr.dataset.k)});
-function toggleStar(k){if(stars.has(k))stars.delete(k);else stars.add(k);saveStars();
+function toggleStar(k){if(stars.has(k)){stars.delete(k);own.delete(k)}else{stars.add(k);own.add(k)}saveStars();
  const tr=rowEl(k),b=tr&&tr.querySelector(".star");if(b){const on=stars.has(k);b.setAttribute("aria-pressed",on);b.textContent=on?"★":"☆";b.title=on?"Starred: click to remove from your shortlist (*)":"Star: add to your shortlist (*)"}
  syncStarBox();if(starOnly)render();else drawChips()}
 function syncStarBox(){const l=document.getElementById("starlbl");if(!l)return;l.hidden=!stars.size&&!starOnly;document.getElementById("staron").checked=starOnly;document.getElementById("starcnt").textContent=nf(stars.size)}
@@ -837,16 +895,16 @@ cmpModal.addEventListener("change",e=>{if(e.target.id==="cmpdiff"||e.target.id==
 function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);const only=document.getElementById("cmpdiff")?.checked;
  const hasCl=items.some(d=>d.claims),stEl=document.getElementById("cmpst"),showSt=hasCl&&!noProv&&(stEl?stEl.checked:true);  // statements under each value
  const rows=COLS.filter(c=>!c.src).map(c=>{const vals=items.map(d=>d[c.k]);const same=vals.every(v=>JSON.stringify(v)===JSON.stringify(vals[0]));if(only&&same)return "";
-  let hi=null;if(c.n&&!c.money){const nums=vals.filter(v=>typeof v==="number");if(nums.length>1&&new Set(nums).size>1)hi=Math.max(...nums)}
+  let hi=null;const bt=c.n?betterOf(c):"none";if(bt!=="none"){const nums=vals.filter(v=>typeof v==="number");if(nums.length>1&&new Set(nums).size>1)hi=minMax(nums)[bt==="low"?0:1]}
   return `<tr class="${same?"same":""}${isProv(c)?" prov":""}"><th>${esc(c.l)}</th>${items.map(d=>`<td class="${hi!=null&&d[c.k]===hi?"hi":""}">${fmtVal(c,d)}${showSt?provNote(c,d):""}</td>`).join("")}</tr>`}).join("");
  const srcRow=COLS.filter(c=>c.src).map(c=>`<tr class="prov"><th>${esc(c.l)}</th>${items.map(d=>`<td>${fmtVal(c,d)}</td>`).join("")}</tr>`).join("");
  cmpModal.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Compare ${items.length} ${CONFIG.rowNoun||"rows"}</div><label style="margin-left:auto;margin-right:12px;font-size:13px"><input type="checkbox" id="cmpdiff" ${only?"checked":""}> Only rows that differ</label>${hasCl?`<label id="cmpstl" style="margin-right:12px;font-size:13px" title="Every source value under each cell, with its references"><input type="checkbox" id="cmpst" ${showSt?"checked":""}> Statements</label>`:""}<button data-a="x" title="Close (Esc)">×</button></div>
  <div class="cscroll"><table class="ctab"><thead><tr><th></th>${items.map(d=>`<th>${titleOf(d)[0]}<div class="dsub">${titleOf(d)[1]}</div><button data-rm="${esc(rowKey(d))}" title="Remove from compare">Remove</button></th>`).join("")}</tr></thead><tbody>${rows}${srcRow}</tbody></table></div>
- <div class="dnote" style="padding:8px 14px">Bold green = highest value in a number row (no judgement on whether higher is better; costs are not highlighted). Grey rows are the same for all of them.</div>`}
+ <div class="dnote" style="padding:8px 14px">Bold green = the best value in a number row: the highest, or the lowest where the column says lower is better; money is marked only when its column says which is better. Grey rows are the same for all of them.</div>`}
 // hook into render / view state
 const _afterRender0=afterRender;afterRender=function(){addCmpBoxes();_afterRender0();if(!window._vp&&detKey&&dp.classList.contains("open"))openDetail(detKey)};
 const _getState0=getState;getState=function(){const st=_getState0();if(cmp.size)st.c=[...cmp];return st};
-const _applyState0=applyState;applyState=function(st){cmp.clear();((st&&st.c)||[]).forEach(k=>{if(BYKEY.has(k)&&cmp.size<CMP_MAX)cmp.add(k)});_applyState0(st)};
+const _applyState0=applyState;applyState=function(st){st=cleanState(st);cmp.clear();(st.c||[]).forEach(k=>{if(BYKEY.has(k)&&cmp.size<CMP_MAX)cmp.add(k)});_applyState0(st)};
 
 // ---- Source disagreements on the cell (d.dis = {colKey:[{s:source,v:value}], shown source in d.disShown}) ----
 // disShown is one source for the row, or {colKey: source} when the shown source differs per column
@@ -922,11 +980,11 @@ const cancelHist=()=>{clearTimeout(histT);hideHist()};
 function showHist(c,th){if(c.sel)return showBreakdown(c,th);if(c.date)return showDateHist(c,th);hideHist();const rows=window._shown||[];const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const blank=rows.length-v.length;
  const p=document.createElement("div");p.className="histpop";
  if(!v.length){p.innerHTML=`<b>${esc(c.l)}</b><div class="dnote">No values in the rows shown.</div>`}else{
-  let mn=Math.min(...v),mx=Math.max(...v);const stat=c.heat===10&&!c.int&&mx<=10;
+  let [mn,mx]=minMax(v);const stat=c.heat===10&&!c.int&&mx<=10;
   let lo,w,nb;if(stat){lo=Math.floor(mn);nb=Math.max(1,Math.ceil(mx+1e-9)-lo);w=1}else{nb=Math.min(10,Math.max(1,new Set(v).size));lo=mn;w=(mx-mn)/nb||1}
   const bins=Array.from({length:nb},(_,i)=>({a:lo+i*w,b:lo+(i+1)*w,n:0}));v.forEach(x=>{let i=Math.floor((x-lo)/w);if(i>=nb)i=nb-1;if(i<0)i=0;bins[i].n++});
-  const top=Math.max(...bins.map(b=>b.n));const fmt=x=>c.money?money(c,x):c.int?intf(c,x):stat?String(x):decf(x,1);
-  const col=b=>{const m=(b.a+b.b)/2;return c.heat?heat(m/c.heat):"var(--acc)"};
+  const top=minMax(bins.map(b=>b.n))[1];const fmt=x=>c.money?money(c,x):c.int?intf(c,x):stat?String(x):decf(x,1);
+  const col=b=>{const m=(b.a+b.b)/2;return c.heat?heatOf(c,m):"var(--acc)"};
   p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${v.length} rows shown${blank?`, ${blank} blank`:""}</span><div class="hbars">`+
    bins.map((b,i)=>{const label=stat?`${fmt(b.a)}–${fmt(b.b-0.1)}`:`${fmt(b.a)}–${fmt(b.b)}`;return `<div class="hrow" data-i="${i}" title="Click to filter ${esc(c.l)} to ${label}"><span class="hl">${label}</span><span class="hb"><span style="width:${top?Math.max(2,b.n/top*100):0}%;background:${col(b)}"></span></span><span class="hn">${b.n}</span></div>`}).join("")+
    `</div><div class="dnote">Click a bar to filter to that range.</div>`;
@@ -946,7 +1004,7 @@ function showDateHist(c,th){hideHist();const rows=window._shown||[];const v=rows
   else{const st=unit==="year"?1:10;for(let y=unit==="year"?ly:Math.floor(ly/10)*10;y<=hy;y+=st)keys.push(String(y))}
   const cnt=new Map(keys.map(k=>[k,0]));v.forEach(x=>{const k=keyOf(x);cnt.set(k,(cnt.get(k)||0)+1)});
   const bins=[...cnt].map(([k,n])=>({k,n,label:unit==="decade"?k+"s":unit==="year"?k:dateText(k),f:unit==="decade"?k+".."+(+k+9):k}));
-  const top=Math.max(...bins.map(b=>b.n));
+  const top=minMax(bins.map(b=>b.n))[1];
   p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${v.length} rows shown${blank?`, ${blank} blank`:""} · by ${unit}</span><div class="hbars">`+
    bins.map((b,i)=>`<div class="hrow" data-i="${i}" title="Click to filter ${esc(c.l)} to ${esc(b.label)}"><span class="hl">${esc(b.label)}</span><span class="hb"><span style="width:${top?Math.max(b.n?2:0,b.n/top*100):0}%;background:var(--acc)"></span></span><span class="hn">${b.n}</span></div>`).join("")+
    `</div><div class="dnote">Click a bar to filter to that ${unit}.</div>`;
@@ -968,7 +1026,7 @@ function showBreakdown(c,th){hideHist();const rows=window._shown||[],counts=new 
  const all=[...counts].sort((a,b)=>(a[0]==="—")-(b[0]==="—")||b[1]-a[1]||a[0].localeCompare(b[0])),vals=all.slice(0,BREAK_MAX),rest=all.slice(BREAK_MAX);
  const p=document.createElement("div");p.className="histpop";
  if(!rows.length){p.innerHTML=`<b>${esc(c.l)}</b><div class="dnote">No values in the rows shown.</div>`}else{
-  const top=Math.max(...vals.map(x=>x[1])),pct=n=>{const x=n/rows.length*100;return x<1?"<1%":Math.round(x)+"%"};
+  const top=minMax(vals.map(x=>x[1]))[1],pct=n=>{const x=n/rows.length*100;return x<1?"<1%":Math.round(x)+"%"};
   p.innerHTML=`<b>${esc(c.l)}</b> <span class="dnote">· ${rows.length} rows shown, ${all.length} value${all.length===1?"":"s"}</span><div class="hbars">`+
    vals.map(([v,n],i)=>`<div class="hrow" data-i="${i}" title="${esc(v)}: ${n} (${pct(n)}). Click to filter."><span class="hl">${esc(v)}</span><span class="hb"><span style="width:${Math.max(2,n/top*100)}%;background:${c.k===STATUS?statusColor(v):"var(--acc)"}"></span></span><span class="hn">${n}</span><span class="hp">${pct(n)}</span></div>`).join("")+
    `</div>`+(rest.length?`<div class="dnote">${rest.length} more value${rest.length===1?"":"s"} (${rest.reduce((s,x)=>s+x[1],0)} rows): use the filter menu.</div>`:"")+`<div class="dnote">Click a bar to filter to that value; click it again to clear.</div>`;
@@ -1021,7 +1079,7 @@ function syncToggles(){document.querySelectorAll("#toggles input[data-t]").forEa
   else if(t.filter){const ks=tgCols(t);if(on){filt[t.filter.col]=[...t.vals];if(ks){t.prev=new Set(hidden);setAll([...ID,...ks])}}else{delete filt[t.filter.col];if(ks)restoreCols(t)}f.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd());render()}
   else on?setAll([...ID,...tgCols(t)]):setAll(null)});
  const _ar=afterRender;afterRender=function(){_ar();syncToggles();toggleCounts()};
- const _as=applyState;applyState=function(st){st=st||{};const add={};TOGGLES.forEach(t=>{if(t.id&&st[t.id]&&t.filter&&!t.group&&!(st.f&&st.f[t.filter.col]))add[t.filter.col]=[...t.vals]});
+ const _as=applyState;applyState=function(st){st=isObj(st)?st:{};const add={};TOGGLES.forEach(t=>{if(t.id&&st[t.id]&&t.filter&&!t.group&&!(st.f&&st.f[t.filter.col]))add[t.filter.col]=[...t.vals]});
   const g=TOGGLES.filter(t=>t.group&&t.id&&st[t.id]).map(t=>t.key);if(g.length)st=Object.assign({},st,{g:[...new Set([...(Array.isArray(st.g)?st.g:[]),...g])]});
   if(Object.keys(add).length)st=Object.assign({},st,{f:Object.assign({},st.f,add)});_as(st)};
  syncToggles();toggleCounts()})();

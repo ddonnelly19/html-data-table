@@ -170,6 +170,8 @@ The page keeps the compact `claims` form; full PROV-O for every cell would make 
 
 Click a header to sort; the box at the top filters every table. Long lists stop at 1,000 rows.
 
+**Edit settings** (beside the section links) makes the page an editor for the package it was built from: an Edit button on every field mapping cell opens a form (pointer or pointers, unit, scale, offset, rounding, case, match, value map, missing values, and any other mapping option as JSON) that checks pointers, UCUM units, numbers, patterns and JSON as you type; sources take a new priority, trust or staleness limit; the whole table and each field with its own rules take a new rule order and staleness limit; and an unmapped source field can be mapped to a field from a list. **Your changes** lists every difference from the built package, kept in the browser until you download or discard them. **Download datapackage.json** saves the edited package (through the artifact viewer's `downloads` capability when the page runs there) and **Copy JSON** copies it; save it over the package and run `merge.js` again to apply it. The page itself never reruns the merge, so its counts change after that run.
+
 ### Report
 Per source: records read and matched, records whose key could not be mapped, duplicate keys, value problems (`not a number`, `value not in map`, `not in lookup`, with samples) and every unmapped source field, with counts and a sample. Plus disagreements per field and the number of deprecated values.
 
