@@ -17,6 +17,7 @@ When the template or skill changes in a release, raise the version in `package.j
 - `validate.js` stops the build when `config.keyCol` values repeat or are missing, and `build.js` when `idCols` values collide once joined with `|`; before, the page mixed up those rows (#174).
 - CSV export writes a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return with a leading `'`, so a spreadsheet does not run it as a formula (#177).
 - Opening a view link no longer adds its stars and tags to your own for good: they show for that view, and join yours when you star a row or change a tag (#176).
+- Phones: the toolbar, the header text and the Sort by row are tighter, so the first card starts within the top 400 px again; since 1.15.0 the Group by row pushed it to 414 px with the fonts of the CI runner.
 - Number filters read negative ranges (`-20--5`, `-20..-5`, `..-150`), so histogram bars on negative values filter too; text that is no number filter is outlined in red and named on its chip instead of quietly matching every row (#178).
 
 ## 1.16.0 (2026-12-18)
