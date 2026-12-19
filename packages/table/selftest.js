@@ -371,6 +371,16 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   await p.click('#reset');ok('Clear filters unticks grouped toggles',await p.evaluate(()=>!tgOn.size&&!document.querySelector('#toggles input:checked')))}
  // exports
  for(const id of ['csv','json','md']){await p.click('#exp summary');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)]);ok('export '+id,!!dl.suggestedFilename(),dl.suggestedFilename())}
+ // #179 / #182: a number column groups into ranges; collapsed groups are saved and carried in view links ("all" for Collapse all)
+ {const nk=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money&&new Set(DATA.map(d=>d[c.k])).size>5);return c&&c.k});if(nk){
+  await p.selectOption('#grpsel',nk);const each=await p.evaluate(()=>[window._groups.length,!document.getElementById('grpbin').hidden]);
+  await p.selectOption('#grpbin','5');const five=await p.evaluate(()=>window._groups.map(g=>g.l));
+  await p.click('#grpall');const href=await p.evaluate(()=>location.href);
+  const c7=await b.newContext();const q7=await c7.newPage();await q7.goto(href);await q7.waitForTimeout(150);
+  const re=await q7.evaluate(()=>[window._groups.length,window._groups.every(g=>!g.open),window._shown.length,document.getElementById('count').textContent]);await c7.close();
+  await p.reload();await p.waitForTimeout(150);const kept=await p.evaluate(()=>[grpK,grpBin,window._groups&&window._groups.every(g=>!g.open)]);
+  await p.click('#grpall');await p.selectOption('#grpsel','');
+  ok('group by: ranges for a number column, collapsed groups kept and in links (#179, #182)',each[1]&&five.length>1&&five.length<=5&&five.every(l=>l==='—'||l.includes(' – '))&&/"gc":"all"/.test(decodeURIComponent(href))&&re[1]&&re[2]===0&&/collapsed groups/.test(re[3])&&kept[0]===nk&&kept[1]==='5'&&kept[2],JSON.stringify({each,five,re,kept}))}}
  // #178: number filters read negative ranges, and text that is no number filter is marked instead of quietly matching
  {const ti=await p.evaluate(()=>COLS.findIndex(c=>c.k==='temp'));if(ti>=0){const sel=`#t thead tr.f th:nth-child(${ti+1}) input`;const res={};
   for(const e of ['-200--100','-200..-100','..-150','>-70','-100-0','abc']){await p.fill(sel,e);await p.waitForTimeout(250);res[e]=await p.evaluate(s=>[window._shown.length,document.querySelector(s).classList.contains('bad'),document.getElementById('chips').textContent.includes('not a number filter')],sel)}
