@@ -116,7 +116,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  await p.click('#chips button');
  ok('chips: x removes sort',await p.evaluate(()=>sortL.length===0&&document.querySelectorAll('#chips button').length===0));
  // quick filters share the chip bar
- ok('chip bar: quick filters sit in it, not in the toolbar',await p.evaluate(()=>document.querySelectorAll('#chipbar #toggles input[data-t]').length>0&&document.querySelectorAll('.bar input[data-t]').length===0&&!document.getElementById('chipbar').hidden));
+ if(await p.evaluate(()=>TOGGLES.length))ok('chip bar: quick filters sit in it, not in the toolbar',await p.evaluate(()=>document.querySelectorAll('#chipbar #toggles input[data-t]').length>0&&document.querySelectorAll('.bar input[data-t]').length===0&&!document.getElementById('chipbar').hidden));
  if(await p.evaluate(()=>TOGGLES.some(t=>t.filter&&t.filter.col==='type'))){
   const ti=await p.evaluate(()=>TOGGLES.findIndex(t=>t.filter&&t.filter.col==='type'));
   await p.check(`#toggles input[data-t="${ti}"]`);await p.waitForTimeout(150);
@@ -125,7 +125,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   ok('chip bar: a hand-made filter on that column gets a chip, the toggle unticks',await p.evaluate(i=>document.querySelectorAll('#chips button').length===1&&!document.querySelector(`#toggles input[data-t="${i}"]`).checked,ti));
   await p.click('#reset');await p.waitForTimeout(100)}
  // multi-select filter chips: pick values in the popup, see one chip, remove it
- const msf=await p.evaluate(()=>{const c=COLS.find(c=>c.sel&&!c.src&&new Set(DATA.map(d=>String(d[c.k]))).size>=3);return c&&{k:c.k,l:c.l,i:COLS.indexOf(c),vals:[...new Set(DATA.map(d=>String(d[c.k])))].sort((a,b)=>a==="—"?1:b==="—"?-1:a.localeCompare(b))}});
+ const msf=await p.evaluate(()=>{const c=COLS.find(c=>c.sel&&!c.src&&!hidden.has(c.k)&&new Set(DATA.map(d=>String(d[c.k]))).size>=3);return c&&{k:c.k,l:c.l,i:COLS.indexOf(c),vals:[...new Set(DATA.map(d=>String(d[c.k])))].sort((a,b)=>a==="—"?1:b==="—"?-1:a.localeCompare(b))}});
  if(msf){
   await p.click(`#t thead tr.f th:nth-child(${msf.i+1}) button.ms`);
   const boxes=await p.$$('.mspop .mslist input');await boxes[0].check();await boxes[1].check();
