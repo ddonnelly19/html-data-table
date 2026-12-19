@@ -40,6 +40,8 @@
 /** @type {any} */ var window;
 /** @type {any} */ var location;
 /** @type {any} */ var localStorage;
+/** @type {any} */ var fmtNum;
+/** @type {any} */ var COLBY;
 /** @type {any} */ var minMax;
 /** @type {any} */ var buildSummary;
 /** @type {any} */ var rowKey;
@@ -381,6 +383,12 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   await p.reload();await p.waitForTimeout(150);const kept=await p.evaluate(()=>[grpK,grpBin,window._groups&&window._groups.every(g=>!g.open)]);
   await p.click('#grpall');await p.selectOption('#grpsel','');
   ok('group by: ranges for a number column, collapsed groups kept and in links (#179, #182)',each[1]&&five.length>1&&five.length<=5&&five.every(l=>l==='—'||l.includes(' – '))&&/"gc":"all"/.test(decodeURIComponent(href))&&re[1]&&re[2]===0&&/collapsed groups/.test(re[3])&&kept[0]===nk&&kept[1]==='5'&&kept[2],JSON.stringify({each,five,re,kept}))}}
+ // #180: the summary cell's select switches its figure (sum, median, …), kept per table and in links; with Group by on, group headings show it too
+ {const nk=await p.evaluate(()=>{const c=COLS.find(c=>c.n&&!c.money&&!hidden.has(c.k));return c&&c.k});if(nk){const sel=`#t tfoot select.agg[data-k="${nk}"]`;
+  await p.selectOption(sel,'sum');const r1=await p.evaluate(k=>{const c=COLBY[k];const want=fmtNum(c,DATA.reduce((a,d)=>a+(typeof d[k]==='number'?d[k]:0),0));return [want,document.querySelector(`#t tfoot select.agg[data-k="${k}"]`).closest('td').textContent]},nk);
+  const g=await p.evaluate(()=>COLS.find(c=>c.sel&&!hidden.has(c.k)).k);await p.selectOption('#grpsel',g);const head=await p.evaluate(()=>document.querySelector('#t tbody tr.grp').textContent);
+  const href=await p.evaluate(()=>location.href);await p.selectOption('#grpsel','');await p.selectOption(sel,'avg');
+  ok('summary: sum figure, group headings, view link (#180)',r1[1].includes(r1[0])&&/ sum /.test(head)&&/"ag":\{/.test(decodeURIComponent(href)),JSON.stringify({r1,head:head.slice(0,90)}))}}
  // #178: number filters read negative ranges, and text that is no number filter is marked instead of quietly matching
  {const ti=await p.evaluate(()=>COLS.findIndex(c=>c.k==='temp'));if(ti>=0){const sel=`#t thead tr.f th:nth-child(${ti+1}) input`;const res={};
   for(const e of ['-200--100','-200..-100','..-150','>-70','-100-0','abc']){await p.fill(sel,e);await p.waitForTimeout(250);res[e]=await p.evaluate(s=>[window._shown.length,document.querySelector(s).classList.contains('bad'),document.getElementById('chips').textContent.includes('not a number filter')],sel)}

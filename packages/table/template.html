@@ -61,6 +61,7 @@ td a{color:var(--acc);text-decoration:none}
 .hint{color:var(--mute);font-size:12px;padding:0 24px 16px}
 .built{color:var(--mute);font-size:11px;padding:0 24px 16px}
 .hide{display:none}
+#t tfoot select.agg{font:inherit;font-size:11px;padding:0 2px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--mute)}.gfig{color:var(--mute);font-size:12px}
 tr.f input.bad{border-color:#e03131;box-shadow:0 0 0 1px #e03131}
 #cols label{display:block;white-space:nowrap;font-size:13px;overflow:hidden;text-overflow:ellipsis}
 #cols .ctg{color:var(--mute);font-size:11px}
@@ -472,7 +473,7 @@ const rowHtml=d=>{const m=TREE.get(d);return `<tr data-k="${esc(rowKey(d))}"${m&
   if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td style="white-space:normal;min-width:260px">${linked(c,d,esc(v))}</td>`;
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
   return `<td>${linked(c,d,esc(v))}</td>`}).join("")+"</tr>"};
-const grpHtml=g=>`<tr class="vsp grp"><td colspan="${COLS.length}"><button type="button" class="gtog" data-g="${esc(g.l)}" aria-expanded="${g.open}"><span aria-hidden="true">${g.open?"▾":"▸"}</span> ${esc(COLBY[grpK].l)}: <b>${esc(g.l)}</b> <span class="cnt">(${g.rows.length.toLocaleString(LOCALE)})</span></button></td></tr>`;
+const grpHtml=g=>`<tr class="vsp grp"><td colspan="${COLS.length}"><button type="button" class="gtog" data-g="${esc(g.l)}" aria-expanded="${g.open}"><span aria-hidden="true">${g.open?"▾":"▸"}</span> ${esc(COLBY[grpK].l)}: <b>${esc(g.l)}</b> <span class="cnt">(${g.rows.length.toLocaleString(LOCALE)})</span></button>${COLS.filter(c=>!off(c)&&c.k!==grpK&&aggShown(c)).map(c=>`<span class="gfig"> · ${esc(c.l)} ${esc(aggOf(c))} <b>${aggText(c,g.rows)}</b></span>`).join("")}</td></tr>`;
 const useVirt=()=>!printing&&!window._groups&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
  const fam=cs.fontFamily,sz=cs.fontSize,tw=(t,f)=>{cx.font=f;return cx.measureText(t).width};
@@ -665,6 +666,7 @@ document.getElementById("md").onclick=()=>{const cols=xCols();const cell=v=>(v==
 document.addEventListener("click",e=>{const x=document.getElementById("exp");if(x.open&&!x.contains(e.target))x.open=false});
 // ---- Summary row, frozen columns, shareable/named views ----
 const tfootTr=document.querySelector("#t tfoot tr");
+tfootTr.addEventListener("change",e=>{const t=e.target;if(!t.classList.contains("agg"))return;const c=COLBY[t.dataset.k];if(!c)return;if(t.value===aggDef(c))delete aggSel[c.k];else aggSel[c.k]=t.value;store.setItem(K("agg"),JSON.stringify(aggSel));render();afterRender();const n=tfootTr.querySelector(`select.agg[data-k="${CSS.escape(c.k)}"]`);if(n)n.focus()});
 const frzOk=x=>Number.isInteger(x)&&x>=0&&x<=4;let frz=(x=>frzOk(x)?x:frzOk(CONFIG.freeze)?CONFIG.freeze:3)(+(store.getItem(K("freeze"))??(CONFIG.freeze??3))), smOn=(store.getItem(K("summary"))??"1")==="1";
 const frzSel=document.getElementById("frz"),smBox=document.getElementById("smry");
 frzSel.value=String(frz);smBox.checked=smOn;
@@ -703,11 +705,22 @@ grpBtn.onclick=()=>{const gs=window._groups||[],anyOpen=gs.some(g=>g.open);gs.fo
 ctBox.onchange=()=>{setCtags(ctBox.checked,true);afterRender()};
 tb.addEventListener("click",e=>{const b=e.target.closest(".gtog");if(!b)return;const l=b.dataset.g;grpClosed.has(l)?grpClosed.delete(l):grpClosed.add(l);saveClosed();render();afterRender();const nb=[...tb.querySelectorAll(".gtog")].find(x=>x.dataset.g===l);if(nb)nb.focus()});
 function fmtNum(c,v){if(c.money)return money(c,v);if(c.int)return intf(c,v);return decf(v,1)}
+// Summary figures for number columns: avg (with min–max), sum, median, min or max. The column's agg flag, else CONFIG.summary, else avg; the reader's choice (the select in the summary cell) is kept per table and carried in view links (ag)
+const AGGS={avg:"Average",sum:"Total",median:"Median",min:"Lowest",max:"Highest"};
+const aggSel=(a=>{const o={};if(a&&typeof a==="object"&&!Array.isArray(a))for(const [k,v] of Object.entries(a))if(AGGS[v])o[k]=v;return o})(loadLS("agg","{}"));
+const aggDef=c=>{const a=Array.isArray(c.agg)?c.agg[0]:c.agg;return AGGS[a]?a:AGGS[CONFIG.summary]?CONFIG.summary:"avg"};
+const aggOf=c=>aggSel[c.k]||aggDef(c);
+const aggShown=c=>c.n&&(aggSel[c.k]||c.agg!=null||CONFIG.summary!=null)&&aggOf(c)!=="avg";  // figures that also go in group headings: set by the spec or the reader, other than the plain average
+function aggVal(a,v){if(a==="sum")return v.reduce((x,y)=>x+y,0);if(a==="min")return minMax(v)[0];if(a==="max")return minMax(v)[1];
+ if(a==="median"){const s=Float64Array.from(v).sort(),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}return v.reduce((x,y)=>x+y,0)/v.length}
+const aggText=(c,rows)=>{const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");return v.length?fmtNum(c,aggVal(aggOf(c),v)):"—"};
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
  tfootTr.innerHTML=COLS.map((c,i)=>{
-  if(c.n){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");if(!v.length)return `<td class="n">—</td>`;
-   const avg=v.reduce((a,b)=>a+b,0)/v.length,[mn,mx]=minMax(v);
-   return `<td class="n" title="Average, then min–max, of the ${v.length} shown rows that have a ${esc(c.l)} value (${rows.length-v.length} blank)">avg <b>${fmtNum(c,avg)}</b><br>${fmtNum(c,mn)}–${fmtNum(c,mx)}</td>`}
+  if(c.n){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const a=aggOf(c);
+   const sel=`<select class="agg" data-k="${esc(c.k)}" aria-label="Summary figure for ${esc(c.l)}">${Object.keys(AGGS).map(x=>`<option value="${x}"${x===a?" selected":""}>${x}</option>`).join("")}</select>`;
+   if(!v.length)return `<td class="n">${sel} —</td>`;
+   const [mn,mx]=minMax(v),val=aggVal(a,v);
+   return `<td class="n" title="${AGGS[a]}${a==="avg"?", then min–max,":""} of the ${v.length} shown rows that have a ${esc(c.l)} value (${rows.length-v.length} blank)">${sel} <b>${fmtNum(c,val)}</b>${a==="avg"?`<br>${fmtNum(c,mn)}–${fmtNum(c,mx)}`:""}</td>`}
   if(i===first)return `<td><b>${rows.length.toLocaleString(LOCALE)}</b> rows<br>of ${DATA.length.toLocaleString(LOCALE)}</td>`;
   if(c.date){const v=rows.map(d=>d[c.k]).filter(isDate).sort();if(!v.length)return `<td>—</td>`;return `<td title="Earliest and latest ${esc(c.l)} of the ${v.length} shown rows that have one (${rows.length-v.length} blank)">${esc(dateText(v[0]))}<br>to ${esc(dateText(v[v.length-1]))}</td>`}
   if(c.list){const n=new Set(rows.flatMap(d=>d[c.k].map(x=>x.v))).size,t=rows.reduce((a,d)=>a+d[c.k].length,0);return `<td title="Distinct values among the rows shown (${t.toLocaleString(LOCALE)} items in all)">${n} value${n===1?"":"s"}</td>`}
@@ -724,7 +737,7 @@ const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
- if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(grpK!==DEF_GRP)st.gb=grpK;if(grpK&&grpBin!==DEF_BIN)st.gn=grpBin;if(grpK&&grpClosed.size){const gs=window._groups||[];st.gc=gs.length&&gs.every(g=>grpClosed.has(g.l))?"all":[...grpClosed]}if(ctagsOn!==DEF_CT)st.ct=ctagsOn?1:0;if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
+ if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(grpK!==DEF_GRP)st.gb=grpK;if(grpK&&grpBin!==DEF_BIN)st.gn=grpBin;if(grpK&&grpClosed.size){const gs=window._groups||[];st.gc=gs.length&&gs.every(g=>grpClosed.has(g.l))?"all":[...grpClosed]}if(ctagsOn!==DEF_CT)st.ct=ctagsOn?1:0;if(Object.keys(aggSel).length)st.ag={...aggSel};if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
 // A view state from a link, a saved view or CONFIG.defaultView, with every field of the wrong type dropped, so a hand-edited or cut-off link cannot stop the page
 const isObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o),strs=a=>Array.isArray(a)?a.filter(x=>typeof x==="string"||typeof x==="number").map(String):undefined;
 function cleanState(st){if(!isObj(st))return {};const o={};
@@ -734,6 +747,7 @@ function cleanState(st){if(!isObj(st))return {};const o={};
  for(const k of ["h","o","g","st","xf","tx","c",...(st.gc==="all"?[]:["gc"])]){const a=strs(st[k]);if(a)o[k]=a}
  if(frzOk(st.z))o.z=st.z;if(st.sm===0)o.sm=0;if(typeof st.gb==="string")o.gb=st.gb;if(typeof st.gn==="string")o.gn=st.gn;if(st.gc==="all")o.gc="all";if(st.ct===0||st.ct===1)o.ct=st.ct;if(st.so)o.so=1;if(st.xo===0||st.xo===1)o.xo=st.xo;
  for(const k of ["ly","th","dn"])if(typeof st[k]==="string")o[k]=st[k];for(const k of ["t","to"])if(isObj(st[k]))o[k]=st[k];
+ if(isObj(st.ag)){o.ag={};for(const [k,v] of Object.entries(st.ag))if(COLBY[k]&&AGGS[v])o.ag[k]=v}
  return o}
 function applyState(st){st=cleanState(st);document.getElementById("q").value=st.q||"";
  for(const k in filt)delete filt[k];tgOn.clear();(Array.isArray(st.g)?st.g:[]).forEach(x=>tgOn.add(String(x)));Object.entries(st.f||{}).forEach(([k,v])=>{if(COLS.some(c=>c.k===k))filt[k]=v});
@@ -746,6 +760,7 @@ function applyState(st){st=cleanState(st);document.getElementById("q").value=st.
  if(st.t||st.to||st.tx){Object.assign(utags,cleanTags(st.t));Object.assign(tover,cleanOver(st.to));cleanHide(st.tx).forEach(t=>thide.add(t))}editTag=null;drawCols();  // a link's tags are used for the visit; they are saved only once you change a tag
  frz=st.z??DEF_FRZ;frzSel.value=String(frz);store.setItem(K("freeze"),frz);
  smOn=st.sm!==0;smBox.checked=smOn;store.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
+ for(const k in aggSel)delete aggSel[k];Object.assign(aggSel,st.ag||{});store.setItem(K("agg"),JSON.stringify(aggSel));
  setGroup(typeof st.gb==="string"?st.gb:DEF_GRP,false,typeof st.gn==="string"?st.gn:DEF_BIN);if(st.gc==="all")grpCloseAll=true;else (st.gc||[]).forEach(l=>grpClosed.add(l));saveClosed();setCtags(st.ct==null?DEF_CT:!!st.ct);
  if(st.ly)setLayout(st.ly);if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);
  if(PCOL){treeOpen=st.xo==null?DEF_TREE:!!st.xo;treeFlip.clear();(Array.isArray(st.xf)?st.xf:[]).forEach(k=>treeFlip.add(String(k)))}
