@@ -61,6 +61,7 @@ td a{color:var(--acc);text-decoration:none}
 .hint{color:var(--mute);font-size:12px;padding:0 24px 16px}
 .built{color:var(--mute);font-size:11px;padding:0 24px 16px}
 .hide{display:none}
+tr.f input.bad{border-color:#e03131;box-shadow:0 0 0 1px #e03131}
 #cols label{display:block;white-space:nowrap;font-size:13px;overflow:hidden;text-overflow:ellipsis}
 #cols .ctg{color:var(--mute);font-size:11px}
 /* column tags */
@@ -259,7 +260,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <div id="chipbar"><span id="toggles"></span><span id="chips" role="group" aria-label="Active filters and sort"></span></div>
 <div class="wrap"><table id="t" aria-labelledby="ttl"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
-<div class="hint">__NOTES__<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
+<div class="hint">__NOTES__<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>, <b>-20..-5</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
 __BUILT__
 </main>
 <script>
@@ -372,6 +373,18 @@ const tagCols=t=>tover[t]||SPEC_TAGS[t]||utags[t]||[];
 const tagsOf=k=>[...Object.keys(SPEC_TAGS).filter(t=>!thide.has(t)&&tagCols(t).includes(k)),...Object.keys(utags).filter(t=>utags[t].includes(k))];
 const thTitle=c=>[c.tip,c.unit&&"Unit: "+c.unit,c.badge&&c.badge.tip,tagsOf(c.k).length&&"Tags: "+tagsOf(c.k).join(", "),c.src||c.img?"Drag to move":"Click to sort · Shift+click to add as next sort key · drag to move"].filter(Boolean).join(" · ");
 (function(){const saved=loadLS("order","null");if(Array.isArray(saved)){const pos=k=>{const i=saved.indexOf(k);return i<0?999+DEFAULT_ORDER.indexOf(k):i};COLS.sort((x,y)=>pos(x.k)-pos(y.k))}})();
+// Number filters: >7, <=5.5, =3, 6-8, -20--5 or -20..-5 (either end may be negative); the locale's grouping and decimal marks are read. numTest gives the test, or null for text that is no number filter
+function numNorm(e){e=e.replace(/[\p{Sc}\s]/gu,"");if(NUM_PARTS.group)e=e.split(NUM_PARTS.group).join("");if(NUM_PARTS.decimal&&NUM_PARTS.decimal!==".")e=e.split(NUM_PARTS.decimal).join(".");return e}
+const NUM_RE="(-?(?:\\d+\\.?\\d*|\\.\\d+))";
+function numTest(e){e=String(e).replace(/\s/g,"");if(!e)return ()=>true;let m;
+ if(e.includes("..")){const [a,b]=e.split("..").map(numNorm);const ok=x=>x===""||new RegExp("^"+NUM_RE+"$").test(x);if(!ok(a)||!ok(b)||(a===""&&b===""))return null;return v=>(a===""||v>=+a)&&(b===""||v<=+b)}
+ e=numNorm(e);
+ if(m=e.match(new RegExp("^(>=|<=|>|<|=)?"+NUM_RE+"$"))){const x=+m[2];switch(m[1]){case">":return v=>v>x;case"<":return v=>v<x;case">=":return v=>v>=x;case"<=":return v=>v<=x;default:return v=>v===x}}
+ if(m=e.match(new RegExp("^"+NUM_RE+"-"+NUM_RE+"$"))){const a=+m[1],b=+m[2];return v=>v>=Math.min(a,b)&&v<=Math.max(a,b)}
+ return null}
+const numMatch=(v,e)=>{const t=numTest(e);return t?t(v):true};  // text that is no number filter leaves the rows alone; the filter box and its chip say so
+const numBad=(c,e)=>typeof e==="string"&&!!e.trim()&&(c.n?!numTest(e):c.list&&/^#/.test(e)?!numTest(e.slice(1)):false);
+function markNumBox(c,i){const bad=numBad(c,i.value);i.classList.toggle("bad",bad);if(bad){i.setAttribute("aria-invalid","true");i.title="Not a number filter: try >5, <=2.5, 6-8 or -20..-5"}else{i.removeAttribute("aria-invalid");i.title=i.dataset.tip||""}}
 let dragK=null;
 function buildHeader(){h.innerHTML="";f.innerHTML="";
 COLS.forEach(c=>{
@@ -387,7 +400,7 @@ COLS.forEach(c=>{
  h.appendChild(th);
  const fh=document.createElement("th");
  if(c.sel){const b=document.createElement("button");b.className="ms";const upd=()=>{const v=filt[c.k]||[];b.textContent=v.length?(v.length===1?v[0]:v.length+" selected"):"All";b.classList.toggle("on",v.length>0);b.setAttribute("aria-label",c.l+" filter: "+b.textContent)};upd();b._upd=upd;b.onclick=e=>{e.stopPropagation();openMS(c,b)};fh.appendChild(b)}
- else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.date?"YYYY-MM, a..b":c.list?"filter, #>1":"filter";if(c.date)i.title="A date or its start (YYYY-MM), >, <, >=, <= a date, a range a..b, or <30d / >1y relative to today";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";const go=()=>{filt[c.k]=i.value.trim();render()};i.oninput=()=>typed(go);i.addEventListener("keydown",e=>typedNow(e,go));fh.appendChild(i)}
+ else if(!c.src&&!c.img){const i=document.createElement("input");i.placeholder=c.n?">=, <, a-b":c.date?"YYYY-MM, a..b":c.list?"filter, #>1":"filter";if(c.date)i.title="A date or its start (YYYY-MM), >, <, >=, <= a date, a range a..b, or <30d / >1y relative to today";if(c.list)i.title="Matches any item; #>1, #0 or #2-4 filter by the number of items";i.setAttribute("aria-label","Filter "+c.l);i.value=filt[c.k]||"";i.dataset.tip=i.title||"";markNumBox(c,i);const go=()=>{filt[c.k]=i.value.trim();markNumBox(c,i);render()};i.oninput=()=>typed(go);i.addEventListener("keydown",e=>typedNow(e,go));fh.appendChild(i)}
  if(!fh.firstChild)fh.innerHTML='<span class="sr">No filter</span>';
  f.appendChild(fh);
 });}
@@ -409,9 +422,6 @@ function openMS(c,btn){const same=msPop&&msPop._k===c.k;closeMS();if(same)return
  p.querySelector("input[type=search]").oninput=e=>{const q=e.target.value.toLowerCase();p.querySelectorAll(".mslist label").forEach(l=>l.style.display=l.textContent.toLowerCase().includes(q)?"":"none")};
  p.querySelectorAll(".msact a").forEach(a=>a.onclick=e=>{e.preventDefault();p.querySelectorAll(".mslist label").forEach(l=>{if(l.style.display!=="none")l.querySelector("input").checked=a.dataset.a==="all"});apply()});
  msPop=p;p.querySelector("input[type=search]").focus()}
-function numMatch(v,e){e=e.replace(/[\p{Sc}\s]/gu,"");if(NUM_PARTS.group)e=e.split(NUM_PARTS.group).join("");if(NUM_PARTS.decimal&&NUM_PARTS.decimal!==".")e=e.split(NUM_PARTS.decimal).join(".");if(!e)return true;let m;
- if(m=e.match(/^(>=|<=|>|<|=)?(-?\d*\.?\d+)$/)){const x=+m[2];switch(m[1]){case">":return v>x;case"<":return v<x;case">=":return v>=x;case"<=":return v<=x;default:return v===x}}
- if(m=e.match(/^(\d*\.?\d+)-(\d*\.?\d+)$/))return v>=+m[1]&&v<=+m[2];return true}
 const MOBILE=matchMedia("(max-width:700px)");let layout="auto",cardsNow=false,ctagsOn=false,grpK="";const grpClosed=new Set();
 const tagColor=t=>{const m=(CONFIG.tags||{})[t]||{};return m.color?` style="border-color:${esc(m.color)};color:color-mix(in srgb,${esc(m.color)} 60%,var(--ink))"`:""};
 const tagChips=c=>{const tg=ctagsOn?tagsOf(c.k):[];return tg.length?`<span class="ctgs">${tg.map(t=>`<span class="ctg1"${tagColor(t)}>${esc(t)}</span>`).join("")}</span>`:""};
@@ -430,7 +440,7 @@ function drawChips(){const box=document.getElementById("chips");if(!box)return;c
  const covered=new Set(typeof TOGGLES!=="undefined"?TOGGLES.filter(t=>t.filter&&toggleOn(t)).map(t=>t.filter.col):[]);  // a pressed quick filter already shows that column's filter
  COLS.forEach((c,i)=>{const e=filt[c.k];if(!e||(Array.isArray(e)&&!e.length)||covered.has(c.k))return;
   const txt=Array.isArray(e)?e.join(", "):e;
-  add(c.l+": "+txt,typeof hidden!=="undefined"&&hidden.has(c.k)?"hidden column":"",()=>{delete filt[c.k];const th=f.children[i];if(th){th.querySelectorAll("input").forEach(x=>x.value="");th.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd())}},"filter "+c.l+" "+txt)});
+  add(c.l+": "+txt,numBad(c,e)?"not a number filter":typeof hidden!=="undefined"&&hidden.has(c.k)?"hidden column":"",()=>{delete filt[c.k];const th=f.children[i];if(th){th.querySelectorAll("input").forEach(x=>x.value="");th.querySelectorAll("button.ms").forEach(b=>b._upd&&b._upd())}},"filter "+c.l+" "+txt)});
  sortL.forEach(([k,d],i)=>{const c=COLS.find(x=>x.k===k);if(c)add("Sort: "+c.l+(d>0?" ▲":" ▼"),"",()=>{sortL=sortL.filter((_,j)=>j!==i)},"sort "+c.l)});
  document.getElementById("chipbar").hidden=!out.length&&!document.getElementById("toggles").children.length;
  box.textContent="";out.forEach(o=>{const b=document.createElement("button");b.type="button";b.className=o.note?"hid":"";b.title="Remove this filter"+(o.note?" ("+o.note+")":"");b.setAttribute("aria-label","Remove "+o.aria+(o.note?" ("+o.note+")":""));
