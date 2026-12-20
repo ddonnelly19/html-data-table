@@ -32,7 +32,7 @@
 - In the card layout the same applies to the cards (one fixed height, one line per value). Printing uses every row.
 
 ## Live rows: `source`
-`{url, format?, records?, fields?, missing?, lookups?, credentials?, name?, dialect?, maxPages?}` makes the page fetch rows when it opens. See the Live rows item in [features.md](features.md) for formats (JSON, NDJSON, CSV/TSV with a `dialect`, OData with paging).
+`{url, format?, records?, fields?, missing?, lookups?, credentials?, name?, dialect?, maxPages?}` makes the page fetch rows when it opens. See the Live rows item in [features.md](features.md) for formats (JSON, NDJSON, CSV/TSV with a `dialect`, OData with paging). An OData feed's `hdt` provenance annotations (statements, sources, disagreements, fetch record, PROV-O link) are kept: see [docs/source-contract.md](../docs/source-contract.md).
 
 ## Quick-filter toggles: `toggles`
 A list of toolbar checkboxes:

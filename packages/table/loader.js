@@ -21,24 +21,29 @@
     if(!res.ok)throw new Error("HTTP "+res.status);
     return res.text().then(text=>({text,res}))});
   // OData v4 (format "odata", or JSON with @odata.context / @odata.nextLink): read "value" and follow @odata.nextLink up to maxPages
+  // A feed merge.js wrote keeps its provenance: hdt annotations on rows and values stay on the records (mapRows reads them), and the
+  // set's @hdt.meta, @hdt.fetch and @hdt.provenance (the PROV-O link, resolved against the set's URL) go to the page's META.
   const odata=(/** @type {string} */ text,/** @type {string} */ u)=>{let j=JSON.parse(text),page=1,cut=false;const all=/** @type {any[]} */ ([]);const max=S.maxPages||20;
+    const feed=/** @type {any} */ ({});if(j&&j["@hdt.meta"])feed.meta=j["@hdt.meta"];if(j&&j["@hdt.fetch"])feed.fetch=j["@hdt.fetch"];
+    if(j&&typeof j["@hdt.provenance"]==="string")try{feed.provenance=new URL(j["@hdt.provenance"],new URL(u,location.href)).href}catch(e){}
     const take=(/** @type {any} */ o)=>{for(const r of Array.isArray(o&&o.value)?o.value:[]){const x=/** @type {any} */ ({});for(const k in r)if(!k.includes("@odata."))x[k]=r[k];all.push(x)}};
     take(j);
     /** @type {(base:string)=>Promise<void>} */ const next=(base)=>{const n=j&&j["@odata.nextLink"];if(!n)return Promise.resolve();if(page>=max){cut=true;return Promise.resolve()}
       const nu=new URL(n,new URL(base,location.href)).href;banner("Loading the data from "+url+" … page "+(page+1),"loading");
       return get(nu).then(({text})=>{j=JSON.parse(text);page++;take(j);return next(nu)})};
-    return next(u).then(()=>({data:{value:all},src:Object.assign({},S,{records:"/value"}),note:cut?"stopped after "+max+" pages (maxPages); more rows are on the server":"",pages:page}))};
+    return next(u).then(()=>({data:{value:all},src:Object.assign({},S,{records:"/value"}),note:cut?"stopped after "+max+" pages (maxPages); more rows are on the server":"",pages:page,feed}))};
   get(url).then(({text,res})=>{const format=guess(res);
     if(format==="odata")return odata(text,url);
     if(format==="json"){let j=null;try{j=JSON.parse(text)}catch(e){}if(j&&!Array.isArray(j)&&typeof j==="object"&&("@odata.context" in j||"@odata.nextLink" in j)&&(!S.records||S.records==="/value"))return odata(text,url)}
-    return {data:M.parseText(text,format,S.dialect),src:S,note:"",pages:1};
-  }).then(({data,src,note,pages})=>{
+    return {data:M.parseText(text,format,S.dialect),src:S,note:"",pages:1,feed:/** @type {any} */ ({})};
+  }).then(({data,src,note,pages,feed})=>{
     const at=today(),name=S.name||(function(){try{return new URL(url,location.href).host||"source"}catch(e){return"source"}})();
     const out=M.mapRows(src,data,C.cols,{source:name,retrieved:at,idCols:C.idCols,keyCol:C.keyCol}),rows=out.rows;
     const ids=C.idCols,seen=new Set();let dup=0;
     for(const r of rows){const k=JSON.stringify(ids.map((/** @type {any} */ i)=>String(r[i])));if(seen.has(k))dup++;else seen.add(k)}
     if(dup)throw new Error(dup+" of "+rows.length+" rows repeat an id ("+ids.join(", ")+"); refusing to show them");
-    W.__HDT_ROWS=rows;W.__HDT_META={asOf:at,sources:{[name]:at}};
+    W.__HDT_ROWS=rows;W.__HDT_META=feed.meta&&feed.meta.asOf?Object.assign({},feed.meta):{asOf:at,sources:{[name]:at}};
+    if(feed.fetch)W.__HDT_META.fetch=feed.fetch;if(feed.provenance)W.__HDT_META.provenance=feed.provenance;
     const bad=Object.entries(out.issues);
     W.__HDT_LOAD={url,ok:true,rows:rows.length,issues:out.issues,pages,note};
     if(note){banner("Loaded "+rows.length+" rows from "+url+"; "+note+".","warn")}

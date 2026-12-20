@@ -2,6 +2,12 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.19.0 (2026-12-20)
+
+### Added
+- Live pages keep a feed's provenance. With `config.source` on an OData feed that `merge.js --odata` wrote, each row keeps its own statements (`<prop>@hdt.claims`), sources, disagreements, last checked date and status note. So Source values, the details panel and compare show every source, as on a built page. `@hdt.meta` sets the data date and source names.
+- The data date line shows a feed's fetch record (`@hdt.fetch`: "fetched by crawler 1.8.0 (GET …)", with the endpoints and times as its tooltip) and a **Provenance (PROV-O)** link from `@hdt.provenance`, resolved against the feed's URL. `build.js --feed` carries `@hdt.fetch` into `meta.fetch` and uses its end date as the data date when the feed has none.
+
 ## 1.18.0 (2026-12-20)
 
 The repository is split by job, and the table reads source data one way: as an OData v4 feed, the form the crawler's `openapi --feed` writes. See [docs/source-contract.md](docs/source-contract.md).

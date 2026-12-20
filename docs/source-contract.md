@@ -69,7 +69,13 @@ node packages/table/build.js --feed exports/feed/Cars.json --view view.json cars
 
 Columns follow the `$metadata` order. A property with no label gets one from its name (`temp_mean` becomes "Temp Mean"). The key is the set's `Key`. The optional view holds what a feed does not: `{title, subtitle, notes, links, config, meta, cols: [{k, ...flags}]}`. A view column is laid over the feed column with the same `k`, and `{k, column: false}` drops it. View columns the feed has no property for are added at the end. A `Sources` column is added when rows carry `@hdt.sources`.
 
-For rows fetched when the page opens, point `config.source.url` at the set's URL with `format: "odata"` (see [reference/config.md](../reference/config.md)). The page follows `@odata.nextLink`.
+For rows fetched when the page opens, point `config.source.url` at the set's URL with `format: "odata"` (see [reference/config.md](../reference/config.md)). The page follows `@odata.nextLink` and keeps the feed's provenance:
+
+- A column read from one property (`/prop`, the default) takes that value's `<prop>@hdt.claims` and `<prop>@hdt.disagree`. Without them, it gets the usual single statement from the feed's host.
+- The row takes `@hdt.sources` (for the Sources column), `@hdt.checked`, `@hdt.disagreeShown` and `@hdt.statusNote`.
+- `@hdt.meta` replaces the page's data date and source names. `@hdt.fetch` is shown beside the data date ("fetched by crawler 1.8.0 (GET /v1/cars)", with the endpoints and times as its tooltip). `@hdt.provenance` is resolved against the set's URL and shown as a **Provenance (PROV-O)** link.
+
+A page built from a merged feed with `config.source` pointing at that feed's set, published next to it, stays current with each `merge.js --odata` run and shows the same statements as a built page. At build time (`--feed`), `@hdt.fetch` goes into `meta.fetch`, and its end date becomes the data date when the feed has no `@hdt.meta`. A relative `@hdt.provenance` is left out, because it only resolves beside the feed.
 
 ## Feeds as sources for multisource
 

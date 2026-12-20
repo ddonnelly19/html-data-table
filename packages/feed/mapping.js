@@ -149,22 +149,32 @@ function parseText(text,format,dialect){
 // cols: the table columns. A column with no entry in src.fields reads the record property of the same name.
 // prov (optional): {source, retrieved, idCols, keyCol}. Each row then gets `claims` like merge.js: one preferred statement per shown value,
 // with one reference (source id, record id, the source field pointer, the original value, fetch date), so the page can show where a value came from.
+// A record that carries hdt annotations (a feed merge.js wrote, docs/source-contract.md) keeps its own provenance instead: a column read
+// from one property takes that property's <prop>@hdt.claims and <prop>@hdt.disagree; the row takes @hdt.sources (for the src column),
+// @hdt.checked, @hdt.disagreeShown and @hdt.statusNote.
 /** @param {any} src @param {any} data @param {any[]} cols @param {{source:string, retrieved:string, idCols?:string[], keyCol?:string}} [prov] @returns {{rows:Record<string,any>[], issues:Record<string,{count:number,sample:any}>}} */
 function mapRows(src,data,cols,prov){
   const ctx={missing:src.missing||["","—","n/a","N/A"],lookups:src.lookups||{}},/** @type {Record<string,{count:number,sample:any}>} */ issues={};
   const rows=records(data,src.records||"").map(rec=>{
-    /** @type {Record<string,any>} */ const row={},/** @type {Record<string,any>} */ claims={};
+    /** @type {Record<string,any>} */ const row={},/** @type {Record<string,any>} */ claims={},/** @type {Record<string,any>} */ dis={},mine=new Set(),A=rec.v&&typeof rec.v==="object"&&!Array.isArray(rec.v)?rec.v:null;  // the record itself, where hdt annotations sit
     for(const c of cols){
-      if(c.src){row[c.k]=[];continue}
+      if(c.src){const S=A&&A["@hdt.sources"];row[c.k]=Array.isArray(S)?S.map(x=>({n:x.title??x.id,u:x.url,id:x.id})):[];continue}
       if(c.k==="chk")continue;
       const type=c.list?"array":c.bool?"boolean":c.n?(c.int?"integer":"number"):"string";
       const m=norm(src.fields&&src.fields[c.k]!=null?src.fields[c.k]:{from:"/"+c.k});
       const r=mapValue(m,rec,{type,unit:c.unit,trueValues:c.trueValues,falseValues:c.falseValues},ctx);
       if(r.issue){const e=issues[c.k+": "+r.issue]=issues[c.k+": "+r.issue]||{count:0,sample:r.raw};e.count++}
       row[c.k]=r.blank?(type==="number"||type==="integer"?null:type==="array"?[]:"—"):r.v;
-      if(prov&&!r.blank&&c.k!==prov.keyCol)claims[c.k]=[{value:r.v,rank:"preferred",why:"single",refs:[{source:prov.source,record:"",field:r.f||"",original:r.raw,retrieved:prov.retrieved}]}];
+      const p1=typeof m.from==="string"&&/^\/[^/]+$/.test(m.from)?m.from.slice(1).replace(/~1/g,"/").replace(/~0/g,"~"):null;
+      const own=p1&&A?A[p1+"@hdt.claims"]:null,od=p1&&A?A[p1+"@hdt.disagree"]:null;
+      if(Array.isArray(own)&&own.length){claims[c.k]=own;mine.add(c.k)}
+      else if(prov&&!r.blank&&c.k!==prov.keyCol)claims[c.k]=[{value:r.v,rank:"preferred",why:"single",refs:[{source:prov.source,record:"",field:r.f||"",original:r.raw,retrieved:prov.retrieved}]}];
+      if(Array.isArray(od)&&od.length)dis[c.k]=od.map(x=>({s:x.title??x.source,id:x.source,v:x.value}));
     }
-    if(prov){const ids=prov.idCols||[];const rec=String(row[prov.keyCol||ids[0]]??ids.map(i=>row[i]).join(' / '));for(const C of Object.values(claims))C[0].refs[0].record=rec;row.claims=claims}
+    if(A){if(A["@hdt.checked"]!=null)row.chk=A["@hdt.checked"];if(A["@hdt.statusNote"]!=null)row.note=A["@hdt.statusNote"];
+      if(Object.keys(dis).length){row.dis=dis;if(A["@hdt.disagreeShown"]!=null)row.disShown=A["@hdt.disagreeShown"]}}
+    if(prov){const ids=prov.idCols||[];const rid=String(row[prov.keyCol||ids[0]]??ids.map(i=>row[i]).join(' / '));for(const[k,C]of Object.entries(claims))if(!mine.has(k))C[0].refs[0].record=rid}
+    if(prov||mine.size)row.claims=claims;
     return row;
   });
   return{rows,issues};

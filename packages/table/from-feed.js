@@ -59,7 +59,11 @@ function fromFeed(feed,view={}){
   /** @type {Obj} */
   const spec={title:view.title||feed.title||feed.set,subtitle:view.subtitle??'',notes:view.notes??'',config,cols};
   if(view.links)spec.links=view.links;
-  const meta=view.meta||feed.meta;if(meta&&Object.keys(meta).length)spec.meta=meta;
+  const meta=Object.assign({},view.meta||feed.meta);
+  if(feed.fetch&&meta.fetch==null){meta.fetch=feed.fetch;  // shown beside the data date
+    const end=String(feed.fetch.endedAt||feed.fetch.startedAt||'');if(!meta.asOf&&/^\d{4}-\d{2}-\d{2}/.test(end)){meta.asOf=end.slice(0,10);meta.sources={[feed.title||feed.set]:meta.asOf}}}
+  if(feed.provenance&&meta.provenance==null&&/^https?:/i.test(feed.provenance))meta.provenance=feed.provenance;  // a relative link only works beside the feed
+  if(Object.keys(meta).length)spec.meta=meta;
   return{spec,rows};
 }
 module.exports={fromFeed};
