@@ -1,0 +1,8 @@
+{
+ "@odata.context": "$metadata#Stations",
+ "value": [
+  {"id": "ST-001", "name": "North Ridge", "elevation": 1200, "temp_mean": 6.5, "opened": "1998-04-01"},
+  {"id": "ST-002", "name": "Lake Shore", "elevation": 180, "temp_mean": 11.2, "opened": "2004-06-15"}
+ ],
+ "@odata.nextLink": "Stations-2.json"
+}

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /// <reference types="node" />
 // Fill template.html with a spec and data.  node build.js spec.json data.json out.html   (node build.js --init data.json > spec.json drafts the spec)
+//   node build.js --feed <dir|Set.json> [--view view.json] out.html   builds from a feed (the source contract: a crawler's OData feed,
+//   or the one merge.js --odata writes), with an optional view for title, notes, config and column flags (from-feed.js).
 // spec.json: {title, subtitle, notes (HTML), links: [{href, text, tip, newTab}] (buttons beside the title), config: {key, idCols, fileName, presets (deprecated: read as tags), tags: {name: {tip, color}}, status: {col, colors: [[regex, color]]}, freeze, compareMax, rowNoun},
 //             cols: [...], meta: {asOf, sources: {name: date}}}   data.json: list of row objects.
 // Both are checked first (validate.js); problems are listed and the build stops. merge.js makes both from several sources.
@@ -17,7 +19,7 @@ const json=(/** @type {any} */ v)=>JSON.stringify(v).replace(/</g,BS+'u003c');
 function withLoader(/** @type {any} */ s,/** @type {any} */ cfg){
   const head='<script>\n// Generic data table template.';
   if(!s.includes(head))die('template: the page script was not found');
-  const mapping=fs.readFileSync(path.join(__dirname,'..','model','mapping.js'),'utf8'),loader=fs.readFileSync(path.join(__dirname,'loader.js'),'utf8');
+  const mapping=fs.readFileSync(path.join(__dirname,'..','feed','mapping.js'),'utf8'),loader=fs.readFileSync(path.join(__dirname,'loader.js'),'utf8');
   const safe=(/** @type {any} */ t)=>t.replace(/<\/script/gi,BS+'u003c/script');
   return s.replace(head,()=>'<script>\nwindow.__HDT_CFG='+json(cfg)+';\n'+safe(mapping)+'\n'+safe(loader)+'\n</script>\n<script type="text/hdt-main" id="hdt-main">\n// Generic data table template.');
 }
@@ -37,7 +39,7 @@ function columnar(rows){
   return{n:rows.length,k:keys,c};
 }
 function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__dirname,'template.html')){
-  const v=require('../model/validate.js').validate(spec,rows);
+  const v=require('./validate.js').validate(spec,rows);
   for(const w of v.warnings)console.warn('warning: '+w);
   if(v.errors.length)die('The spec or data has '+v.errors.length+' problem'+(v.errors.length>1?'s':'')+':\n  '+v.errors.join('\n  '));
   const ids=spec.config.idCols;
@@ -79,8 +81,14 @@ if(require.main===module){
     const f=process.argv[3];if(!f||process.argv.length>4)die('Usage: node build.js --init data.json > spec.json');
     const {spec,notes}=require('./init.js').draftSpec(JSON.parse(fs.readFileSync(f,'utf8')),{name:path.basename(f).replace(/\.[^.]+$/,'').replace(/^data$/,path.basename(path.dirname(path.resolve(f))))});
     process.stdout.write(JSON.stringify(spec,null,1)+'\n');console.error('Draft spec; guessed:\n  '+notes.join('\n  '));process.exit(0)}
+  if(process.argv[2]==='--feed'){
+    const a=process.argv.slice(3),vi=a.indexOf('--view'),viewFile=vi>=0?a.splice(vi,2)[1]:null,[target,out,...extra]=a;
+    if(!target||!out||extra.length)die('Usage: node build.js --feed <feed dir | Set.json> [--view view.json] out.html');
+    /** @type {{spec:any, rows:any[]}} */ let page={spec:null,rows:[]};try{page=require('./from-feed.js').fromFeed(require('../feed/feed.js').readFeed(target),viewFile?JSON.parse(fs.readFileSync(viewFile,'utf8')):{})}
+    catch(e){die(/** @type {Error} */ (e).message)}
+    fs.writeFileSync(out,build(page.spec,page.rows));console.log(`wrote ${out} (${page.rows.length} rows)`);process.exit(0)}
   const [specFile,dataFile,out,...extra]=process.argv.slice(2);
-  if(!out||extra.length)die('Usage: node build.js spec.json data.json out.html');
+  if(!out||extra.length)die('Usage: node build.js spec.json data.json out.html  (or --feed <dir|Set.json> [--view view.json] out.html)');
   const read=(/** @type {any} */ f)=>JSON.parse(fs.readFileSync(f,'utf8'));
   const spec=read(specFile),rows=read(dataFile);
   fs.writeFileSync(out,build(spec,rows));

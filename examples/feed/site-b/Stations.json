@@ -1,0 +1,41 @@
+{
+ "@odata.context": "$metadata#Stations",
+ "@hdt.fetch": {
+  "agent": {
+   "name": "crawler",
+   "version": "1.8.0"
+  },
+  "method": "GET /odata/Stations",
+  "endpoints": [
+   "https://site-b.example/odata/Stations"
+  ],
+  "startedAt": "2026-12-03T09:14:02Z",
+  "endedAt": "2026-12-03T09:14:05Z",
+  "records": 3,
+  "captures": [
+   "site-b_2026-12-03.sanitized.har"
+  ],
+  "note": "Read from a sanitized browser capture"
+ },
+ "@hdt.provenance": "prov.jsonld#fetch-Stations",
+ "value": [
+  {
+   "Id": "ST-001",
+   "Name": "North Ridge",
+   "Elevation": 3937,
+   "TempMean": 43.7
+  },
+  {
+   "Id": "ST-003",
+   "Name": "Pine Valley",
+   "Elevation": 2200,
+   "TempMean": 48.0
+  },
+  {
+   "Id": "ST-004",
+   "Name": "Granite Pass",
+   "Elevation": 7400,
+   "TempMean": 35.6
+  }
+ ]
+}

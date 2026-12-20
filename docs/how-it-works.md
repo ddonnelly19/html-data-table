@@ -12,18 +12,20 @@ Get records from one or more sources, save them unchanged, merge them into rows 
 flowchart LR
   subgraph S["Sources"]
     A["REST API, scraped page,<br/>ServiceNow table, file"]
+    CR["crawler openapi --feed<br/>(OData feed per list API)"]
   end
   subgraph E["1. Extract (Node, packages/extract)"]
     F["project's own fetcher<br/>(get, pool, cached)"]
     SV["save()"]
   end
-  subgraph M["2. Merge (Node, packages/model)"]
+  subgraph M["2. Merge (Node, packages/multisource)"]
     MG["merge.js<br/>map, convert units,<br/>survivorship"]
-    VAL["validate.js"]
+    MAN["manage.js"]
   end
   subgraph T["3. Build (Node, packages/table)"]
+    FF["from-feed.js"]
+    VAL["validate.js"]
     B["build.js<br/>fills template.html"]
-    MAN["manage.js"]
   end
   subgraph O["Output"]
     P["table page .html"]
@@ -35,19 +37,23 @@ flowchart LR
   SV -->|"x-retrieved, x-fetch"| DP[("datapackage.json")]
   SNAP --> MG
   DP --> MG
-  MG -->|"spec + rows + report"| VAL --> B --> P
+  CR --> FEED[("feed<br/>$metadata + Set.json")]
+  FEED -->|"format: odata source"| MG
+  FEED -->|"one source"| FF
+  MG -->|"merged feed + view<br/>(hdt provenance)"| FF
+  FF -->|"spec + rows"| VAL --> B --> P
   MG --> MAN --> MP
   MG --> PROV
   P <-->|"links both ways"| MP
 ```
 
-Three steps, three packages, and each step reads only what the one before wrote to disk. That is why a build repeats exactly, and why a refetch shows up as a data diff in git.
+Three steps, and each step reads only what the one before wrote. The table reads data in one form, the feed described in [source-contract.md](source-contract.md), so a page from one crawler feed and a merged page are built the same way. That is why a build repeats exactly, and why a refetch shows up as a data diff in git.
 
 | Step | Package | Runs | Reads | Writes |
 |---|---|---|---|---|
 | Extract | [`packages/extract`](../packages/extract/) | Node, on demand | the source | `data/<name>.json` and, in `datapackage.json`, `x-retrieved` and `x-fetch` for that source |
-| Merge | [`packages/model`](../packages/model/) | Node, at build | `datapackage.json` and the snapshots | a spec, the rows, a report, optional PROV-O |
-| Build | [`packages/table`](../packages/table/) | Node, at build | the spec and rows | one HTML page (and the data management page) |
+| Merge | [`packages/multisource`](../packages/multisource/) | Node, at build | `datapackage.json`, the snapshots and any source feeds | the merged feed (rows with provenance annotations) and view, a report, PROV-O |
+| Build | [`packages/table`](../packages/table/) | Node, at build | a feed (and a view), or a spec and rows | one HTML page |
 | View | `template.html` | the browser | the page itself | nothing; saved views and column choices go to `localStorage` |
 
 The root `merge.js` command runs merge and then build (and manage). The source-specific fetchers are not in this repo: each project that owns a table keeps its own and calls `html-data-table/extract.js`.
@@ -163,13 +169,14 @@ flowchart TD
 | Path | What it is |
 |---|---|
 | `packages/extract/` | `save`, `get`, `pool`, `cached`, `importFrom`, `run`; types in `index.d.ts`; imported as `html-data-table/extract.js` |
-| `packages/model/` | `merge.js`, `mapping.js`, `validate.js`, `schema-from.js` (OData `$metadata` and CAP CDS to Table Schema), JSON schemas |
-| `packages/table/` | `template.html`, `build.js`, `manage.js`, `loader.js`, the browser self-tests |
-| `merge.js` (root) | the command that runs model, then table |
-| `examples/` | planets, multisource, orders, schema-from |
+| `packages/feed/` | `feed.js` (read and write OData feeds with `hdt` provenance annotations), `mapping.js`, `schema-from.js` (OData `$metadata` and CAP CDS to Table Schema) |
+| `packages/multisource/` | `merge.js`, `feed-sources.js` (feeds as sources), `odata.js` (the merged feed), `manage.js` (data management page), JSON schemas |
+| `packages/table/` | `template.html`, `build.js`, `from-feed.js`, `validate.js`, `loader.js`, the browser self-tests |
+| `merge.js` (root) | the command that runs multisource, then builds the table from the merged feed |
+| `examples/` | planets, multisource, feed (two OData feeds merged), orders, schema-from |
 | `SKILL.md`, `reference/`, `.claude-plugin/` | the agent skill (short SKILL.md, field and feature reference loaded on demand) and plugin install |
 
-Dependencies point one way: `table` uses `model` only for `validate` and `mapping`; `model` knows nothing of the UI; `extract` has no dependencies.
+Dependencies point one way: `table` and `multisource` both use `feed` and not each other; `extract` uses `feed` only for `schema-from`.
 
 ## Checks
 

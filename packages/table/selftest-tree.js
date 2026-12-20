@@ -3,7 +3,7 @@
 // Usage: node selftest-tree.js   (needs Playwright, like selftest.js)
 const path=require('path'),fs=require('fs'),os=require('os'),url=require('url');
 const pw=require('playwright');
-const {build}=require('./build.js'),{validate}=require('../model/validate.js');
+const {build}=require('./build.js'),{validate}=require('./validate.js');
 let fails=0;
 /** @param {string} name @param {any} cond @param {string} [info] */
 const ok=(name,cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};

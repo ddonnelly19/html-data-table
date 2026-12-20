@@ -7,7 +7,7 @@
 // fields, value and key problems, conflicts (rows where sources disagree) and deprecated values.
 //   manage(pkg, result, {tableHref})  ->  HTML string     (result = merge(pkg, ...))
 
-const fs=require('fs'),path=require('path'),M=require('../model/mapping.js');
+const fs=require('fs'),path=require('path'),M=require('../feed/mapping.js');
 const RULES=['fresh','priority','recency','majority','completeness','trust'];  // survivorship rules merge.js knows (its RULES)
 // JSON and script text that cannot close the <script> element
 const BS=String.fromCharCode(92),json=(/** @type {any} */ v)=>JSON.stringify(v).replace(/</g,BS+'u003c'),safe=(/** @type {string} */ t)=>t.replace(/<\/script/gi,BS+'u003c/script');

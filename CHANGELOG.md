@@ -2,13 +2,23 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
-## Unreleased
+## 1.18.0 (2026-12-20)
+
+The repository is split by job, and the table reads source data one way: as an OData v4 feed, the form the crawler's `openapi --feed` writes. See [docs/source-contract.md](docs/source-contract.md).
+
+### Changed
+- Packages: `packages/feed` (the source contract: `feed.js` reads and writes feeds, `mapping.js`, `schema-from.js`), `packages/multisource` (merge, survivorship, statements, PROV-O, the merged feed, the data management page; was `packages/model` plus `manage.js`) and `packages/table` (the UI: template, `build.js`, `from-feed.js`, `validate.js`, the loader). The table and multisource packages don't depend on each other. The `html-data-table/merge.js`, `build.js`, `extract.js`, `validate.js`, `schema-from.js`, `odata.js` and `manage.js` imports are unchanged; `feed.js` and `from-feed.js` are new.
+- `merge.js` builds the page from the merged feed (`res.feed()` plus `res.view`, read by `from-feed.js`), so a merged page and a page from one crawler feed are built the same way. The page is the same as before: a self-test checks that the feed gives back exactly the spec and rows `merge()` returns, which stay for existing callers.
+- `--odata`: the merged set carries every value's statements (`<field>@hdt.claims`), sources, last checked, disagreements and the status note as `hdt` instance annotations, and the status field; it also writes `prov.jsonld` (PROV-O) into the folder and links it (`@hdt.provenance`).
 
 ### Added
+- `node packages/table/build.js --feed <dir|Set.json> [--view view.json] out.html`: build a page from a feed (`$metadata` or `$metadata.xml`, `@odata.nextLink` pages), with an optional view for title, notes, config and column flags.
+- Sources as feeds: a source resource with `"format": "odata"` and `path` to an entity set. Its `$metadata` fills in `x-map.key`, same-name field mappings and unit conversions (`Measures.Unit`), and the merged schema when it has no fields; its `@hdt.fetch` and `@hdt.provenance` fill in `x-fetch`, `x-retrieved` and the new `x-prov` (linked from the PROV-O export with `rdfs:seeAlso`). Example: [`examples/feed/`](examples/feed/datapackage.json), two feeds merged with no field mapping.
 - CI: `.github/workflows/downstream.yml` rebuilds tables in other repositories with the code under test, runs their tests, the page self-test and a load check, and reports on the pull request (or in an issue for main). Tables are listed in the `DOWNSTREAM_TABLES` repository variable; see [docs/downstream.md](docs/downstream.md).
 
 ### Fixed
 - `selftest.js` runs on any built table, not just the planets example: the chip bar check needs quick filters only when the page has them, and the multi-select filter check picks a visible column (with #185, which fixed the Group by range and `better: "low"` checks).
+
 
 ## 1.17.0 (2026-12-19)
 

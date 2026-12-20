@@ -1,0 +1,57 @@
+{
+ "@context": {
+  "prov": "http://www.w3.org/ns/prov#",
+  "xsd": "http://www.w3.org/2001/XMLSchema#",
+  "crawler": "https://github.com/ddonnelly19/crawler#"
+ },
+ "@graph": [
+  {
+   "@id": "#crawler",
+   "@type": [
+    "prov:Agent",
+    "prov:SoftwareAgent"
+   ],
+   "crawler:version": "1.8.0"
+  },
+  {
+   "@id": "#capture-site-b_2026-12-03.sanitized.har",
+   "@type": "prov:Entity"
+  },
+  {
+   "@id": "https://site-b.example/odata/Stations",
+   "@type": "prov:Entity"
+  },
+  {
+   "@id": "#fetch-Stations",
+   "@type": "prov:Activity",
+   "prov:startedAtTime": {
+    "@value": "2026-12-03T09:14:02Z",
+    "@type": "xsd:dateTime"
+   },
+   "prov:endedAtTime": {
+    "@value": "2026-12-03T09:14:05Z",
+    "@type": "xsd:dateTime"
+   },
+   "prov:used": [
+    {
+     "@id": "#capture-site-b_2026-12-03.sanitized.har"
+    },
+    {
+     "@id": "https://site-b.example/odata/Stations"
+    }
+   ],
+   "prov:wasAssociatedWith": {
+    "@id": "#crawler"
+   }
+  },
+  {
+   "@id": "Stations.json",
+   "@type": "prov:Entity",
+   "prov:wasGeneratedBy": {
+    "@id": "#fetch-Stations"
+   },
+   "crawler:records": 3,
+   "crawler:method": "GET /odata/Stations"
+  }
+ ]
+}

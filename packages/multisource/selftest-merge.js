@@ -11,13 +11,36 @@ const path=require('path'),fs=require('fs'),os=require('os'),url=require('url'),
 /** @type {any} */ var openDetail;
 /** @type {any} */ var openSrcView;
 /** @type {any} */ var toggleCmp;
-const {merge,convert,unit,parseCSV,checkPackage}=/** @type {any} */ (require('../model/merge.js'));
-const {validate}=require('../model/validate.js');
-const {build}=require('./build.js');
+const {merge,convert,unit,parseCSV,checkPackage}=/** @type {any} */ (require('./merge.js'));
+const {validate}=require('../table/validate.js');
+const {build}=require('../table/build.js');
 let fails=0;const ok=(/** @type {string} */ name,/** @type {any} */ cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 const near=(/** @type {any} */ a,/** @type {any} */ b,e=1e-6)=>Math.abs(a-b)<=e;
 const throws=(/** @type {any} */ f,/** @type {any} */ re)=>{try{f();return false}catch(e){return re.test(/** @type {Error} */ (e).message)}};
 
+// the output drops into a Data Package that merge.js accepts
+{const sf=require('../feed/schema-from.js').schemaFrom,sd=path.join(__dirname,'..','..','examples','schema-from');
+for(const[r,label]of/** @type {[any,string][]} */ ([[sf(fs.readFileSync(path.join(sd,'stations.xml'),'utf8')),'CSDL'],[sf(fs.readFileSync(path.join(sd,'stations.cds'),'utf8')),'CDS']])){let err='';
+  try{checkPackage({resources:[{name:'a',data:[],'x-retrieved':'2026-01-01','x-map':{key:'/id',fields:{elevation:'/e'}}},
+    {name:r.name,path:'out.json',schema:r.schema,'x-merge':{from:['a']}}]})}catch(e){err=/** @type {Error} */ (e).message}
+  ok('schema-from '+label+' output passes checkPackage as the merged resource',!err,err)}}
+// the table reads merged data only through the feed: feed() + view read back by fromFeed give the same spec and rows
+{const {parseFeed}=require('../feed/feed.js'),{fromFeed}=require('../table/from-feed.js'),ex=path.join(__dirname,'..','..','examples');
+ const canon=(/** @type {any} */ v)=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
+ for(const d of['multisource','feed']){const pk=JSON.parse(fs.readFileSync(path.join(ex,d,'datapackage.json'),'utf8')),r=merge(pk,{baseDir:path.join(ex,d)});
+  const f=r.feed(),back=fromFeed(parseFeed(f.files,f.sets[0]),r.view);
+  ok(`feed round trip (${d}): spec and rows the same as merge() gives`,canon(back.spec)===canon(r.spec)&&canon(back.rows)===canon(r.rows))}
+ // sources given as feeds: key, field mapping and units from $metadata; schema from the first feed
+ const pk=JSON.parse(fs.readFileSync(path.join(ex,'feed','datapackage.json'),'utf8')),r=merge(pk,{baseDir:path.join(ex,'feed')});
+ const by=Object.fromEntries(r.rows.map((/** @type {any} */ x)=>[x.id,x])),B=r.package.resources.find((/** @type {any} */ x)=>x.name==='site-b');
+ ok('feed sources: schema from the first feed, titles from names',r.package.resources[2].schema.fields.map((/** @type {any} */ f)=>f.title).join()==='Id,Name,Elevation,Temp Mean,Opened'&&r.package.resources[2].schema.primaryKey.join()==='id');
+ ok('feed sources: key and same-name fields mapped (case and _ ignored), units from Measures.Unit',B['x-map'].key==='/Id'&&B['x-map'].fields.temp_mean.from==='/TempMean'&&B['x-map'].fields.temp_mean.unit==='[degF]'&&!('opened' in B['x-map'].fields));
+ ok('feed sources: values converted and merged (43.7 °F = 6.5 °C agree; 2200 ft vs 640 m disagree)',by['ST-001'].temp_mean===6.5&&by['ST-001'].status.startsWith('Verified')&&by['ST-003'].dis&&by['ST-003'].dis.elevation&&by['ST-004'].elevation===2256&&r.rows.length===4);
+ ok('feed sources: x-fetch, x-retrieved and x-prov from the feed\'s @hdt.fetch and @hdt.provenance',B['x-fetch'].agent.name==='crawler'&&B['x-fetch'].captures.length===1&&B['x-retrieved']==='2026-12-03'&&B['x-prov']==='site-b/prov.jsonld#fetch-Stations');
+ {const pv=JSON.stringify(r.prov());ok('feed sources: PROV-O has the fetch activity and links the crawler\'s own PROV-O',pv.includes('"rdfs:seeAlso":{"@id":"site-b/prov.jsonld#fetch-Stations"}')&&pv.includes('urn:hdt:agent:crawler@1.8.0'))}
+ ok('feed sources: the input package is not changed',!pk.resources[1]['x-map']&&!pk.resources[2].schema);
+ ok('feed sources: a missing feed names the source',throws(()=>merge({...pk,resources:[{...pk.resources[0],path:'nope/Stations.json'},...pk.resources.slice(1)]},{baseDir:path.join(ex,'feed')}),/source site-a: .*(ENOENT|no such)/));
+}
 // units: UCUM codes and common spellings
 ok('kg to [lb_av]',near(convert(997,'kg','[lb_av]'),2198.0088,1e-3));
 ok('[degF] to Cel, and the °F/°C spellings',near(convert(212,'[degF]','Cel'),100)&&near(convert(-40,'°C','°F'),-40));
@@ -26,18 +49,20 @@ ok('mph to km/h',near(convert(60,'mph','km/h'),96.56064));
 ok('CSV with quotes, commas and newlines',JSON.stringify(parseCSV('a,b\n"x, ""y""",2\r\n"multi\nline",\n'))===JSON.stringify([{a:'x, "y"',b:'2'},{a:'multi\nline',b:''}]));
 // static OData (#162): $metadata round-trips through schema-from.js; each set's JSON holds the rows with only declared properties
 {const pk=JSON.parse(fs.readFileSync(path.join(__dirname,'..','..','examples','multisource','datapackage.json'),'utf8'));
- const res=merge(pk,{baseDir:path.join(__dirname,'..','..','examples','multisource')}),{toOData}=require('../model/odata.js'),{schemaFrom}=require('../model/schema-from.js');
+ const res=merge(pk,{baseDir:path.join(__dirname,'..','..','examples','multisource')}),{toOData}=require('./odata.js'),{schemaFrom}=require('../feed/schema-from.js');
  const od=toOData(pk,res),T=pk.resources.find((/** @type {any} */ r)=>r['x-merge']);
  const back=schemaFrom(od.files['$metadata'],{format:'csdl',entity:T.name}).schema;
  const same=(/** @type {any[]} */ a,/** @type {any[]} */ b)=>JSON.stringify(a.map(f=>[f.name,f.type,f.unit||'',f.title||'']))===JSON.stringify(b.map(f=>[f.name,f.type,f.unit||'',f.title||'']));
- ok('odata: $metadata round-trips through schema-from.js',same(T.schema.fields,back.fields)&&back.primaryKey.join()===T.schema.primaryKey.join(),JSON.stringify(back.fields.map((/** @type {any} */ f)=>f.name+':'+f.type)));
+ const FF=require('./odata.js').feedFields(T);
+ ok('odata: $metadata round-trips through schema-from.js (schema fields plus the status field)',FF.some((/** @type {any} */ f)=>f.name==='status')&&same(FF,back.fields)&&back.primaryKey.join()===T.schema.primaryKey.join(),JSON.stringify(back.fields.map((/** @type {any} */ f)=>f.name+':'+f.type)));
  const sets=JSON.parse(od.files['index.json']).value.map((/** @type {any} */ v)=>v.name),m=JSON.parse(od.files[T.name+'.json']);
- const props=new Set(T.schema.fields.map((/** @type {any} */ f)=>f.name));
+ const props=new Set(FF.map((/** @type {any} */ f)=>f.name));
  ok('odata: one set per source plus the merged table, rows with declared properties only',sets.length===1+T['x-merge'].from.length&&m['@odata.context']==='$metadata#'+T.name&&m.value.length===res.rows.length&&m.value.every((/** @type {any} */ r)=>Object.keys(r).every(k=>props.has(k)||k.includes('@hdt.'))),sets.join());
  const b=JSON.parse(od.files['network_b.json']).value,st1=b.find((/** @type {any} */ r)=>r.id==='ST-001');
  ok('odata: a source set holds that source\'s converted values',!!st1&&st1.elev===1219&&b.some((/** @type {any} */ r)=>r['temp@hdt.deprecated']),JSON.stringify(st1));
  const cli=cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),path.join(__dirname,'..','..','examples','multisource','datapackage.json'),'--odata',fs.mkdtempSync(path.join(os.tmpdir(),'hdt-od-'))]).toString();
- ok('merge.js --odata writes the files',/OData: \$metadata, index\.json and 3 entity sets/.test(cli),cli.split('\n').pop()||'')}
+ ok('merge.js --odata writes the files',/OData: \$metadata, index\.json and 3 entity sets/.test(cli),cli.split('\n').pop()||'');
+ ok('odata: the merged set carries provenance annotations and links its PROV-O',m['@hdt.meta'].sourceIds['network-a']==='Network A'&&m.value.some((/** @type {any} */ r)=>r['elev@hdt.claims']&&r['elev@hdt.disagree']&&r['@hdt.sources']&&r['@hdt.statusNote'])&&JSON.parse(toOData(pk,res,{provenance:'prov.jsonld'}).files[T.name+'.json'])['@hdt.provenance']==='prov.jsonld')}
 // CSV dialects (#156): a guessed semicolon or tab, a given delimiter and quote, no header row; a broken quote and a missing file say where
 ok('CSV: semicolon and tab files are read without a dialect',JSON.stringify(parseCSV('a;b\n1,5;x\n'))==='[{"a":"1,5","b":"x"}]'&&JSON.stringify(parseCSV('a\tb\n1\t2\n'))==='[{"a":"1","b":"2"}]');
 ok('CSV: dialect delimiter, quoteChar and header:false',JSON.stringify(parseCSV("a|b\n'x|y'|2\n",{delimiter:'|',quoteChar:"'"}))==='[{"a":"x|y","b":"2"}]'&&JSON.stringify(parseCSV('1,2\n3,4\n',{header:false}))==='[{"1":"1","2":"2"},{"1":"3","2":"4"}]');
@@ -70,8 +95,8 @@ ok('row sources and Last Checked',by['ST-001'].src.map((/** @type {any} */ s)=>s
 ok('unmapped source fields are reported, ignored ones are not',report.sources['network-a'].unmapped.map((/** @type {any} */ u)=>u.field).join()==='/owner'&&!report.sources['network-b'].unmapped.length);
 ok('spec: columns from the schema, status and sources added, source ids in meta',spec.cols.map((/** @type {any} */ c)=>c.k).join()==='id,name,status,kind,elev,temp,wind,chill,src'&&spec.cols[4].int===1&&spec.meta.sources['Network B']==='2026-12-03'&&spec.meta.sourceIds['network-b']==='Network B');
 ok('units: UCUM codes shown as symbols, a title that already has the unit is left alone',spec.cols.find((/** @type {any} */ c)=>c.k==='elev').unit==='m'&&spec.cols.find((/** @type {any} */ c)=>c.k==='temp').unit==='°C'&&spec.cols.find((/** @type {any} */ c)=>c.k==='wind').unit==='km/h'&&
-  require('../model/merge.js').symbol('[mi_i]/h')==='mph'&&require('../model/merge.js').symbol('1')===''&&require('../model/merge.js').symbol('lb')==='lb');
-{const {parseFormula,evalFormula,checkPackage}=/** @type {any} */ (require('../model/merge.js'));
+  require('./merge.js').symbol('[mi_i]/h')==='mph'&&require('./merge.js').symbol('1')===''&&require('./merge.js').symbol('lb')==='lb');
+{const {parseFormula,evalFormula,checkPackage}=/** @type {any} */ (require('./merge.js'));
  ok('formula field: computed after the merge from the shown values, rounded, with a statement naming its inputs',by['ST-001'].chill===2.7&&by['ST-001'].claims.chill[0].formula.includes('{wind}')&&by['ST-001'].claims.chill[0].inputs.join()==='temp,wind');
  ok('formula field: blank when an input is blank',by['ST-003'].chill===null&&!by['ST-003'].claims.chill);
  ok('formula parser: precedence, power is right-associative, functions, unary minus',evalFormula(parseFormula('1 + 2 * 3 ^ 2 ^ 1 - -{a} / 2').ast,{a:4})===21&&evalFormula(parseFormula('max(1, {a}, round(2.345, 2))').ast,{a:-1})===2.35);

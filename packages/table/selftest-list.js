@@ -9,7 +9,7 @@ const path=require('path'),fs=require('fs'),os=require('os'),url=require('url');
 /** @type {any} */ var COLS;
 /** @type {any} */ var virtNow;
 const pw=require('playwright');
-const {build}=require('./build.js'),{validate}=require('../model/validate.js'),{merge}=/** @type {any} */ (require('../model/merge.js'));
+const {build}=require('./build.js'),{validate}=require('./validate.js'),{merge}=/** @type {any} */ (require('../multisource/merge.js'));
 let fails=0;const ok=(/** @type {string} */ name,/** @type {any} */ cond,info='')=>{console.log((cond?'PASS ':'FAIL ')+name+(info?'  ('+info+')':''));if(!cond)fails++};
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hdt-list-'));
 const cols=[{k:'name',l:'Name'},{k:'spots',l:'Spots',list:1,listMax:2},{k:'sellers',l:'Sellers',list:1,sel:1},{k:'n',l:'Count',n:1,int:1}];

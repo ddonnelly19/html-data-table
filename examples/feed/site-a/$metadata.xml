@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+ <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Core.V1.xml">
+  <edmx:Include Namespace="Org.OData.Core.V1" Alias="Core"/>
+ </edmx:Reference>
+ <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Measures.V1.xml">
+  <edmx:Include Namespace="Org.OData.Measures.V1" Alias="Measures"/>
+ </edmx:Reference>
+ <edmx:DataServices>
+  <Schema Namespace="SiteA" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+   <EntityType Name="Station">
+    <Key><PropertyRef Name="id"/></Key>
+    <Property Name="id" Type="Edm.String" Nullable="false"/>
+    <Property Name="name" Type="Edm.String"/>
+    <Property Name="elevation" Type="Edm.Int64"><Annotation Term="Measures.Unit" String="m"/></Property>
+    <Property Name="temp_mean" Type="Edm.Decimal"><Annotation Term="Measures.Unit" String="Cel"/><Annotation Term="Core.Description" String="climate.temp_mean"/></Property>
+    <Property Name="opened" Type="Edm.Date"/>
+    <Annotation Term="Core.Description" String="Rows of GET https://site-a.example/api/stations (items), from browser captures."/>
+   </EntityType>
+   <EntityContainer Name="Container">
+    <EntitySet Name="Stations" EntityType="SiteA.Station"/>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>
