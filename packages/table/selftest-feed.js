@@ -40,4 +40,6 @@ const v=fromFeed(b,{title:'T',cols:[{k:'the-id',l:'Key'},{k:'tags',column:false}
 ok('fromFeed: a view renames back to its keys, lays flags over and drops or adds columns',v.spec.cols.map((/** @type {any} */ c)=>c.k).join()==='the-id,w,extra,src'&&v.spec.cols[0].l==='Key'&&v.spec.config.idCols.join()==='the-id'&&v.rows[0]['the-id']==='a');
 ok('fromFeed: annotations become the provenance row fields',v.rows[0].claims.w[0].value===1.5&&v.rows[0].src[0].n==='S'&&v.rows[0].src[0].u==='https://s.example');
 ok('fromFeed: null becomes the table blank for its type',fromFeed(parseFeed(writeFeed([{set:'A',key:'id',fields:[{name:'id',type:'string'},{name:'n',type:'number'},{name:'s',type:'string'},{name:'l',type:'array'}],rows:[{id:'x',n:null,s:null,l:null}]}]))).rows.map(r=>JSON.stringify([r.n,r.s,r.l]))[0]==='[null,"—",[]]');
+{const m=/** @type {any} */ (fromFeed(readFeed(path.join(ex,'site-b'))).spec.meta);
+ ok('fromFeed: @hdt.fetch becomes meta.fetch, and its end date the data date; a relative PROV-O link is not carried into the page',m.fetch.agent.name==='crawler'&&m.asOf==='2026-12-03'&&m.sources.Stations==='2026-12-03'&&!m.provenance,JSON.stringify(m))}
 console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);

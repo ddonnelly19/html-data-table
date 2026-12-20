@@ -117,6 +117,31 @@ const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
  ok('spec default view: applies on a first open (here the saved snapshot rows are shown)',await s.p.evaluate(()=>/** @type {any} */ (window)._shown.length===0&&/** @type {any} */ (document.getElementById('count')).textContent.includes('of 2')));
  await s.ctx.close();
 
+ // a feed merge.js wrote, loaded live: rows keep their statements, sources, disagreements and status; the page links the PROV-O
+ {const {merge}=require('../multisource/merge.js'),{parseFeed}=require('../feed/feed.js'),{fromFeed}=require('./from-feed.js'),ex=path.join(__dirname,'..','..','examples','multisource');
+  const res=merge(JSON.parse(fs.readFileSync(path.join(ex,'datapackage.json'),'utf8')),{baseDir:ex}),fd=res.feed({provenance:'prov.jsonld'});
+  files['/mf/stations.json']=[fd.files['stations.json'],'application/json'];files['/mf/prov.jsonld']=[JSON.stringify(res.prov()),'application/ld+json'];
+  const pg=fromFeed(parseFeed(fd.files,'stations'),res.view);pg.spec.config.source={url:'/mf/stations.json',format:'odata'};
+  const mf=path.join(dir,'merged-live.html');fs.writeFileSync(mf,build(pg.spec,pg.rows.slice(0,1)));
+  s=await open(mf);await s.p.waitForSelector('#t tbody tr');
+  const got=await s.p.evaluate(()=>{const W=/** @type {any} */ (window),r=W.__HDT_ROWS.find((/** @type {any} */ x)=>x.id==='ST-001');
+    return{n:W.__HDT_ROWS.length,elev:r.claims.elev.length,refs:r.claims.name[0].refs.map((/** @type {any} */ x)=>x.source).join(),src:r.src.map((/** @type {any} */ x)=>x.id).join(),dis:!!(r.dis&&r.dis.elev),shown:r.disShown&&r.disShown.elev,status:r.status,note:r.note,chk:r.chk,
+      ids:W.__HDT_META.sourceIds&&W.__HDT_META.sourceIds['network-a'],prov:W.__HDT_META.provenance,link:/** @type {any} */ (document.querySelector('#fresh a.provlink')||{}).href||''}});
+  ok('live merged feed: every row loaded with its own statements (two for a disagreement, both sources on an agreed value)',got.n===res.rows.length&&got.elev===2&&got.refs==='network-a,network-b',JSON.stringify(got));
+  ok('live merged feed: sources, disagreement, shown source, status, note and last checked from the annotations',got.src==='network-a,network-b'&&got.dis&&got.shown==='Network A'&&/disagree/.test(got.status)&&/Disagree on/.test(got.note)&&got.chk==='2026-12-03',JSON.stringify(got));
+  ok('live merged feed: META from @hdt.meta, PROV-O link resolved against the feed URL and shown',got.ids==='Network A'&&/\/mf\/prov\.jsonld$/.test(got.prov)&&got.link===got.prov,JSON.stringify(got));
+  await s.p.evaluate(()=>/** @type {any} */ (window).openSrcView('ST-001'));
+  ok('live merged feed: Source values shows both networks for the row',await s.p.locator('#cmpm tbody').innerText({timeout:5000}).then(t=>/1,?200/.test(t)&&/1,?219/.test(t),()=>false));
+  ok('live merged feed: no page errors',!s.errs.length,s.errs.join('; '));
+  await s.ctx.close();
+  // a crawler feed with @hdt.fetch: the fetch record is shown beside the data date
+  files['/cf/Stations.json']=[fs.readFileSync(path.join(__dirname,'..','..','examples','feed','site-b','Stations.json'),'utf8'),'application/json'];
+  const cf=page('crawler-live',{url:'/cf/Stations.json',format:'odata',fields:{id:'/Id',kind:'/Name',mass:'/Elevation'}});
+  s=await open(cf);await s.p.waitForSelector('#t tbody tr');
+  const fr=await s.p.evaluate(()=>({t:/** @type {any} */ (document.querySelector('#fresh .fetchrec')||{}).textContent||'',p:/** @type {any} */ (window).__HDT_META.provenance||'',rows:/** @type {any} */ (window).__HDT_ROWS.length}));
+  ok('live crawler feed: "fetched by crawler 1.8.0 (GET …)" from @hdt.fetch, and its PROV-O link',fr.rows===3&&/fetched by crawler 1\.8\.0 \(GET \/odata\/Stations\)/.test(fr.t)&&/\/cf\/prov\.jsonld#fetch-Stations$/.test(fr.p),JSON.stringify(fr));
+  await s.ctx.close()}
+
  await browser.close();server.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -1051,6 +1051,10 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
  const age=Math.floor((Date.now()-new Date(META.asOf+"T12:00:00"))/864e5);const ago=age<=0?"today":age===1?"1 day ago":age+" days ago";
  el.className="fresh"+(age>90?" old":age>30?" aging":"");
  el.innerHTML=`Data as of <b>${fd(META.asOf)}</b> (${ago})${age>30?" · may be out of date":""} · fetched: `+Object.entries(META.sources).map(([k,v])=>`${esc(k)} ${fd(v)}`).join(" · ");
+ // a feed's fetch record (@hdt.fetch: who fetched it, how and when) and its PROV-O document (@hdt.provenance)
+ const F=META.fetch;if(F&&typeof F==="object"){const ag=F.agent&&F.agent.name?F.agent.name+(F.agent.version?" "+F.agent.version:""):"";
+  el.innerHTML+=` · <span class="fetchrec" title="${esc([F.method,(F.endpoints||[]).join(" "),F.startedAt&&("started "+F.startedAt),F.endedAt&&("ended "+F.endedAt),F.records!=null&&(F.records+" records"),F.note].filter(Boolean).join("\n"))}">fetched${ag?" by "+esc(ag):""}${F.method?" ("+esc(F.method)+")":""}</span>`}
+ if(typeof META.provenance==="string"&&(/^https?:/i.test(META.provenance)||!/^[a-z][a-z0-9+.-]*:/i.test(META.provenance)))el.innerHTML+=` · <a class="provlink" href="${esc(META.provenance)}" target="_blank" rel="noopener" title="Where every value came from, as W3C PROV-O (JSON-LD)">Provenance (PROV-O)</a>`;
  el.title="Last Checked (column, details panel) = the latest fetch date among the sources that row cites."})();
 // ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match | present}} and/or {tag | columns:[keys]} (only those columns; `preset` is the old name); optional id = legacy view-link key ----
 const TOGGLES=(CONFIG.toggles||[]).map(t=>t.tag==null&&t.preset!=null?Object.assign({},t,{tag:t.preset}):t).filter(t=>t.filter||t.columns&&t.columns.some(k=>COLBY[k])||SPEC_TAGS[t.tag]).map((t,i)=>{const o=Object.assign({},t,{i});
