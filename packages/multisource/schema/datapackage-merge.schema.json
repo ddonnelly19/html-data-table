@@ -15,13 +15,15 @@
      "agent": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "version": {"type": "string"}, "url": {"type": "string"}}},
      "method": {"type": "string"}, "arguments": {}, "endpoints": {"type": "array", "items": {"type": "string"}},
      "startedAt": {"type": "string", "format": "date-time"}, "endedAt": {"type": "string", "format": "date-time"},
-     "commit": {"type": "string"}, "records": {"type": "integer"}, "note": {"type": "string"}}},
+     "commit": {"type": "string"}, "records": {"type": "integer"}, "captures": {"type": "array", "items": {"type": "string"}, "description": "Capture files the rows were read from (names only)"}, "note": {"type": "string"}}},
+    "format": {"type": "string", "description": "For a source, \"odata\" reads path as an OData entity set (a feed, as the crawler writes it): rows from value and every @odata.nextLink page; $metadata fills in x-map.key, same-name fields, units, x-fetch and x-retrieved"},
+    "x-prov": {"type": "string", "description": "IRI of the PROV-O activity that fetched the source (a feed's @hdt.provenance), relative to the package"},
     "x-priority": {"type": "number", "description": "Source priority, lower wins (as in IRE reconciliation)"},
     "x-staleDays": {"type": "number", "description": "Values older than this before the as-of date lose to fresh ones"},
     "x-trust": {"type": "number", "minimum": 0, "maximum": 1, "description": "How much the source is trusted (the trust rule); decays with age when survivorship.decay is set"},
     "x-records": {"type": "string", "description": "JSON Pointer to the records in the file"},
     "x-missingValues": {"type": "array", "items": {"type": "string"}},
-    "x-map": {"type": "object", "required": ["key"], "properties": {
+    "x-map": {"type": "object", "description": "key is required unless the source is a feed (format odata)", "properties": {
      "key": {"$ref": "#/$defs/mapping"}, "recordId": {"$ref": "#/$defs/mapping"}, "link": {"$ref": "#/$defs/mapping"},
      "fields": {"type": "object", "additionalProperties": {"$ref": "#/$defs/mapping"}},
      "ignore": {"type": "array", "items": {"type": "string"}},

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+ <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Measures.V1.xml">
+  <edmx:Include Namespace="Org.OData.Measures.V1" Alias="Measures"/>
+ </edmx:Reference>
+ <edmx:DataServices>
+  <Schema Namespace="SiteB" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+   <EntityType Name="Station">
+    <Key><PropertyRef Name="Id"/></Key>
+    <Property Name="Id" Type="Edm.String" Nullable="false"/>
+    <Property Name="Name" Type="Edm.String"/>
+    <Property Name="Elevation" Type="Edm.Decimal"><Annotation Term="Measures.Unit" String="[ft_i]"/></Property>
+    <Property Name="TempMean" Type="Edm.Decimal"><Annotation Term="Measures.Unit" String="[degF]"/></Property>
+   </EntityType>
+   <EntityContainer Name="Container">
+    <EntitySet Name="Stations" EntityType="SiteB.Station"/>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>

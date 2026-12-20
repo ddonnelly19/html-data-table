@@ -1,21 +1,23 @@
 {
   "name": "html-data-table",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "private": true,
   "exports": {
-    "./merge.js": "./packages/model/merge.js",
-    "./validate.js": "./packages/model/validate.js",
-    "./schema-from.js": "./packages/model/schema-from.js",
-    "./odata.js": "./packages/model/odata.js",
+    "./merge.js": "./packages/multisource/merge.js",
+    "./manage.js": "./packages/multisource/manage.js",
+    "./odata.js": "./packages/multisource/odata.js",
+    "./feed.js": "./packages/feed/feed.js",
+    "./schema-from.js": "./packages/feed/schema-from.js",
     "./build.js": "./packages/table/build.js",
-    "./manage.js": "./packages/table/manage.js",
+    "./from-feed.js": "./packages/table/from-feed.js",
+    "./validate.js": "./packages/table/validate.js",
     "./package.json": "./package.json",
     "./extract.js": {
       "types": "./packages/extract/index.d.ts",
       "default": "./packages/extract/index.js"
     }
   },
-  "description": "Single-file HTML data table template, build script and self-test",
+  "description": "Single-file HTML data table: a table UI that reads a standard OData feed, a multi-source merge with provenance, and self-tests",
   "scripts": {
     "example": "node packages/table/build.js examples/planets/spec.json examples/planets/data.json examples/planets/planets.html",
     "example:multisource": "node merge.js examples/multisource/datapackage.json examples/multisource/stations.html --manage examples/multisource/manage.html",
@@ -23,7 +25,8 @@
     "test": "node scripts/test.js",
     "test:ci": "node scripts/test.js --shots shots",
     "test:browsers": "node scripts/test.js",
-    "screenshots": "npm run example && node packages/table/selftest.js examples/planets/planets.html --shots docs/screenshots"
+    "screenshots": "npm run example && node packages/table/selftest.js examples/planets/planets.html --shots docs/screenshots",
+    "example:feed": "node merge.js examples/feed/datapackage.json examples/feed/stations.html --odata examples/feed/out"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

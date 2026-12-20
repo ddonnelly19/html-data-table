@@ -41,10 +41,11 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 **How it all fits:** [docs/how-it-works.md](docs/how-it-works.md) has the diagrams (pipeline, merge, provenance, extract cache, browser).
 
 ## Layout
-- `packages/model/`: the data model. Source mapping and merge with survivorship and provenance (`merge.js`), validation (`validate.js`), schema import from OData and CAP CDS (`schema-from.js`) and the JSON schemas. It has no UI code and does not depend on `table`. See [docs/data-model.md](docs/data-model.md).
-- `packages/table/`: the table UI. The template, `build.js` (spec and rows into one page), `manage.js` (data management page) and the browser self-tests. It uses `model` only for `validate`.
+- `packages/feed/`: the source contract. The table reads data as an OData v4 feed (`$metadata` plus `<Set>.json`), the form the crawler's `openapi --feed` writes. `feed.js` reads and writes feeds, with provenance as `hdt` instance annotations. `schema-from.js` turns OData or CAP CDS models into Table Schema fields, and `mapping.js` handles field mapping and units. See [docs/source-contract.md](docs/source-contract.md).
+- `packages/multisource/`: the multi-source data model. It merges sources (files, snapshots or feeds) with survivorship and per-value provenance (`merge.js`), and writes PROV-O, the merged feed (`odata.js`), the data management page (`manage.js`) and the JSON schemas. It has no table code. See [docs/data-model.md](docs/data-model.md).
+- `packages/table/`: the table UI. It holds the template, `build.js` (a feed, or a spec and rows, into one page), `from-feed.js` (feed to columns and rows), `validate.js` and the browser self-tests. It uses only `feed`.
 - `packages/extract/`: the extract step. `save()` writes each source as a snapshot file and records how it was fetched (`x-fetch`) in the Data Package, plus `get`, `pool` and `importFrom` helpers. Source-specific fetchers stay in the project that owns the table. See [packages/extract/README.md](packages/extract/README.md).
-- Root: the `merge.js` command (runs `model` and then `table`), the skill and plugin files, `examples/`, `docs/` and CI.
+- Root: the `merge.js` command (runs `multisource`, then builds the table from the merged feed), the skill and plugin files, `examples/`, `docs/` and CI.
 
 ## Use
 ```sh
@@ -57,7 +58,7 @@ GitHub Actions runs `npm run test:ci` on every push and pull request and uploads
 `spec.json` holds the title, subtitle, notes, `config` and `cols`; `data.json` is a list of row objects. Field reference: [`reference/columns.md`](reference/columns.md) and [`reference/config.md`](reference/config.md); every feature: [`reference/features.md`](reference/features.md).
 
 ## As a Claude Code plugin
-The repo is its own plugin marketplace, so the skill installs straight from GitHub, with the table package (`packages/table/`: `template.html`, `build.js` and the self-tests) and the data model package (`packages/model/`):
+The repo is its own plugin marketplace, so the skill installs straight from GitHub, with the table package (`packages/table/`: `template.html`, `build.js` and the self-tests) the source contract (`packages/feed/`) and the multi-source package (`packages/multisource/`):
 ```
 /plugin marketplace add ddonnelly19/html-data-table
 /plugin install html-data-table@html-data-table

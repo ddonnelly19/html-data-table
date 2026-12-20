@@ -1,8 +1,0 @@
-{
-  "name": "@hdt/model",
-  "version": "1.17.0",
-  "private": true,
-  "description": "Data model: source mapping, merge with survivorship and provenance, validation, schema import",
-  "main": "merge.js",
-  "license": "MIT"
-}

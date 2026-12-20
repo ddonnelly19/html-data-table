@@ -1,0 +1,14 @@
+{
+ "$schema": "https://datapackage.org/profiles/2.0/datapackage.json",
+ "name": "feed-stations",
+ "title": "Weather stations from two crawler feeds",
+ "resources": [
+  {"name": "site-a", "title": "Site A", "format": "odata", "path": "site-a/Stations.json", "x-retrieved": "2026-12-01", "x-priority": 10,
+   "sources": [{"title": "Site A", "path": "https://site-a.example/api/stations"}]},
+  {"name": "site-b", "title": "Site B", "format": "odata", "path": "site-b/Stations.json", "x-priority": 20,
+   "sources": [{"title": "Site B", "path": "https://site-b.example/odata/Stations"}]},
+  {"name": "stations", "title": "Weather stations (two feeds merged)", "path": "stations.json",
+   "x-merge": {"from": ["site-a", "site-b"], "status": {"field": "status"}},
+   "x-table": {"subtitle": "{count} stations from two OData feeds: fields, key and units come from each feed's $metadata", "config": {"rowNoun": "stations"}}}
+ ]
+}

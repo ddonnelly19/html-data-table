@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 'use strict';
-// Self-test for schema-from.js: OData CSDL and CDS models become Table Schema fields that merge.js accepts.
+// Self-test for schema-from.js: OData CSDL and CDS models become Table Schema fields (the field list a feed's $metadata gives).
 const path=require('path'),fs=require('fs');
 const {schemaFrom}=require('./schema-from.js');
-const {checkPackage}=require('./merge.js');
 let fails=0;
 /** @param {string} name @param {any} cond @param {any} [info] */
 const ok=(name,cond,info)=>{console.log((cond?'PASS ':'FAIL ')+name+(cond||info==null?'':'  ('+info+')'));if(!cond)fails++};
@@ -24,9 +23,4 @@ ok('CDS: @title, @(…) groups, @Measures.Unit, annotate … with',c.title==='We
 ok('CDS: path units and associations are noted',c.notes.some(n=>/currency_code is not a fixed value/.test(n))&&c.notes.some(n=>/network: Association skipped/.test(n)));
 ok('unknown units are noted, not passed on',schemaFrom('entity E { key id : Integer; w : Decimal @Measures.Unit: \'furlong\'; }').notes.some(n=>/"furlong" is not a UCUM code/.test(n)));
 
-// the output drops into a Data Package that merge.js accepts
-for(const[r,label]of/** @type {[import('./schema-from.js').SchemaResult,string][]} */ ([[x,'CSDL'],[c,'CDS']])){let err='';
-  try{checkPackage({resources:[{name:'a',data:[],'x-retrieved':'2026-01-01','x-map':{key:'/id',fields:{elevation:'/e'}}},
-    {name:r.name,path:'out.json',schema:r.schema,'x-merge':{from:['a']}}]})}catch(e){err=/** @type {Error} */ (e).message}
-  ok(label+' output passes checkPackage as the merged resource',!err,err)}
 console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);

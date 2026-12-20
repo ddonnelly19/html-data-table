@@ -24,7 +24,7 @@ What no standard covers is an extension property with an `x-` prefix, which the 
 |---|---|---|---|
 | SAP CAP CDS (CDL) | Typed entities, associations, `@annotations` | Its own language and compiler; no mapping or merging | Read by `schema-from.js` into Table Schema fields |
 | OData v4 CSDL / `$metadata` | Standard metadata and vocabularies (Common, UI; Measures uses UCUM) | Verbose; nothing about merging sources | Read by `schema-from.js` into Table Schema fields |
-| JSON Schema | Validates any JSON document | No tables, keys or units | Used for the file format (`packages/model/schema/`) |
+| JSON Schema | Validates any JSON document | No tables, keys or units | Used for the file format (`packages/multisource/schema/`) |
 | Frictionless Data Package + Table Schema | Tables, keys, missing values, several resources with sources and licenses, extensible | No mapping or merging | **Chosen** for the package and fields |
 | Wikidata statements | Several values per property, ranked, each with references (stated in, retrieved) | A data model, not a file format | **Chosen** for per-value provenance |
 | W3C PROV-O | The standard provenance vocabulary | Verbose inside a page | **Chosen** for the export |
@@ -97,7 +97,7 @@ A string is short for `{"from": pointer}`. Steps run in this order:
 Text such as `"2,198lb"` or `"997 kg"` parses as a number.
 
 ### Fields from an existing model
-`node packages/model/schema-from.js model.xml|model.cds [EntityName] > schema.json` writes `{name, title, description, schema: {fields, primaryKey}}` for the merged resource from:
+`node packages/feed/schema-from.js model.xml|model.cds [EntityName] > schema.json` writes `{name, title, description, schema: {fields, primaryKey}}` for the merged resource from:
 - **OData v4 CSDL** (`$metadata` XML): `EntityType` properties and `Key`; Edm types (`Int*` → integer, `Decimal`/`Double` → number, `Date` → date, `Collection(…)` → array, others → string); inline and out-of-line (`<Annotations Target>`) annotations, through vocabulary aliases: `Org.OData.Measures.V1.Unit` → `unit`, `com.sap.vocabularies.Common.v1.Label` → `title`, `Org.OData.Core.V1.Description` → `description`.
 - **SAP CAP CDS** (CDL): `entity` elements and `key`; CDS types (`String(n)`, `Decimal(p,s)`, `many …`); `@title`, `@description`, `@Common.Label`, `@Core.Description`, `@Measures.Unit`, also in `@( … )` groups and `annotate <Entity> with { … }`.
 
@@ -213,7 +213,8 @@ A table of one CI's per-source values and the reconciled value can be built from
 `node merge.js datapackage.json [out.html] --odata DIR` publishes the sources and the merged table as static OData v4 files, so OData clients (Excel, Power BI, SAP tools, scripts) can read them:
 
 - `DIR/$metadata`: one CSDL document with an entity type and entity set per source and one for the merged table. Table Schema types become Edm types (`string` → `Edm.String`, `integer` → `Edm.Int64`, `number` → `Edm.Decimal`, `boolean` → `Edm.Boolean`, `date` → `Edm.Date`, `datetime` → `Edm.DateTimeOffset`, `array` → `Collection(Edm.String)`); the primary key is the `Key`, titles are `Common.Label`, descriptions `Core.Description` and UCUM units `Measures.Unit`. It is the reverse of `schema-from.js`, which reads the same fields back.
-- `DIR/<set>.json`: `{"@odata.context": "$metadata#<set>", "value": [...]}`. A source's set holds the values it gave, after mapping and unit conversion, keyed by the merged key (`<field>@hdt.deprecated` marks a deprecated one). The merged set holds the shown values, with `@hdt.sources`, `@hdt.checked` and `<field>@hdt.disagree` as instance annotations.
+- `DIR/<set>.json`: `{"@odata.context": "$metadata#<set>", "value": [...]}`. A source's set holds the values it gave, after mapping and unit conversion, keyed by the merged key (`<field>@hdt.deprecated` marks a deprecated one). The merged set holds the shown values and the status field, with every value's statements (`<field>@hdt.claims`), `@hdt.sources`, `@hdt.checked`, `<field>@hdt.disagree`, `@hdt.disagreeShown` and `@hdt.statusNote` as instance annotations, and `@hdt.meta` and `@hdt.provenance` on the set. This is the feed the table is built from (`merge.js` does that in memory), so it is the [source contract](source-contract.md) with provenance.
 - `DIR/index.json`: the service document.
+- `DIR/prov.jsonld`: the PROV-O export (or wherever `--prov` says), linked from the merged set's `@hdt.provenance`.
 
 Names that are not OData identifiers have other characters turned into `_` (`network-a` → `network_a`). Static files take no query options (`$filter`, `$top`, `$orderby`): a client reads the whole set.

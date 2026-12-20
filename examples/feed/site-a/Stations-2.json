@@ -1,0 +1,6 @@
+{
+ "@odata.context": "$metadata#Stations",
+ "value": [
+  {"id": "ST-003", "name": "Pine Valley", "elevation": 640, "temp_mean": 8.9, "opened": "2011-09-30"}
+ ]
+}

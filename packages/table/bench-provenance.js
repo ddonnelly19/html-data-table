@@ -9,7 +9,7 @@
 // Each browser opens the page twice: as built (rows carry claims), and without claims (mapRows called without provenance;
 // with --page, every row's claims deleted after load, so load time is the same in both).
 const path=require('path'),fs=require('fs'),os=require('os'),http=require('http');
-const M=require('../model/mapping.js');
+const M=require('../feed/mapping.js');
 const {build}=require('./build.js');
 /** @param {string} n @param {string} d */
 const arg=(n,d)=>{const i=process.argv.indexOf('--'+n);return i>0?process.argv[i+1]:d};

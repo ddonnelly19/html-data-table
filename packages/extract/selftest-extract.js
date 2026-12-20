@@ -1,7 +1,7 @@
 // Tests the extract step: snapshot file, x-fetch in the package, retries, pool, --from, the command line, and that merge.js reads the result.
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const { createExtractor, get, pool, importFrom } = require('./index.js');
-const { merge } = require('../model/merge.js');
+const { merge } = require('../multisource/merge.js');
 let bad = 0;
 /** @param {any} c @param {string} m @param {any} [x] */
 const ok = (c, m, x) => { console.log((c ? 'PASS ' : 'FAIL ') + m + (c || x === undefined ? '' : '  ' + JSON.stringify(x))); if (!c) bad++ };

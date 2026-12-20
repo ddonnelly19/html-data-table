@@ -182,7 +182,7 @@ function createExtractor(opts = {}) {
   async function odataSpec(url, o = {}) {
     const meta = /\$metadata$/.test(url) ? url : url.replace(/\/+$/, '') + '/$metadata';
     const xml = await cached(o.source || 'odata', meta, () => netGet(meta, 'text', { headers: { Accept: 'application/xml', ...o.headers } }));
-    return require('../model/schema-from.js').schemaFrom(xml, { format: 'csdl', entity: o.entity });
+    return require('../feed/schema-from.js').schemaFrom(xml, { format: 'csdl', entity: o.entity });
   }
 
   /**

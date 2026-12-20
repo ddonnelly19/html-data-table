@@ -31,7 +31,7 @@ ok('only the template closes the script',html.split('</script>').length===2);
   ok('columnar rows round-trip',JSON.stringify(back.map(r=>Object.fromEntries(Object.entries(r).sort())))===JSON.stringify(rows.map(r=>Object.fromEntries(Object.entries(r).sort())))&&!!/** @type {any} */ (c.c[0]).d,JSON.stringify(c))}
  ok('the value is shown as text',(await page.locator('tbody').first().innerText()).includes('__NOTES__ $& $1'));
  // build.js --init drafts a spec from the rows: flags guessed from the values, a unique identity column, and the draft builds as is
- {const {draftSpec}=require('./init.js');const {validate:checkSpec}=require('../model/validate.js');const ex=path.join(__dirname,'..','..','examples');
+ {const {draftSpec}=require('./init.js');const {validate:checkSpec}=require('./validate.js');const ex=path.join(__dirname,'..','..','examples');
   const rows=JSON.parse(fs.readFileSync(path.join(ex,'planets','data.json'),'utf8')),{spec}=draftSpec(rows,{name:'planets'}),by=Object.fromEntries(spec.cols.map((/** @type {any} */ c)=>[c.k,c]));
   ok('--init: planets draft guesses columns and validates',spec.config.idCols.join()==='name'&&by.type.sel&&by.dia.n&&by.dia.int&&by.grav.n&&!by.grav.int&&by.src.src&&!checkSpec(spec,rows).errors.length,JSON.stringify(spec.cols.map((/** @type {any} */ c)=>c.k+':'+Object.keys(c).filter(x=>!['k','l'].includes(x)).join('+'))));
   const mixed=[{id:'a',when:'2026-01-02',ok:'yes',tags:['x','y'],year:1999,note_text:'x'.repeat(200),price:12.5},{id:'b',when:'2026-02-03',ok:'no',tags:[],year:2005,note_text:'—',price:null}];
@@ -40,7 +40,7 @@ ok('only the template closes the script',html.split('</script>').length===2);
   const out=cp.execFileSync(process.execPath,[path.join(__dirname,'build.js'),'--init',path.join(ex,'planets','data.json')],{stdio:['ignore','pipe','pipe']}).toString();
   ok('--init: the command prints the draft as JSON',JSON.parse(out).config.idCols[0]==='name')}
  // date columns: build.js refuses a value that is not an ISO date; merge.js marks date and datetime fields as date columns
- {const {validate}=require('../model/validate.js');const sp={title:'D',config:{key:'d',idCols:['id']},cols:[{k:'id',l:'Id'},{k:'when',l:'When',date:1}]};
+ {const {validate}=require('./validate.js');const sp={title:'D',config:{key:'d',idCols:['id']},cols:[{k:'id',l:'Id'},{k:'when',l:'When',date:1}]};
   const bad=validate(sp,[{id:'a',when:'03/04/2026'}]).errors,good=validate(sp,[{id:'a',when:'2026-03-04'},{id:'b',when:'2026-03'},{id:'c',when:'2026-03-04T10:00:00Z'},{id:'d',when:null},{id:'e',when:'—'}]).errors;
   ok('date column: ISO dates pass validation, other text does not',bad.length===1&&/ISO date/.test(bad[0])&&!good.length,JSON.stringify([bad,good]))}
  // locale: de-DE groups with "." and decimals with ",", money as a currency code, and number filters read that locale's separators
