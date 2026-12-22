@@ -2,6 +2,13 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.20.0 (2026-12-22)
+
+### Added
+- Live rows from many files. `config.source.manifest` (instead of `url`) is a JSON list of files; the page fetches each one (`concurrency`, default 12; one retry; progress in the banner), reads it, and joins the records. `source.transform` names a function in `window.HDT_TRANSFORM` that turns one file into records, for data a JSON Pointer cannot map (a page script added with `build.js --script file.js` or the `scripts` option of `build()`). `source.onError: "skip"` shows the files that loaded and warns about the rest; the default still refuses the load and shows the saved copy.
+- `source.provenance: false` skips the per-value statements on live rows (less memory and time for large single-source tables).
+- `{count}` in the subtitle follows the loaded row count on a page with `config.source` (it showed the saved copy's count).
+
 ## 1.19.0 (2026-12-20)
 
 ### Added
