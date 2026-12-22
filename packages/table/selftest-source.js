@@ -25,8 +25,9 @@ const cols=[{k:'id',l:'Id'},{k:'kind',l:'Kind',sel:1},{k:'mass',l:'Mass',n:1,int
 const snapshot=[{id:'old1',kind:'Old',mass:1},{id:'old2',kind:'Old',mass:2}];
 /** @param {string} name @param {any} source @param {Record<string, any>} [extra] */
 /** @param {string} name @param {any} source @param {Record<string, any>} [extra] */
-const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
-  fs.writeFileSync(f,build({title:name,notes:'',config:Object.assign({key:name,idCols:['id'],source},extra),cols,meta:{asOf:'2026-01-01',sources:{}}},snapshot));return f};
+const page=(name,source,extra={},scripts=/** @type {string[]} */ ([]),subtitle='')=>{const f=path.join(dir,name+'.html');
+  fs.writeFileSync(f,build({title:name,subtitle,notes:'',config:Object.assign({key:name,idCols:['id'],source},extra),cols,meta:{asOf:'2026-01-01',sources:{}}},snapshot,undefined,{scripts}));return f};
+let hits=0;
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',()=>r(undefined)));const base='http://127.0.0.1:'+/** @type {import('net').AddressInfo} */ (server.address()).port;
  const browser=await pw[/** @type {'chromium'} */ (process.env.HDT_BROWSER||'chromium')].launch();
@@ -37,6 +38,7 @@ const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
  server.removeAllListeners('request');
  server.on('request',(/** @type {import('http').IncomingMessage} */ req,/** @type {import('http').ServerResponse} */ res)=>{const u=/** @type {string} */ (req.url).split(/[?#]/)[0];
    if(u.startsWith('/__page/')){const f=path.join(dir,decodeURIComponent(u.slice(8)));res.writeHead(200,{'content-type':'text/html'});res.end(fs.readFileSync(f));return}
+   if(u==='/m/flaky.json'&&hits++===0){res.writeHead(500);res.end('first call fails');return}  // succeeds on the retry
    const f=files[u];if(!f){res.writeHead(404);res.end('nope');return}res.writeHead(200,{'content-type':f[1]});res.end(f[0])});
  /** @param {import('playwright').Page} p */
  const rowsOf=p=>p.evaluate(()=>/** @type {any} */ (window)._shown.map((/** @type {any} */ d)=>d.id).join());
@@ -141,6 +143,44 @@ const page=(name,source,extra={})=>{const f=path.join(dir,name+'.html');
   const fr=await s.p.evaluate(()=>({t:/** @type {any} */ (document.querySelector('#fresh .fetchrec')||{}).textContent||'',p:/** @type {any} */ (window).__HDT_META.provenance||'',rows:/** @type {any} */ (window).__HDT_ROWS.length}));
   ok('live crawler feed: "fetched by crawler 1.8.0 (GET …)" from @hdt.fetch, and its PROV-O link',fr.rows===3&&/fetched by crawler 1\.8\.0 \(GET \/odata\/Stations\)/.test(fr.t)&&/\/cf\/prov\.jsonld#fetch-Stations$/.test(fr.p),JSON.stringify(fr));
   await s.ctx.close()}
+
+ // manifest: a list of files, each read on its own, joined into one set; a page script turns each file into records
+ files['/m/list.json']=[JSON.stringify(['one.json','two.json','flaky.json']),'application/json'];
+ files['/m/list-files.json']=[JSON.stringify({files:['one.json','two.json']}),'application/json'];
+ files['/m/list-bad.json']=[JSON.stringify(['one.json','gone.json']),'application/json'];
+ files['/m/list-empty.json']=[JSON.stringify([]),'application/json'];
+ files['/m/one.json']=[JSON.stringify({name:'one',things:[{n:'p',w:'5'},{n:'q',w:'6'}]}),'application/json'];
+ files['/m/two.json']=[JSON.stringify({name:'two',things:[{n:'r',w:'7'}]}),'application/json'];
+ files['/m/flaky.json']=[JSON.stringify({name:'flaky',things:[{n:'s',w:'8'}]}),'application/json'];
+ files['/m/plain-a.json']=[JSON.stringify([{id:'x1',kind:'A',mass:'1'}]),'application/json'];
+ files['/m/plain-b.json']=[JSON.stringify([{id:'x2',kind:'B',mass:'2'}]),'application/json'];
+ files['/m/plain.json']=[JSON.stringify(['plain-a.json','plain-b.json']),'application/json'];
+ const tx=`HDT_TRANSFORM.things=(d,{file})=>d.things.map(t=>({id:d.name+':'+t.n,kind:file,mass:t.w}));`;
+ f=page('manifest',{manifest:'/m/list.json',base:'/m/',transform:'things',provenance:false},{},[tx],'{count} things');
+ s=await open(f);await s.p.waitForSelector('#t tbody tr');
+ ok('manifest: every file is read (one failed once and was retried), joined in manifest order',await s.p.evaluate(()=>/** @type {any} */ (window).__HDT_ROWS.map((/** @type {any} */ r)=>r.id).join())==='one:p,one:q,two:r,flaky:s');
+ ok('manifest: the transform got the file name; numbers read',await s.p.evaluate(()=>{const d=/** @type {any} */ (window).__HDT_ROWS;return d[0].kind==='one.json'&&d[3].mass===8&&/** @type {any} */ (window).__HDT_LOAD.pages===3}));
+ ok('manifest: provenance false leaves the rows without statements',await s.p.evaluate(()=>/** @type {any} */ (window).__HDT_ROWS.every((/** @type {any} */ r)=>!r.claims)));
+ ok('manifest: {count} in the subtitle shows the loaded count, not the saved copy',await s.p.evaluate(()=>/** @type {any} */ (document.querySelector('.hdt-count')).textContent==='4'));
+ ok('manifest: no banner, no page errors',await s.p.locator('#hdt-load').count()===0&&s.errs.length===0,s.errs.join('; '));await s.ctx.close();
+ // a manifest {files: [...]} and no transform: each file is a list of records; default provenance keeps the statements
+ f=page('manifest-plain',{manifest:'/m/plain.json',base:'/m/'});s=await open(f);await s.p.waitForSelector('#t tbody tr');
+ ok('manifest: no transform reads each file as records; statements kept by default',await rowsOf(s.p)==='x1,x2'&&await s.p.evaluate(()=>/** @type {any} */ (window).__HDT_ROWS.every((/** @type {any} */ r)=>!!r.claims)),await rowsOf(s.p));await s.ctx.close();
+ f=page('manifest-obj',{manifest:'/m/list-files.json',base:'/m/',transform:'things'},{},[tx]);s=await open(f);await s.p.waitForSelector('#t tbody tr');
+ ok('manifest: {files: [...]} is accepted',await rowsOf(s.p)==='one:p,one:q,two:r',await rowsOf(s.p));await s.ctx.close();
+ // one file missing: fail (default) keeps the saved copy; skip shows the rest with a warning
+ f=page('manifest-fail',{manifest:'/m/list-bad.json',base:'/m/',transform:'things'},{},[tx]);s=await open(f);await s.p.waitForSelector('#t tbody tr');
+ ok('manifest: a failed file fails the load by default, naming the file; saved copy shown',await rowsOf(s.p)==='old1,old2'&&/gone\.json: HTTP 404/.test(await s.p.locator('#hdt-load').innerText()),await s.p.locator('#hdt-load').innerText());await s.ctx.close();
+ f=page('manifest-skip',{manifest:'/m/list-bad.json',base:'/m/',transform:'things',onError:'skip'},{},[tx]);s=await open(f);await s.p.waitForSelector('#t tbody tr');
+ ok('manifest: onError skip shows the files that loaded and warns about the rest',await rowsOf(s.p)==='one:p,one:q'&&/1 of 2 files could not be loaded \(gone\.json\)/.test(await s.p.locator('#hdt-load').innerText()),await s.p.locator('#hdt-load').innerText());await s.ctx.close();
+ f=page('manifest-empty',{manifest:'/m/list-empty.json'});s=await open(f);await s.p.waitForSelector('#t tbody tr');
+ ok('manifest: an empty list falls back to the saved copy with a message',await rowsOf(s.p)==='old1,old2'&&/lists no files/.test(await s.p.locator('#hdt-load').innerText()));await s.ctx.close();
+ f=page('manifest-notx',{manifest:'/m/list.json',base:'/m/',transform:'nothere'});s=await open(f);await s.p.waitForSelector('#t tbody tr');
+ ok('manifest: an unregistered transform is reported',/not registered/.test(await s.p.locator('#hdt-load').innerText()));await s.ctx.close();
+ msg='';process.exit=()=>{throw new Error('exit')};console.error=m=>{msg+=m};
+ for(const bad of[{url:'/a',manifest:'/b'},{manifest:'/b',concurrency:0,onError:'x',transform:'a b'},{url:'/a',transform:'t'},{url:'/a',provenance:'no'}])try{page('bad2',bad)}catch(e){}
+ console.error=ce;process.exit=die;
+ ok('validation: url and manifest together, manifest-only keys without a manifest, bad concurrency, onError, transform and provenance are refused',/not both/.test(msg)&&/concurrency/.test(msg)&&/onError/.test(msg)&&/transform: must be/.test(msg)&&/only with a manifest/.test(msg)&&/provenance/.test(msg),msg.replace(/\s+/g,' ').slice(0,300));
 
  await browser.close();server.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);

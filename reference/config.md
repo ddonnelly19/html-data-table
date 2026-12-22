@@ -34,6 +34,14 @@
 ## Live rows: `source`
 `{url, format?, records?, fields?, missing?, lookups?, credentials?, name?, dialect?, maxPages?}` makes the page fetch rows when it opens. See the Live rows item in [features.md](features.md) for formats (JSON, NDJSON, CSV/TSV with a `dialect`, OData with paging). An OData feed's `hdt` provenance annotations (statements, sources, disagreements, fetch record, PROV-O link) are kept: see [docs/source-contract.md](../docs/source-contract.md).
 
+**Many files: `manifest`.** Give `manifest` instead of `url` when the rows are spread over many files, such as one definition per file: `{manifest, base?, transform?, concurrency?, onError?, provenance?, format?, records?, fields?, ...}`.
+- `manifest` is a JSON list of file names (`["a.json", "b.json"]` or `{"files": [...]}`), which can itself be generated at deploy time. Names are read against `base`, which is read against the manifest's URL (default: the folder of the manifest).
+- Each file is fetched on its own (`concurrency` at a time, default 12, one retry each), read by `format` or its extension, and turned into records by `transform` if set, else by `records` (a JSON Pointer to the list in each file; the whole file if empty). The records of all files are joined in manifest order, then mapped by `fields` like a single source. The banner shows progress ("120 of 344").
+- `transform` names a function on `window.HDT_TRANSFORM`: `(data, {url, file}) => records`, which may return a Promise. Register it in a script that `build.js --script file.js` (repeatable) or `build(spec, rows, tpl, {scripts: [text]})` puts in the page before the loader. Use it when a file's rows need code, not a pointer.
+- `onError`: `"fail"` (default) refuses the whole load if a file still fails after its retry and shows the saved copy, naming the file; `"skip"` shows the files that loaded and warns which did not.
+- `provenance: false` (also valid with `url`) leaves out the per-value statements (`claims`) that a live row otherwise carries. Use it for a large table whose values are all from one source, to save memory and time.
+- `{count}` in the subtitle is replaced with the loaded row count when the page has `source` (the built-in rows' count until then).
+
 ## Quick-filter toggles: `toggles`
 A list of toolbar checkboxes:
 - `{label, tip?, filter: {col, match | present: true}}` ticks every value of that choice column matching the regex, or every value that is not empty (`present`; on a `bool` column, Yes only), as a normal column filter, so it is part of view links.
