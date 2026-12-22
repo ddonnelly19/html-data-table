@@ -40,6 +40,8 @@
 - `transform` names a function on `window.HDT_TRANSFORM`: `(data, {url, file}) => records`, which may return a Promise. Register it in a script that `build.js --script file.js` (repeatable) or `build(spec, rows, tpl, {scripts: [text]})` puts in the page before the loader. Use it when a file's rows need code, not a pointer.
 - `onError`: `"fail"` (default) refuses the whole load if a file still fails after its retry and shows the saved copy, naming the file; `"skip"` shows the files that loaded and warns which did not.
 - `provenance: false` (also valid with `url`) leaves out the per-value statements (`claims`) that a live row otherwise carries. Use it for a large table whose values are all from one source, to save memory and time.
+- `cache` (also valid with `url`): the fetch cache mode for every request, one of `default`, `no-store`, `reload`, `no-cache`, `force-cache`. The default is `no-store` (always fetch). Use `default` for many static files: repeat opens reuse the browser's copy while the server allows it (GitHub Pages: 10 minutes), then revalidate.
+- A column's `link` key (`link: "url"`) is read from each record like a column: the property of the same name, or `fields.url`.
 - `{count}` in the subtitle is replaced with the loaded row count when the page has `source` (the built-in rows' count until then).
 
 ## Quick-filter toggles: `toggles`

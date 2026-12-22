@@ -17,7 +17,7 @@
     W.__HDT_LOAD={url,ok:false,error:msg};
     banner("Could not load the data from "+url+" ("+msg+"). "+(C.snapshot?"Showing the copy saved in this page.":"This page has no saved copy."),"error");start()};
   banner("Loading the data from "+url+" …","loading");
-  const get=(/** @type {string} */ u)=>fetch(u,{credentials:S.credentials||"same-origin",cache:"no-store"}).then(res=>{
+  const get=(/** @type {string} */ u)=>fetch(u,{credentials:S.credentials||"same-origin",cache:S.cache||"no-store"}).then(res=>{
     if(!res.ok)throw new Error("HTTP "+res.status);
     return res.text().then(text=>({text,res}))});
   // OData v4 (format "odata", or JSON with @odata.context / @odata.nextLink): read "value" and follow @odata.nextLink up to maxPages
