@@ -177,10 +177,17 @@ let hits=0;
  ok('manifest: an empty list falls back to the saved copy with a message',await rowsOf(s.p)==='old1,old2'&&/lists no files/.test(await s.p.locator('#hdt-load').innerText()));await s.ctx.close();
  f=page('manifest-notx',{manifest:'/m/list.json',base:'/m/',transform:'nothere'});s=await open(f);await s.p.waitForSelector('#t tbody tr');
  ok('manifest: an unregistered transform is reported',/not registered/.test(await s.p.locator('#hdt-load').innerText()));await s.ctx.close();
+ // a column's link target is a row key that is not a column: live rows keep it, so the value is a link; source.cache reaches fetch
+ files['/m/link.json']=[JSON.stringify([{id:'l1',kind:'K',mass:'3',href:'https://example.org/l1'}]),'application/json'];
+ {const lf=path.join(dir,'link.html');
+  fs.writeFileSync(lf,build({title:'link',notes:'',config:{key:'link',idCols:['id'],source:{url:'/m/link.json',cache:'default'}},cols:cols.map(c=>c.k==='id'?Object.assign({link:'href'},c):c),meta:{asOf:'2026-01-01',sources:{}}},snapshot));
+  s=await open(lf);await s.p.waitForSelector('#t tbody tr');
+  ok('link: a column link target is kept on live rows and the value is a link',await s.p.evaluate(()=>/** @type {any} */ (window).__HDT_ROWS[0].href==='https://example.org/l1')&&await s.p.locator('#t tbody tr:first-child a[href="https://example.org/l1"]').count()===1);
+  await s.ctx.close()}
  msg='';process.exit=()=>{throw new Error('exit')};console.error=m=>{msg+=m};
- for(const bad of[{url:'/a',manifest:'/b'},{manifest:'/b',concurrency:0,onError:'x',transform:'a b'},{url:'/a',transform:'t'},{url:'/a',provenance:'no'}])try{page('bad2',bad)}catch(e){}
+ for(const bad of[{url:'/a',cache:'always'},{url:'/a',manifest:'/b'},{manifest:'/b',concurrency:0,onError:'x',transform:'a b'},{url:'/a',transform:'t'},{url:'/a',provenance:'no'}])try{page('bad2',bad)}catch(e){}
  console.error=ce;process.exit=die;
- ok('validation: url and manifest together, manifest-only keys without a manifest, bad concurrency, onError, transform and provenance are refused',/not both/.test(msg)&&/concurrency/.test(msg)&&/onError/.test(msg)&&/transform: must be/.test(msg)&&/only with a manifest/.test(msg)&&/provenance/.test(msg),msg.replace(/\s+/g,' ').slice(0,300));
+ ok('validation: url and manifest together, manifest-only keys without a manifest, bad concurrency, onError, transform and provenance are refused',/not both/.test(msg)&&/cache: must be/.test(msg)&&/concurrency/.test(msg)&&/onError/.test(msg)&&/transform: must be/.test(msg)&&/only with a manifest/.test(msg)&&/provenance/.test(msg),msg.replace(/\s+/g,' ').slice(0,300));
 
  await browser.close();server.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);

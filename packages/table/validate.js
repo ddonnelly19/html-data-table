@@ -69,6 +69,7 @@ function validate(spec,rows){
           if(s.transform!=null&&!(isStr(s.transform)&&/^[A-Za-z_$][\w$]*$/.test(s.transform)))E.push('config.source.transform: must be the name of a function in window.HDT_TRANSFORM');
           if(s.concurrency!=null&&!(Number.isInteger(s.concurrency)&&s.concurrency>0&&s.concurrency<=64))E.push('config.source.concurrency: must be a whole number from 1 to 64');
           if(s.onError!=null&&!['fail','skip'].includes(s.onError))E.push('config.source.onError: must be fail or skip')}
+        if(s.cache!=null&&!['default','no-store','reload','no-cache','force-cache'].includes(s.cache))E.push('config.source.cache: must be default, no-store, reload, no-cache or force-cache (a fetch cache mode)');
         if(s.provenance!=null&&typeof s.provenance!=='boolean')E.push('config.source.provenance: must be true or false');
         if(s.format!=null&&!['json','ndjson','csv','tsv','odata'].includes(s.format))E.push('config.source.format: must be json, ndjson, csv, tsv or odata');
         if(s.maxPages!=null&&!(Number.isInteger(s.maxPages)&&s.maxPages>0))E.push('config.source.maxPages: must be a whole number above 0 (OData pages to follow)');

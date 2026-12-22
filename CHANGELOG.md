@@ -2,6 +2,14 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.21.0 (2026-12-22)
+
+### Added
+- `config.source.cache` sets the fetch cache mode for every request the loader makes (`default`, `no-store`, `reload`, `no-cache`, `force-cache`). The default stays `no-store`. With `default`, a page that loads many files (a `manifest`) reuses the browser's copy while the server's `Cache-Control` allows it and revalidates with `ETag` after that.
+
+### Fixed
+- Live rows now keep the key a column's `link` names. A column with `link: "url"` shows the value as a link when its row has `url`, but `mapRows` only copied column values, so live rows lost the link targets (built rows were fine). The key is mapped like a column (same property name, or `source.fields[name]`).
+
 ## 1.20.0 (2026-12-22)
 
 ### Added
