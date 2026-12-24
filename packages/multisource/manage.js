@@ -52,7 +52,7 @@ const h=(/** @type {any} */ s)=>({html:s}),plural=(/** @type {any} */ n,/** @typ
 // by their original key, so "@key" mappings give the same result as in the full files.
 function sample(/** @type {any} */ result,/** @type {number} */ limit,/** @type {number} */ maxBytes){
   // the join key, not the table's first identifying column, which may be a label (spec idCols)
-  const{rows,inputs={}}=result,K=[].concat(result.package.resources.find((/** @type {any} */ r)=>r['x-merge']).schema.primaryKey)[0];
+  const{rows,inputs={}}=result,K=/** @type {any} */ ([]).concat(result.package.resources.find((/** @type {any} */ r)=>r['x-merge']).schema.primaryKey)[0];
   const score=(/** @type {any} */ r)=>(r.dis?4:0)+(Object.values(r.claims||{}).some((/** @type {any} */ C)=>C.some((/** @type {any} */ c)=>c.rank==='deprecated'))?2:0)+((r.src||[]).length>1?1:0);
   const by=/** @type {Map<string,[string,any][]>} */ (new Map()),data=/** @type {Record<string,Record<string,any>>} */ ({});
   let bytes=0,n=0;
