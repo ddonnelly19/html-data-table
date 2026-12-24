@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 20
     # Same image as the browsers job in selftest.yml; its tag must match the playwright version in package-lock.json.
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
       options: --user root
     env:
       HOME: /root # Firefox will not start if HOME belongs to another user
