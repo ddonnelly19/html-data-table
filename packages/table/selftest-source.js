@@ -136,6 +136,18 @@ let hits=0;
   ok('live merged feed: Source values shows both networks for the row',await s.p.locator('#cmpm tbody').innerText({timeout:5000}).then(t=>/1,?200/.test(t)&&/1,?219/.test(t),()=>false));
   ok('live merged feed: no page errors',!s.errs.length,s.errs.join('; '));
   await s.ctx.close();
+  // artifact viewer: a new tab can't open the page's files, so the PROV-O link fetches the document and saves it through downloads
+  for(const on of [true,false]){const ctx=await browser.newContext(),v=await ctx.newPage();
+   await v.addInitScript(on=>{const w=/** @type {any} */ (window);w.__saved=[];w.claude={use:()=>Promise.resolve(on?{save:async(/** @type {any} */ o)=>{w.__saved.push({f:o.filename,t:await o.data.text()});return{status:'saved'}}}:null)}},on);
+   await v.goto(base+'/__page/merged-live.html');await v.waitForSelector('#t tbody tr');
+   if(on){await v.click('#fresh a.provlink');await v.waitForFunction(()=>/** @type {any} */ (window).__saved.length).catch(()=>{});
+    const sv=await v.evaluate(()=>/** @type {any} */ (window).__saved),want=JSON.stringify(res.prov());
+    ok('artifact viewer: the PROV-O link saves the document as .json and opens no tab',sv.length===1&&/-provenance\.json$/.test(sv[0].f)&&sv[0].t.length===want.length&&ctx.pages().length===1&&await v.locator('#fresh a.provlink').textContent()==='Provenance (PROV-O)',JSON.stringify(sv.map((/** @type {any} */ x)=>[x.f,x.t.length])));
+    const keep=files['/mf/prov.jsonld'];delete files['/mf/prov.jsonld'];await v.click('#fresh a.provlink');
+    ok('artifact viewer: a PROV-O document that fails to load says so and saves nothing',await v.waitForFunction(()=>/could not be loaded/.test(/** @type {any} */ (document.querySelector('#fresh a.provlink')).textContent),null,{timeout:5000}).then(()=>true,()=>false)&&await v.evaluate(()=>/** @type {any} */ (window).__saved.length)===1);
+    files['/mf/prov.jsonld']=keep}
+   else ok('artifact viewer without downloads: the PROV-O link is plain text',await v.locator('#fresh a.provlink').count()===0&&/Provenance \(PROV-O\)/.test(await v.locator('#fresh').innerText()));
+   await ctx.close()}
   // a crawler feed with @hdt.fetch: the fetch record is shown beside the data date
   files['/cf/Stations.json']=[fs.readFileSync(path.join(__dirname,'..','..','examples','feed','site-b','Stations.json'),'utf8'),'application/json'];
   const cf=page('crawler-live',{url:'/cf/Stations.json',format:'odata',fields:{id:'/Id',kind:'/Name',mass:'/Elevation'}});
