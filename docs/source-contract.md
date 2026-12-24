@@ -48,7 +48,7 @@ A feed may carry provenance as OData instance annotations in the `hdt` namespace
 
 | Where | Annotation | Meaning |
 |---|---|---|
-| set | `@hdt.meta` | `{asOf, sources: {title: date}, sourceIds: {id: title}}` |
+| set | `@hdt.meta` | `{asOf, sources: {title: date}, sourceIds: {id: title}, sourceInfo?: {id: {url, fetch}}}` |
 | set | `@hdt.fetch` | how the set was fetched: `agent {name, version}`, `method`, `endpoints`, `startedAt`, `endedAt`, `records`, `captures`, `note` (the crawler writes it; it has the same fields as a source's `x-fetch`) |
 | set | `@hdt.provenance` | a link to the W3C PROV-O document (JSON-LD), relative to the set file, with an optional `#activity` |
 | row | `@hdt.sources` | `[{id, title, url}]`: the sources behind the row |

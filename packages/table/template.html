@@ -148,6 +148,25 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 #t td.dis{box-shadow:inset 0 0 0 2px var(--dis);color:var(--dis);font-weight:600;cursor:help}
 .dism{display:inline-block;margin-right:4px;font-size:11px;font-weight:700;color:var(--dis)}
 .dis1{color:var(--dis);font-weight:600;cursor:help}
+/* provenance viewer */
+#pvbtn{font:inherit;padding:0;border:0;background:none;color:var(--acc);text-decoration:underline;cursor:pointer}
+#pvd{width:min(1240px,96vw);height:min(860px,92vh);max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);overflow:hidden}#pvd[open]{display:flex;flex-direction:column}#pvd::backdrop{background:rgba(0,0,0,.45)}
+#pvd h3{font-size:14px;margin:18px 0 2px}#pvd h3:first-child{margin-top:4px}
+#pvd .pvb,#pvd select,#pvd input[type=search]{font:inherit;font-size:13px;padding:5px 9px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}#pvd .pvb{cursor:pointer}#pvd .pvb[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card));font-weight:600}
+#pvd .dhead{flex:none;align-items:center;flex-wrap:wrap}#pvd .dhead .pvtabs{display:flex;gap:6px;margin-left:16px}#pvd .dhead .pvtabs button{margin:0;line-height:inherit}
+#pvd a{color:var(--acc)}
+.pvbody{flex:1;min-height:0;overflow:auto;padding:12px 16px 16px}.pvbody:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.pvscroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}.pvt th,.pvt td{padding:6px 10px;font-size:13px;vertical-align:top}.pvt thead th{position:static}.pvt tbody tr:last-child>*{border-bottom:0}.pvt tbody th{font-weight:500}.pvt .n{text-align:right;font-variant-numeric:tabular-nums}
+.pvt .how{white-space:normal;min-width:220px;max-width:420px;overflow-wrap:anywhere}
+.pvn{font:inherit;border:0;background:none;color:inherit;padding:0 2px;cursor:pointer;text-decoration:underline;text-decoration-color:var(--mute);text-underline-offset:3px;font-variant-numeric:tabular-nums}.pvn:hover{color:var(--acc)}
+.pvval{display:grid;grid-template-columns:minmax(300px,2fr) 3fr;overflow:hidden;padding:0}.pvl,.pvr{overflow:auto;min-height:0;padding:12px 16px}.pvl{border-right:1px solid var(--line)}
+.pvf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-bottom:8px}.pvf input[type=search]{flex:1 1 100%;min-width:0}.pvf select{flex:1 1 30%;min-width:0;max-width:100%}
+.pvi{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:6px 8px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}.pvi:hover{background:color-mix(in srgb,var(--acc) 7%,transparent)}.pvi[aria-current=true]{background:color-mix(in srgb,var(--acc) 14%,var(--card))}.pvi small{display:block;color:var(--mute);font-size:12px}.pvi[aria-current=true] small{color:var(--ink)}
+.pvs{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0;font-size:13px;overflow-wrap:anywhere}.pvs.shown{border:2px solid var(--good)}.pvs.preferred{border-left:4px solid var(--good)}.pvs.normal{border-left:4px solid var(--dis)}.pvs.deprecated{border-left:4px solid var(--mute)}
+.pvs .big{font-size:18px;font-weight:600}.pvs .lab{color:var(--mute);font-size:12px}.pvg{display:flex;flex-direction:column;gap:8px}.pvdn{text-align:center;color:var(--mute);font-size:12px;padding:6px 0}
+.pvch{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:stretch;margin-top:6px}.pvch>div{flex:1 1 120px;min-width:0;background:var(--bg);border-radius:6px;padding:5px 8px}.pvch>span{align-self:center;color:var(--mute)}
+.pvback{display:none}
+@media (max-width:760px){.pvback{display:inline-block}.pvch+.pvch{border-top:1px solid var(--line);padding-top:8px}#pvd{width:100vw;height:100dvh;border:0;border-radius:0}.pvval{display:block;overflow:auto}.pvl,.pvr{overflow:visible}.pvl{border-right:0}#pvd .dhead .pvtabs{order:3;margin-left:0;width:100%}.pvch{flex-direction:column}.pvch>div{flex:none}.pvch>span{transform:rotate(90deg)}}
 /* shortcuts */
 #keys{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:70;display:none;align-items:center;justify-content:center}#keys.open{display:flex}
 #keys .cbox{min-width:380px}
@@ -204,7 +223,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:1px 6px;border
 td.im{padding:3px 8px}.thumb{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border:1px solid var(--line);border-radius:4px;background:var(--card);padding:0;overflow:hidden;color:var(--mute);vertical-align:middle;font:inherit}
 button.thumb{cursor:zoom-in}button.thumb:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.thumb img{width:100%;height:100%;object-fit:contain;display:block}
 #imgm{max-width:min(92vw,900px);max-height:92vh;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}#imgm::backdrop{background:rgba(0,0,0,.55)}#imgm img{max-width:100%;max-height:75vh;display:block;margin:0 auto}#imgm figcaption{margin:8px 0;text-align:center}#imgm form{text-align:right}
-@media print{#imgm{display:none}
+@media print{#imgm,#pvd{display:none}
 .hlinks{display:none}
 :root:root:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#000;--mute:#444;--line:#bbb;--acc:#a61e4d;--head:#eee;--dis:#6a1b9a;--good:#1b5e20;--warn:#a33a00;--bad:#8e1b1b}
 @page{size:landscape;margin:12mm}
@@ -261,6 +280,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <div id="chipbar"><span id="toggles"></span><span id="chips" role="group" aria-label="Active filters and sort"></span></div>
 <div class="wrap"><table id="t" aria-labelledby="ttl"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
+<dialog id="pvd" aria-labelledby="pvt"></dialog>
 <div class="hint">__NOTES__<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>, <b>-20..-5</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
 __BUILT__
 </main>
@@ -826,8 +846,9 @@ function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  <table class="dtab dcard">${COLS.map(c=>`<tr class="${hidden.has(c.k)?"dhid":""}${isProv(c)?" prov":""}"><th>${esc(c.l)}${ctagsOn&&tagsOf(c.k).length?" · "+esc(tagsOf(c.k).join(", ")):""}${hidden.has(c.k)?' <span title="Hidden in the table">◌</span>':""}</th><td>${fmtVal(c,d)}${provNote(c,d)}</td></tr>`).join("")}</table>`;
  dp.classList.add("open");markRows()}
 // Per-value statements (d.claims = {colKey: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}], reason}]}, from merge.js)
+const stVal=(c,v)=>v==null?"—":Array.isArray(v)?dv(v):typeof v==="boolean"?(v?"Yes":"No"):typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):decf(v,c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);  // a statement's value as text
 function provNote(c,d){const C=d.claims&&d.claims[c.k];if(!Array.isArray(C)||!C.length)return "";const N=(META&&META.sourceIds)||{};
- const fv=v=>v==null?"—":Array.isArray(v)?dv(v):typeof v==="boolean"?(v?"Yes":"No"):typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):decf(v,c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
+ const fv=v=>stVal(c,v);
  const ptr=f=>f?" "+String(f).replace(/^\//,"").replace(/~1/g,"/").replace(/~0/g,"~"):"";
  return `<div class="dnote prov">${C.map(x=>`<div class="cl ${esc(x.rank||"")}" title="${esc(x.rank||"")}">${x.rank==="preferred"?"✓":x.rank==="deprecated"?"✗":"·"} ${x.rank==="deprecated"?`<s>${esc(fv(x.value))}</s>`:esc(fv(x.value))}${x.reason?` <i>(deprecated: ${esc(x.reason)})</i>`:""}${x.formula?` <i>(computed: ${esc(String(x.formula).replace(/\{([^}]+)\}/g,(_,n)=>(COLS.find(c=>c.k===n.trim())||{}).l||n))})</i>`:""}`+
   (x.refs||[]).map(r=>`<br>&nbsp;&nbsp;${esc(`${N[r.source]||r.source}${r.record!=null&&r.record!==""?" #"+r.record:""}${ptr(r.field)}${r.original!=null&&r.original!==""?" = "+(typeof r.original==="object"?JSON.stringify(r.original):r.original):""}${r.retrieved?" ("+r.retrieved+")":""}`)}`).join("")+`</div>`).join("")}</div>`}
@@ -842,7 +863,7 @@ function openSrcView(k){const d=BYKEY.get(k);if(!d||!d.claims)return;srcvKey=k;c
  const only=document.getElementById("srcvdiff")?.checked;
  const used=new Set();Object.values(d.claims).forEach(C=>C.forEach(x=>(x.refs||[]).forEach(r=>used.add(r.source))));
  const S=[...Object.keys(N).filter(s=>used.has(s)),...[...used].filter(s=>!(s in N))];
- const fv=(c,v)=>v==null?"—":Array.isArray(v)?dv(v):typeof v==="boolean"?(v?"Yes":"No"):typeof v==="number"?(c.int||Number.isInteger(v)?intf(c,v):decf(v,c.dec??1)):typeof v==="object"?JSON.stringify(v):String(v);
+ const fv=stVal;
  const rows=COLS.filter(c=>Array.isArray(d.claims[c.k])&&d.claims[c.k].length).map(c=>{const C=d.claims[c.k],live=C.filter(x=>x.rank!=="deprecated");
   if(only&&live.length<2&&live.length===C.length)return "";
   const win=C.find(x=>x.rank==="preferred"),w=win&&win.why,first=win&&win.refs&&win.refs[0];
@@ -851,7 +872,7 @@ function openSrcView(k){const d=BYKEY.get(k);if(!d||!d.claims)return;srcvKey=k;c
   const cell=s=>{const hits=C.flatMap(x=>(x.refs||[]).filter(r=>r.source===s).map(r=>[x,r]));if(!hits.length)return `<td class="srcv-none">—</td>`;
    return `<td class="srcv-${esc(hits[0][0].rank)}">`+hits.map(([x,r])=>{const v=fv(c,x.value),o=r.original!=null&&String(r.original)!==String(x.value)?` <span class="dnote" title="As the source gave it">(${esc(typeof r.original==="object"?JSON.stringify(r.original):r.original)})</span>`:"";
     return `${x.rank==="preferred"?"✓ ":x.rank==="deprecated"?"✗ ":""}${x.rank==="deprecated"?`<s>${esc(v)}</s>`:esc(v)}${o}${r.stale?' <span class="tag" title="Older than its staleness limit">stale</span>':""}${x.rank==="deprecated"&&x.reason?`<div class="dnote">${esc(x.reason)}</div>`:""}`}).join("<br>")+"</td>"};
-  return `<tr class="${live.length>1?"diff":""}"><th>${esc(c.l)}</th><td><b>${d[c.k]==null||d[c.k]==="—"?"—":esc(fv(c,d[c.k]))+(c.unit&&c.n?" "+esc(c.unit):"")}</b></td>${S.map(cell).join("")}<td class="dnote">${why}</td></tr>`}).join("");
+  return `<tr class="${live.length>1?"diff":""}"><th>${esc(c.l)}</th><td><b>${d[c.k]==null||d[c.k]==="—"?"—":esc(fv(c,d[c.k]))+(c.unit&&c.n?" "+esc(c.unit):"")}</b></td>${S.map(cell).join("")}<td class="dnote">${why} <button data-tr="${esc(c.k)}" aria-label="Trace ${esc(c.l)}" title="Follow this value back to its sources">Trace</button></td></tr>`}).join("");
  const dates=S.map(s=>{let r=null;Object.values(d.claims).some(C=>C.some(x=>(x.refs||[]).some(y=>y.source===s&&(r=y))));return r&&r.retrieved?`<div class="dsub">${esc(r.retrieved)}</div>`:""});
  cmpModal.querySelector(".cbox").innerHTML=`<div class="dhead"><div><div class="dtitle">Source values: ${titleOf(d)[0]}</div><div class="dsub">${titleOf(d)[1]}</div></div><label style="margin-left:auto;margin-right:12px;font-size:13px"><input type="checkbox" id="srcvdiff" ${only?"checked":""}> Only fields where sources differ</label><button data-a="x" title="Close (Esc)">×</button></div>
  <div class="cscroll"><table class="ctab srcv"><thead><tr><th>Field</th><th>Shown</th>${S.map((s,i)=>`<th>${esc(N[s]||s)}${dates[i]}</th>`).join("")}<th>Why</th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -889,7 +910,7 @@ tb.addEventListener("keydown",e=>{if(!PCOL||(e.key!=="ArrowRight"&&e.key!=="Arro
  const m=TREE.get(BYKEY.get(tr.dataset.k));if(!m||!m.n&&!m.total)return;if(e.key==="ArrowRight"===m.open)return;e.preventDefault();e.stopPropagation();const k=tr.dataset.k;toggleParent(k);const n=rowEl(k);if(n)focusRow(n)});
 document.getElementById("cmpgo").onclick=()=>{drawCmp();cmpModal.classList.add("open")};
 document.getElementById("cmpclr").onclick=()=>{cmp.clear();markRows();if(typeof syncHash==="function")syncHash()};
-cmpModal.addEventListener("click",e=>{if(e.target===cmpModal||e.target.dataset.a==="x")cmpModal.classList.remove("open");
+cmpModal.addEventListener("click",e=>{if(e.target.dataset.tr)openProv(srcvKey,e.target.dataset.tr);if(e.target===cmpModal||e.target.dataset.a==="x")cmpModal.classList.remove("open");
  if(e.target.dataset.rm)toggleCmp(e.target.dataset.rm,false)});
 cmpModal.addEventListener("change",e=>{if(e.target.id==="cmpdiff"||e.target.id==="cmpst")drawCmp();else if(e.target.id==="srcvdiff")openSrcView(srcvKey)});
 function drawCmp(){const items=[...cmp].map(k=>BYKEY.get(k)).filter(Boolean);const only=document.getElementById("cmpdiff")?.checked;
@@ -915,9 +936,94 @@ function disTitle(c,d){const L=d.dis&&d.dis[c.k];if(!L)return "";const f=v=>v==n
 function markDis(){const ix=COLS.map((c,i)=>[c,i]);tb.querySelectorAll("tr[data-k]").forEach(tr=>{const d=BYKEY.get(tr.dataset.k);if(!d||!d.dis)return;
  ix.forEach(([c,i])=>{if(!d.dis[c.k])return;const td=tr.children[i];if(!td||td.classList.contains("dis"))return;td.classList.add("dis");td.title=disTitle(c,d);td.insertAdjacentHTML("afterbegin",'<span class="dism">≠</span>')})})}
 const _fmtVal0=fmtVal;fmtVal=function(c,d){const h=_fmtVal0(c,d);return d.dis&&d.dis[c.k]?`<span class="dis1" title="${esc(disTitle(c,d))}"><span class="dism">≠</span>${h}</span><div class="dnote">${esc(d.dis[c.k].map(x=>x.s+": "+(c.money?money(c,Number(x.v)):dv(x.v))).join(" · "))}</div>`:h};
+// ---- Provenance viewer: every value's statements (d.claims) for the whole table. Overview: what each source gave and how much of it is
+// shown, per source and per column. Values: a searchable list; a value opens its trace, from the shown cell back to the source's record.
+// It reads the statements already in the page, so it never downloads the (much larger) PROV-O document.
+const hasClaims=DATA.some(d=>d.claims),pvd=document.getElementById("pvd"),PVCOLS=COLS.filter(c=>!c.src),PV_PAGE=100;
+const pv={tab:"overview",q:"",col:"",src:"",kind:"",only:false,limit:PV_PAGE,k:null,c:null};let pvStat=null,pvHits=[],pvT;
+const pvName=s=>(META.sourceIds&&META.sourceIds[s])||s,pvTitle=d=>ID.map(k=>d[k]).join(" "),pvRaw=v=>typeof v==="object"&&v!==null?JSON.stringify(v):String(v);
+const pvUrl=u=>/^https?:/i.test(String(u||""))?String(u):"";
+const pvLink=(u,t)=>pvUrl(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
+const pvUnit=c=>c.unit&&c.n?" "+c.unit:"";
+const pvLive=C=>C.filter(x=>x.rank!=="deprecated"),pvDiffer=C=>{const L=pvLive(C);return L.length>1&&L[0].why!=="union"};  // sources gave different values
+const pvInfo=s=>{const i=(META.sourceInfo&&META.sourceInfo[s])||{};return i.fetch||pvStats().src.size>1||!META.fetch?i:{...i,fetch:META.fetch}};
+const pvWhen=t=>String(t).replace("T"," ").replace(/(:\d\d)(\.\d+)?Z$/,"$1 UTC");
+function pvHow(s){const F=pvInfo(s).fetch;if(!F)return "";const a=F.agent&&F.agent.name?"by "+F.agent.name+(F.agent.version?" "+F.agent.version:""):"",E=Array.isArray(F.endpoints)?F.endpoints:[],n=F.endpointCount||E.length;
+ return [esc([a,F.method].filter(Boolean).join(", ")),F.startedAt||F.endedAt?esc(pvWhen(F.endedAt||F.startedAt)):"",F.records!=null?nf(+F.records)+" records":"",E.length?"from "+E.slice(0,3).map(u=>pvLink(u,u)).join(", ")+(n>3?" and "+nf(n-3)+" more":""):"",F.note?esc(F.note):""].filter(Boolean).join(" · ")}
+function pvStats(){if(pvStat)return pvStat;
+ const zero=()=>({given:0,preferred:0,normal:0,deprecated:0}),src=new Map(),col=new Map();let values=0,differ=0;
+ Object.keys(META.sourceIds||{}).forEach(s=>src.set(s,{...zero(),rows:0,last:null,date:"",cols:{}}));
+ for(const d of DATA)if(d.claims)for(const c of PVCOLS){const C=d.claims[c.k];if(!Array.isArray(C)||!C.length)continue;
+  let o=col.get(c.k);if(!o)col.set(c.k,o={values:0,differ:0,computed:0});o.values++;values++;if(pvDiffer(C)){o.differ++;differ++}if(C.some(x=>x.formula))o.computed++;
+  for(const x of C)for(const r of x.refs||[]){let s=src.get(r.source);if(!s)src.set(r.source,s={...zero(),rows:0,last:null,date:"",cols:{}});
+   if(s.last!==d){s.last=d;s.rows++}if(String(r.retrieved||"")>s.date)s.date=String(r.retrieved);
+   const m=s.cols[c.k]||(s.cols[c.k]=zero()),k=x.rank==="preferred"||x.rank==="deprecated"?x.rank:"normal";m.given++;m[k]++;s.given++;s[k]++}}
+ for(const[k,s]of src)if(!s.given)src.delete(k);
+ return pvStat={src,col,values,differ}}
+const PV_KINDS=[["","All values"],["differ","Sources differ"],["shown","Shown"],["normal","Given but not shown"],["deprecated","Deprecated"],["computed","Computed"],["stale","Stale source"]];
+function pvMatch(C,src,kind){const by=x=>!src||(x.refs||[]).some(r=>r.source===src);
+ if(!C.some(by))return false;
+ return !kind||(kind==="differ"?pvDiffer(C):kind==="computed"?C.some(x=>x.formula):kind==="stale"?C.some(x=>(x.refs||[]).some(r=>r.stale&&(!src||r.source===src))):C.some(x=>by(x)&&(kind==="shown"?x.rank==="preferred":x.rank===kind)))}
+function pvFind(){const q=pv.q.trim().toLowerCase(),out=[],cols=pv.col?PVCOLS.filter(c=>c.k===pv.col):PVCOLS;
+ // numbers are searched as plain digits (formatting every one is slow), so a typed 1,200 also looks for 1200
+ const n=/^-?\d[\d,]*(\.\d+)?$/.test(q)&&q.includes(",")?q.replace(/,/g,""):"",lab=new Map(cols.map(c=>[c,c.l.toLowerCase().includes(q)]));
+ const has=v=>{if(v==null)return false;const s=(Array.isArray(v)?String(dv(v)):pvRaw(v)).toLowerCase();return s.includes(q)||n!==""&&s.includes(n)};
+ for(const d of pv.only?window._shown:DATA){if(!d.claims)continue;const t=q&&pvTitle(d).toLowerCase();
+  for(const c of cols){const C=d.claims[c.k];if(!Array.isArray(C)||!C.length||!pvMatch(C,pv.src,pv.kind))continue;
+   if(q&&!t.includes(q)&&!lab.get(c)&&!has(d[c.k])&&!C.some(x=>has(x.value)||(x.refs||[]).some(r=>has(r.record)||has(r.original))))continue;
+   out.push([d,c])}}
+ return out}
+const pvNum=(n,o,lab)=>n?`<button type="button" class="pvn" data-go="${esc(JSON.stringify(o))}" aria-label="${nf(n)} ${esc(lab)}: list them">${nf(n)}</button>`:'<span style="color:var(--mute)">0</span>';
+function pvOverview(){const st=pvStats(),S=[...st.src],dep=S.some(([,s])=>s.deprecated),comp=[...st.col.values()].some(o=>o.computed),pc=(a,b)=>b?Math.round(100*a/b)+"%":"";
+ return `<h3>Sources</h3><div class="dsub">${nf(st.values)} values with recorded provenance. ${st.differ?`Sources give different values for ${pvNum(st.differ,{kind:"differ"},"values where sources differ")} of them.`:S.length>1?"The sources never differ.":""}</div>
+ <div class="pvscroll"><table class="pvt"><thead><tr><th>Source</th><th>Fetched</th><th class="n">${esc((CONFIG.rowNoun||"rows").replace(/^./,x=>x.toUpperCase()))}</th><th class="n">Values given</th><th class="n">Shown</th><th class="n">Not shown</th>${dep?'<th class="n">Deprecated</th>':""}<th>How it was fetched</th></tr></thead><tbody>${S.map(([id,s])=>{const n=pvName(id);
+  return `<tr><th>${pvLink(pvInfo(id).url,n)}</th><td>${s.date?esc(dateText(s.date)):"—"}</td><td class="n">${nf(s.rows)}</td><td class="n">${pvNum(s.given,{src:id},"values from "+n)}</td><td class="n">${pvNum(s.preferred,{src:id,kind:"shown"},"shown values from "+n)} <span class="unit">${pc(s.preferred,s.given)}</span></td><td class="n">${pvNum(s.normal,{src:id,kind:"normal"},"values from "+n+" not shown")}</td>${dep?`<td class="n">${pvNum(s.deprecated,{src:id,kind:"deprecated"},"deprecated values from "+n)}</td>`:""}<td class="how">${pvHow(id)||'<span class="unit">not recorded</span>'}</td></tr>`}).join("")}</tbody></table></div>
+ <h3>Columns</h3><div class="dsub">How many of each column's shown values each source supports. A stronger tint is a larger share; sources that agree both count. Click a number to list the values.</div>
+ <div class="pvscroll"><table class="pvt"><thead><tr><th>Column</th><th class="n">Values</th>${S.map(([id])=>`<th class="n">${esc(pvName(id))}</th>`).join("")}${comp?'<th class="n">Computed</th>':""}${S.length>1?'<th class="n">Sources differ</th>':""}</tr></thead><tbody>${PVCOLS.filter(c=>st.col.has(c.k)).map(c=>{const o=st.col.get(c.k);
+  return `<tr><th>${esc(c.l)}</th><td class="n">${pvNum(o.values,{col:c.k},c.l+" values")}</td>${S.map(([id,s])=>{const m=s.cols[c.k];return m?`<td class="n" style="background:color-mix(in srgb,var(--good) ${Math.round(28*m.preferred/o.values)}%,transparent)">${pvNum(m.preferred,{col:c.k,src:id,kind:"shown"},"shown "+c.l+" values from "+pvName(id))}</td>`:'<td class="n unit">—</td>'}).join("")}${comp?`<td class="n">${pvNum(o.computed,{col:c.k,kind:"computed"},"computed "+c.l+" values")}</td>`:""}${S.length>1?`<td class="n">${pvNum(o.differ,{col:c.k,kind:"differ"},c.l+" values where sources differ")}</td>`:""}</tr>`}).join("")}</tbody></table></div>`}
+function pvList(){const L=pvHits.slice(0,pv.limit);
+ document.getElementById("pvcount").textContent=pvHits.length?nf(pvHits.length)+(pvHits.length===1?" value":" values"):"No values match";
+ document.getElementById("pvitems").innerHTML=L.map(([d,c],i)=>{const C=d.claims[c.k],w=C.filter(x=>x.rank==="preferred"),from=[...new Set(w.flatMap(x=>(x.refs||[]).map(r=>pvName(r.source))))].join(", ")||(w[0]&&w[0].formula?"computed":"none shown");
+  return `<button type="button" class="pvi" data-i="${i}" aria-current="${rowKey(d)===pv.k&&c.k===pv.c}">${esc(pvTitle(d))} · ${esc(c.l)}: <b>${esc(stVal(c,d[c.k]))}</b><small>${pvDiffer(C)?'<span class="dism">≠</span>':""}${esc(from)}</small></button>`}).join("")+(pvHits.length>pv.limit?`<button type="button" class="pvb" id="pvmore" style="margin-top:8px">Show ${nf(Math.min(PV_PAGE,pvHits.length-pv.limit))} more</button>`:"")}
+// The trace of one value: the shown cell, why it won, then each statement with source → record and field → text as given → value
+function pvTrace(){const d=BYKEY.get(pv.k),c=COLBY[pv.c],C=d&&c&&d.claims&&d.claims[c.k];if(!Array.isArray(C)||!C.length)return '<div class="dsub">Pick a value to follow it back to its sources.</div>';
+ const win=C.find(x=>x.rank==="preferred"),w=win&&win.why,r0=win&&win.refs&&win.refs[0],lab=f=>String(f).replace(/\{([^}]+)\}/g,(_,n)=>(COLBY[n.trim()]||{}).l||n),V=v=>esc(stVal(c,v)+(v==null||v==="—"?"":pvUnit(c)));
+ const only1=w==="single"&&C.length>1,why=!win?"No source's value is shown":w==="formula"?"Computed from other columns":only1?"Other values are deprecated":WHY[w]||w||"Shown value";
+ const chosen=win&&r0&&!["agree","single","formula","union"].includes(w)?" → "+pvName(r0.source):"";
+ const ref=(x,r)=>{const rec=r.record!=null&&r.record!=="",link=((d.src||[]).find(s=>s.id===r.source)||{}).u,fld=r.field?String(r.field).replace(/^\//,"").replace(/~1/g,"/").replace(/~0/g,"~"):"",date=r.retrieved?"fetched "+dateText(String(r.retrieved)):"";
+  return `<div class="pvch"><div><div class="lab">Source</div>${pvLink(pvInfo(r.source).url,pvName(r.source))}<div class="lab">${esc(date)}${r.stale?' <span class="tag" title="Older than its staleness limit">stale</span>':""}</div></div><span aria-hidden="true">→</span><div><div class="lab">Record</div>${rec?pvLink(link,"#"+r.record):"—"}${fld?`<div class="lab">field ${esc(fld)}</div>`:""}</div><span aria-hidden="true">→</span><div><div class="lab">As the source gave it</div>${r.original!=null&&r.original!==""?esc(pvRaw(r.original)):V(x.value)}</div></div>`};
+ const card=x=>`<div class="pvs ${x.rank==="preferred"||x.rank==="deprecated"?x.rank:"normal"}"><b>${x.rank==="deprecated"?`<s>${V(x.value)}</s>`:V(x.value)}</b> <span class="lab">${x.rank==="preferred"?"✓ shown":x.rank==="deprecated"?"✗ deprecated"+(x.reason?": "+esc(x.reason):""):"not shown"}${(x.refs||[]).length>1?` · ${x.refs.length} sources give this value`:""}</span>${x.formula?`<div style="margin-top:4px">${esc(lab(x.formula))}</div>${(x.inputs||[]).length?`<div class="pvf" style="margin:8px 0 0"><span class="lab">Inputs:</span>${x.inputs.filter((n,i,a)=>COLBY[n]&&a.indexOf(n)===i).map(n=>{const t=`${esc(COLBY[n].l)}: ${esc(stVal(COLBY[n],d[n]))}`;return d.claims[n]?`<button type="button" class="pvb" data-in="${esc(n)}">${t}</button>`:`<span>${t}</span>`}).join("")}</div>`:""}`:""}${(x.refs||[]).map(r=>ref(x,r)).join("")}</div>`;
+ const hows=[...new Set(C.flatMap(x=>(x.refs||[]).map(r=>r.source)))].map(s=>[s,pvHow(s)]).filter(x=>x[1]);
+ return `<div class="pvs shown"><div class="lab">${esc(pvTitle(d))} · ${esc(c.l)}</div><div class="big">${V(d[c.k])}</div></div>
+ <div class="pvdn">↑ ${esc(why+chosen)}</div><div class="pvg">${C.map(card).join("")}</div>
+ ${hows.length?`<h3>How the sources were fetched</h3>${hows.map(([s,h])=>`<div class="dnote" style="overflow-wrap:anywhere"><b>${esc(pvName(s))}</b>: ${h}</div>`).join("")}`:""}
+ <div class="pvf" style="margin-top:14px"><button type="button" class="pvb pvback" data-back="1">Back to the list</button><button type="button" class="pvb" data-row="detail">Open this row</button><button type="button" class="pvb" data-row="srcv">Source values for this row</button></div>`}
+function pvPick(k,c){pv.k=k;pv.c=c;const r=document.getElementById("pvtrace");r.innerHTML=pvTrace();r.scrollTop=0;
+ document.querySelectorAll("#pvitems .pvi").forEach(b=>{const[d,x]=pvHits[+b.dataset.i];b.setAttribute("aria-current",rowKey(d)===k&&x.k===c)})}
+function pvRun(){pv.limit=PV_PAGE;pvHits=pvFind();pvList();document.querySelector("#pvd .pvl").scrollTop=0}
+function pvDraw(){const st=pvStats(),opt=(v,t,on)=>`<option value="${esc(v)}"${v===on?" selected":""}>${esc(t)}</option>`,tab=(id,t)=>`<button type="button" class="pvb" data-tab="${id}" aria-pressed="${pv.tab===id}">${t}</button>`;
+ pvd.innerHTML=`<div class="dhead"><div class="dtitle" id="pvt">Provenance</div><div class="pvtabs" role="group" aria-label="View">${tab("overview","Overview")}${tab("values","Values")}</div><button type="button" data-a="x" aria-label="Close" title="Close (Esc)">×</button></div>`+(pv.tab==="overview"?`<div class="pvbody" tabindex="0" role="region" aria-label="Overview">${pvOverview()}</div>`:
+ `<div class="pvbody pvval"><div class="pvl" tabindex="0" role="region" aria-label="Values"><div class="pvf"><input type="search" id="pvq" placeholder="Search values, names, record ids…" aria-label="Search values" value="${esc(pv.q)}">
+ <select id="pvsrc" aria-label="Source">${opt("","All sources",pv.src)}${[...st.src.keys()].map(s=>opt(s,pvName(s),pv.src)).join("")}</select><select id="pvcol" aria-label="Column">${opt("","All columns",pv.col)}${PVCOLS.filter(c=>st.col.has(c.k)).map(c=>opt(c.k,c.l,pv.col)).join("")}</select><select id="pvkind" aria-label="Kind of value">${PV_KINDS.map(([k,t])=>opt(k,t,pv.kind)).join("")}</select>
+ <label><input type="checkbox" id="pvonly"${pv.only?" checked":""}> Only rows in the table now</label><span class="count" id="pvcount" role="status"></span></div><div id="pvitems"></div></div><div class="pvr" id="pvtrace" tabindex="0" role="region" aria-label="Trace">${pvTrace()}</div></div>`);
+ if(pv.tab==="values")pvRun()}
+function openProv(k,c){if(!hasClaims||!pvd.showModal)return;
+ if(k!=null){Object.assign(pv,{tab:"values",q:"",col:c||"",src:"",kind:"",only:false,k,c})}
+ pvDraw();if(!pvd.open)pvd.showModal();if(k!=null)document.getElementById("pvtrace").focus()}
+pvd.addEventListener("click",e=>{const t=e.target,b=t.closest("button");if(t===pvd||b&&b.dataset.a==="x"){pvd.close();return}if(!b)return;const D=b.dataset;
+ if(D.tab){pv.tab=D.tab;pvDraw();pvd.querySelector(`[data-tab="${D.tab}"]`).focus()}
+ else if(D.go){Object.assign(pv,{tab:"values",q:"",col:"",src:"",kind:"",only:false,k:null,c:null},JSON.parse(D.go));pvDraw();if(pvHits[0])pvPick(rowKey(pvHits[0][0]),pvHits[0][1].k);document.getElementById("pvq").focus()}
+ else if(D.i!==undefined){const[d,c]=pvHits[+D.i];pvPick(rowKey(d),c.k);if(innerWidth<=760)document.getElementById("pvtrace").scrollIntoView()}
+ else if(D.in){pvPick(pv.k,D.in);document.getElementById("pvtrace").focus()}
+ else if(b.id==="pvmore"){const n=pv.limit;pv.limit+=PV_PAGE;pvList();const x=pvd.querySelector(`.pvi[data-i="${n}"]`);if(x)x.focus()}
+ else if(D.back){const x=pvd.querySelector('.pvi[aria-current="true"]')||document.getElementById("pvq");x.focus();x.scrollIntoView({block:"center"})}
+ else if(D.row){pvd.close();cmpModal.classList.remove("open");if(D.row==="srcv")openSrcView(pv.k);else openDetail(pv.k)}});
+pvd.addEventListener("input",e=>{if(e.target.id!=="pvq")return;pv.q=e.target.value;clearTimeout(pvT);pvT=setTimeout(()=>{if(pvd.open&&pv.tab==="values")pvRun()},DATA.length>2000?250:80)});
+pvd.addEventListener("change",e=>{const f={pvsrc:"src",pvcol:"col",pvkind:"kind",pvonly:"only"}[e.target.id];if(!f)return;pv[f]=f==="only"?e.target.checked:e.target.value;pvRun()});
+pvd.addEventListener("keydown",e=>{e.stopPropagation();if((e.key!=="ArrowDown"&&e.key!=="ArrowUp")||!e.target.classList.contains("pvi"))return;const n=e.target[e.key==="ArrowDown"?"nextElementSibling":"previousElementSibling"];if(n){e.preventDefault();n.focus()}});
 // ---- Keyboard shortcuts ----
 const keysBox=document.getElementById("keys");
-const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],["*","Star or unstar the focused row (your shortlist)"],["↑ / ↓","Previous / next row (row focused, or details panel open)"],["Enter","Open or close the focused row's details; on a header, sort (Shift+Enter adds it as the next sort key)"],["↓ (on a header)","Histogram or value breakdown for that column; ↑/↓ move between bars, Enter filters, Esc closes"],["Space","Pick the focused row for Compare"],["Home / End","First / last row"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
+const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],...(hasClaims?[["p","Provenance viewer: where the values came from"]]:[]),["*","Star or unstar the focused row (your shortlist)"],["↑ / ↓","Previous / next row (row focused, or details panel open)"],["Enter","Open or close the focused row's details; on a header, sort (Shift+Enter adds it as the next sort key)"],["↓ (on a header)","Histogram or value breakdown for that column; ↑/↓ move between bars, Enter filters, Esc closes"],["Space","Pick the focused row for Compare"],["Home / End","First / last row"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
 keysBox.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Keyboard shortcuts</div><button data-a="x" title="Close (Esc)">×</button></div><table class="dtab">${KEYS.map(([k,t])=>`<tr><th><kbd>${esc(k)}</kbd></th><td>${esc(t)}</td></tr>`).join("")}</table><div class="dnote" style="padding:8px 14px">Shortcuts are off while you type in a box (except Esc).</div>`;
 keysBox.addEventListener("click",e=>{if(e.target===keysBox||e.target.dataset.a==="x")keysBox.classList.remove("open")});
 document.getElementById("keysbtn").onclick=e=>{e.stopPropagation();keysBox.classList.add("open")};
@@ -933,6 +1039,7 @@ document.addEventListener("keydown",e=>{
  else if(k==="f"){frz=(frz+1)%5;frzSel.value=String(frz);store.setItem(K("freeze"),frz);afterRender()}
  else if(k==="s"){smBox.checked=!smBox.checked;smBox.onchange()}
  else if(k==="m"){if(cmp.size){drawCmp();cmpModal.classList.add("open")}}
+ else if(k==="p"){if(hasClaims){e.preventDefault();openProv()}}
  else if(k==="?"){keysBox.classList.toggle("open")}});
 const _afterRender1=afterRender;afterRender=function(){_afterRender1();markDis()};
 // ---- Accessibility: keyboard rows (roving tabindex), sortable headers, aria-sort, dialogs with focus handling ----
@@ -1055,6 +1162,7 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
  const F=META.fetch;if(F&&typeof F==="object"){const ag=F.agent&&F.agent.name?F.agent.name+(F.agent.version?" "+F.agent.version:""):"";
   el.innerHTML+=` · <span class="fetchrec" title="${esc([F.method,(F.endpoints||[]).join(" "),F.startedAt&&("started "+F.startedAt),F.endedAt&&("ended "+F.endedAt),F.records!=null&&(F.records+" records"),F.note].filter(Boolean).join("\n"))}">fetched${ag?" by "+esc(ag):""}${F.method?" ("+esc(F.method)+")":""}</span>`}
  if(typeof META.provenance==="string"&&(/^https?:/i.test(META.provenance)||!/^[a-z][a-z0-9+.-]*:/i.test(META.provenance)))el.innerHTML+=` · <a class="provlink" href="${esc(META.provenance)}" target="_blank" rel="noopener" title="Where every value came from, as W3C PROV-O (JSON-LD)">Provenance (PROV-O)</a>`;
+ if(hasClaims)el.insertAdjacentHTML("beforeend",' · <button type="button" id="pvbtn" aria-haspopup="dialog" title="Which source each value came from, and why it is the one shown (p)">Explore provenance</button>');
  // the claude.ai artifact viewer serves the page's own files to the page only, so a new tab can't open the document: there the click fetches it and saves it (as .json, the viewer refuses .jsonld)
  const pl=el.querySelector("a.provlink");
  if(pl&&dlReady&&new URL(pl.href,location.href).origin===location.origin){let busy=false;const label=pl.textContent;
@@ -1063,6 +1171,7 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
    catch(err){console.warn("Provenance not loaded:",err);pl.textContent=label+": could not be loaded, click to retry"}
    busy=false});
   dlReady.then(()=>{if(!dlNs)pl.replaceWith(label+" (no download in this view)")})}
+ {const b=document.getElementById("pvbtn");if(b)b.onclick=()=>openProv()}
  el.title="Last Checked (column, details panel) = the latest fetch date among the sources that row cites."})();
 // ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match | present}} and/or {tag | columns:[keys]} (only those columns; `preset` is the old name); optional id = legacy view-link key ----
 const TOGGLES=(CONFIG.toggles||[]).map(t=>t.tag==null&&t.preset!=null?Object.assign({},t,{tag:t.preset}):t).filter(t=>t.filter||t.columns&&t.columns.some(k=>COLBY[k])||SPEC_TAGS[t.tag]).map((t,i)=>{const o=Object.assign({},t,{i});

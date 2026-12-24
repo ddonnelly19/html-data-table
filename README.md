@@ -34,6 +34,7 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 - Cards: under 700 px wide (or any width, from Display ▾ Layout: Auto / Table / Cards) each row becomes a card with the identity columns as its title; sort buttons and a Filters sheet replace the header rows; tap a card for details
 - Print / Save as PDF prints the title, freshness line, active-filter chips, notes and exactly the shown rows and columns, in landscape, shrunk (down to 50%) so the shown columns fit the page on one line each, with the header row repeated on each page
 - Provenance: per-row source links, status, cells where sources disagree, data-as-of and per-row "last checked" dates
+- Provenance viewer (**Explore provenance**, or `p`): what each source gave and how much of it is shown, per source and column, and a trace from any value back to the source record, for rows that carry statements ([docs/data-model.md](docs/data-model.md#provenance-viewer))
 - Keyboard shortcuts (`?` lists them) and full keyboard use of rows, headers and dialogs; WCAG AA contrast in light and dark, checked with axe-core in the self-test
 
 **Downstream tables:** CI can rebuild tables in other repositories with each change and report what breaks ([docs/downstream.md](docs/downstream.md)).
