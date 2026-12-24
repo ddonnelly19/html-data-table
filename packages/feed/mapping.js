@@ -171,6 +171,10 @@ function mapRows(src,data,cols,prov){
       else if(prov&&!r.blank&&c.k!==prov.keyCol)claims[c.k]=[{value:r.v,rank:"preferred",why:"single",refs:[{source:prov.source,record:"",field:r.f||"",original:r.raw,retrieved:prov.retrieved}]}];
       if(Array.isArray(od)&&od.length)dis[c.k]=od.map(x=>({s:x.title??x.source,id:x.source,v:x.value}));
     }
+    // A column's link target (`link: "url"`) is a row key that is not a column: map it like one, so the value links on live rows too
+    for(const c of cols)if(typeof c.link==="string"&&!(c.link in row)){
+      const r=mapValue(norm(src.fields&&src.fields[c.link]!=null?src.fields[c.link]:{from:"/"+c.link}),rec,{type:"string"},ctx);
+      if(!r.blank)row[c.link]=r.v}
     if(A){if(A["@hdt.checked"]!=null)row.chk=A["@hdt.checked"];if(A["@hdt.statusNote"]!=null)row.note=A["@hdt.statusNote"];
       if(Object.keys(dis).length){row.dis=dis;if(A["@hdt.disagreeShown"]!=null)row.disShown=A["@hdt.disagreeShown"]}}
     if(prov){const ids=prov.idCols||[];const rid=String(row[prov.keyCol||ids[0]]??ids.map(i=>row[i]).join(' / '));for(const[k,C]of Object.entries(claims))if(!mine.has(k))C[0].refs[0].record=rid}
