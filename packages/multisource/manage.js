@@ -18,6 +18,18 @@ const show=(/** @type {any} */ v)=>v==null||v===''?'—':Array.isArray(v)?v.map(
 const WHY={priority:'source priority',majority:'most sources agree',fresh:'other values are stale',recency:'most recently fetched',
   completeness:'most complete source',trust:'highest trust',order:'tie: first source in the list',agree:'all sources agree',single:'only one source',formula:'computed',union:'combined from every source'};
 
+// Live preview of edits (manage-preview.js): the merge code itself, run in the page on a sample of the records
+function preview(/** @type {any} */ result,/** @type {number} */ total,/** @type {{preview?:number,previewBytes?:number}} */ opts){
+  const limit=opts.preview??50;if(!limit||!result.inputs)return'';
+  const s=sample(result,limit,opts.previewBytes??1e6),read=(/** @type {string} */ f)=>fs.readFileSync(path.join(__dirname,f),'utf8');
+  const mod=(/** @type {string} */ name,/** @type {string} */ file)=>`__hdtModule(${json(name)},function(module,exports,require){\n${read(file)}\n});\n`;
+  return safe(`window.HDT_PREVIEW=${json({data:s.data,lookups:result.lookups,rows:s.rows,total})};
+(function(){const M={fs:{},path:{},'./feed-sources.js':{resolveFeeds:pkg=>({pkg,data:{}})}};
+const __hdtModule=(name,f)=>{const module={exports:{}};f(module,module.exports,n=>M[n]);M[name]=module.exports};
+${mod('../feed/mapping.js','../feed/mapping.js')}${mod('./merge.js','merge.js')}window.hdtMerge=M['./merge.js'].merge;window.hdtFormula=M['./merge.js'].parseFormula;window.hdtMapping=M['../feed/mapping.js']})();
+${read('manage-preview.js')}`)+'\n';
+}
+
 // a mapping in a few words: pointer(s), template or constant, then the steps it applies
 function mapText(/** @type {any} */ m){
   if(m==null)return'';if(typeof m==='string')return m;
@@ -32,7 +44,24 @@ const table=(/** @type {any} */ id,/** @type {any} */ head,/** @type {any} */ ro
   :`<p class="empty">${esc(empty)}</p>`;
 const h=(/** @type {any} */ s)=>({html:s}),plural=(/** @type {any} */ n,/** @type {any} */ w)=>`${n} ${w}${n===1?'':'s'}`;
 
-function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tableHref?:string,maxRows?:number,pkgFile?:string}} */ opts={}){
+// The records the page previews edits on: those of up to `limit` rows (rows that differ or have deprecated values first, then
+// rows several sources share), with a few that have no key, kept under about maxBytes. Each source's records are an object
+// by their original key, so "@key" mappings give the same result as in the full files.
+function sample(/** @type {any} */ result,/** @type {number} */ limit,/** @type {number} */ maxBytes){
+  const{rows,inputs={},spec}=result,K=spec.config.idCols[0];
+  const score=(/** @type {any} */ r)=>(r.dis?4:0)+(Object.values(r.claims||{}).some((/** @type {any} */ C)=>C.some((/** @type {any} */ c)=>c.rank==='deprecated'))?2:0)+((r.src||[]).length>1?1:0);
+  const by=/** @type {Map<string,[string,any][]>} */ (new Map()),data=/** @type {Record<string,Record<string,any>>} */ ({});
+  let bytes=0,n=0;
+  const add=(/** @type {string} */ s,/** @type {any} */ x)=>{data[s][String(x.rec.key)]=x.rec.v;bytes+=JSON.stringify(x.rec.v).length};
+  for(const[s,L]of Object.entries(inputs)){data[s]={};let lone=0;
+    for(const x of /** @type {any[]} */ (L)){if(x.key==null){if(lone++<3)add(s,x);continue}
+      const k=String(x.key);let a=by.get(k);if(!a)by.set(k,a=[]);a.push([s,x])}}
+  for(const r of rows.slice().sort((/** @type {any} */ a,/** @type {any} */ b)=>score(b)-score(a))){
+    if(n>=limit||(n&&bytes>=maxBytes))break;const a=by.get(String(r[K]));if(!a)continue;for(const[s,x]of a)add(s,x);n++}
+  return{data,rows:n};
+}
+
+function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tableHref?:string,maxRows?:number,pkgFile?:string,preview?:number,previewBytes?:number}} */ opts={}){
   const{rows,report}=result,R=new Map(pkg.resources.map((/** @type {any} */ r)=>[r.name,r]));
   const T=pkg.resources.find((/** @type {any} */ r)=>r['x-merge']),X=T['x-merge'],S=X.survivorship||{},F=T.schema.fields;
   const K=/** @type {any} */ ([].concat(T.schema.primaryKey))[0],label=F.find((/** @type {any} */ f)=>f.name!==K&&(f.type||'string')==='string'&&f['x-formula']==null);
@@ -150,7 +179,7 @@ document.getElementById('q').addEventListener('input',e=>{const q=e.target.value
 // Edit settings (manage-edit.js): the package as built, the units and rules it accepts
 window.HDT_EDIT=${json({pkg,units:[...Object.keys(M.UNITS),...Object.keys(M.ALIAS||{})],rules:RULES,file:opts.pkgFile||'datapackage.json'})};
 window.mapText=${safe(mapText.toString())};
-${safe(fs.readFileSync(path.join(__dirname,'manage-edit.js'),'utf8'))}
+${preview(result,rows.length,opts)}${safe(fs.readFileSync(path.join(__dirname,'manage-edit.js'),'utf8'))}
 </script></body></html>
 `;
 }

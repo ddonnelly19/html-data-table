@@ -267,7 +267,35 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),ep,'--data',dp]);const er=JSON.parse(fs.readFileSync(dp,'utf8')).find((/** @type {any} */ r)=>r.id==='ST-001');fs.rmSync(ep);fs.rmSync(dp);
   ok('manage edit: kept over a reload; the downloaded package merges with the edits applied',kept===4&&dl.suggestedFilename()==='datapackage.json'&&edited.resources[0]['x-priority']===30&&er&&er.elev===1219,JSON.stringify({kept,f:dl.suggestedFilename(),elev:er&&er.elev}));
   await page.click('#mdiscard');ok('manage edit: Discard brings back the package as built',await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length===0&&!localStorage.length));
-  ok('manage edit: no script errors',!errors.length,errors.join('; '));
+  // #204: the preview, and adding fields, deprecated values and sources
+  {const pr2='.ev[data-src="network-a"][data-p="x-priority"] input',result=()=>page.evaluate(()=>/** @type {any} */ (window).hdtPreviewResult()),J=JSON.stringify;
+   ok('manage preview: shown while editing',await page.locator('#preview').isVisible());
+   await page.fill(pr2,'30');await page.dispatchEvent(pr2,'change');let r=await result();
+   ok('manage preview: a priority change lists the values it changes, rounded as the table shows them',r.cells.some((/** @type {string[]} */ c)=>c[0]==='ST-001'&&c[2]==='1200'&&c[3]==='1219')&&r.cells.every((/** @type {string[]} */ c)=>[c[2],c[3]].every(v=>!/\.\d{3}/.test(v))),J(r.cells));
+   await page.click('#editor [data-e="field"]');await page.fill('#medit [name=name]','twice');await page.selectOption('#medit [name=type]','number');await page.fill('#medit [name=formula]','{nope} * 2');await page.click('#msave');
+   const fbad=await page.textContent('#merr');await page.fill('#medit [name=formula]','{elev} * 2');await page.click('#msave');r=await result();
+   ok('manage edit: a formula field is checked, added and previewed',/\{nope\} is not a field/.test(fbad||'')&&r.cells.some((/** @type {string[]} */ c)=>c[0]==='ST-001'&&c[1]==='twice'&&c[3]==='2438'),fbad+' '+J(r.cells));
+   await page.click('#editor [data-e="dep"]');await page.selectOption('#medit [name=source]','network-a');await page.selectOption('#medit [name=field]','name');await page.click('#msave');
+   const need=await page.textContent('#merr');await page.fill('#medit [name=reason]','typo');await page.click('#msave');
+   ok('manage edit: deprecating a value needs a reason and is listed',/Give a reason/.test(need||'')&&/Deprecated · Network A · Name/.test(await page.innerText('#changes')),need||'');
+   const csv=path.join(dir,'network-c.csv');fs.writeFileSync(csv,'station,elevation,temp\nST-001,1300,7\nST-009,50,9\n');
+   await page.click('#editor [data-e="source"]');await page.setInputFiles('#medit [name=file]',csv);await page.waitForFunction(()=>/** @type {any} */ (document.querySelector('#medit [name=name]')).value==='network-c');
+   await page.fill('#medit [name=priority]','1');await page.click('#msave');r=await result();
+   ok('manage edit: a source added from a file is mapped by name and previewed',J(r.added)==='["ST-009"]'&&r.cells.some((/** @type {string[]} */ c)=>c[0]==='ST-001'&&c[2]==='1200'&&c[3]==='1300'),J(r));
+   if(axeSrc){await page.addScriptTag({content:axeSrc});const v=await page.evaluate(async()=>(await /** @type {any} */ (window).axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag22aa']})).violations.map((/** @type {any} */ x)=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target}`));
+    ok('manage preview: accessibility with the editor and preview open',!v.length,v.join('; '))}
+   await page.reload();r=await result();ok('manage preview: an added source is still previewed after a reload',J(r.added)==='["ST-009"]',J(r));
+   const [d2]=await Promise.all([page.waitForEvent('download'),page.click('#mdl')]),ap=path.join(dir,'added.json'),ad=path.join(dir,'added-data.json');
+   fs.copyFileSync(/** @type {string} */ (await d2.path()),ap);cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),ap,'--data',ad]);
+   const rows=JSON.parse(fs.readFileSync(ad,'utf8'));for(const f of [ap,ad,csv])fs.rmSync(f);
+   ok('manage edit: the downloaded package merges to what the preview showed',rows.length===6&&rows.find((/** @type {any} */ x)=>x.id==='ST-001').twice===2600,J(rows).slice(0,300));
+   await page.click('#editbtn');await page.click('#editor [data-e="drop"]');r=await result();
+   ok('manage edit: an added source can be removed',!r.added.length&&!/network-c/.test(await page.innerText('#changes')),J(r.added));
+   await page.selectOption('#editor [data-e="edit"]','wind');await page.click('#mremove');
+   ok('manage edit: removing a field another formula uses says so in the preview',/chill|wind/i.test(await page.innerText('#preview [role=alert]')),await page.innerText('#preview'));
+   await page.click('#mdiscard');ok('manage edit: Discard hides nothing but the changes',await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length===0&&!localStorage.length));
+   ok('manage: preview 0 leaves the merge code and Add source out',!/hdtMerge|HDT_PREVIEW=/.test(manage(pkg,res,{preview:0})));
+   ok('manage preview: no script errors',!errors.length,errors.join('; '))}
   fs.mkdirSync(path.join(path.dirname(file),'m'),{recursive:true});
   const cli=cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),path.join(dir,'datapackage.json'),path.join(path.dirname(file),'cli.html'),'--manage',path.join(path.dirname(file),'m','cli-manage.html')]).toString();
   ok('merge.js --manage writes the page and links the table to it',/wrote .*cli-manage\.html/.test(cli)&&/<nav class="hlinks"[^>]*><a href="m\/cli-manage\.html" title="[^"]+">Data management<\/a>/.test(fs.readFileSync(path.join(path.dirname(file),'cli.html'),'utf8'))&&/href="\.\.\/cli\.html"/.test(fs.readFileSync(path.join(path.dirname(file),'m','cli-manage.html'),'utf8')))
