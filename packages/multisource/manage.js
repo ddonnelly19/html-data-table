@@ -23,7 +23,10 @@ function preview(/** @type {any} */ result,/** @type {number} */ total,/** @type
   const limit=opts.preview??50;if(!limit||!result.inputs)return'';
   const s=sample(result,limit,opts.previewBytes??1e6),read=(/** @type {string} */ f)=>fs.readFileSync(path.join(__dirname,f),'utf8');
   const mod=(/** @type {string} */ name,/** @type {string} */ file)=>`__hdtModule(${json(name)},function(module,exports,require){\n${read(file)}\n});\n`;
-  return safe(`window.HDT_PREVIEW=${json({data:s.data,lookups:result.lookups,rows:s.rows,total})};
+  // what merge() read from the feeds, for a package that leaves it to them
+  const feeds=Object.fromEntries(result.package.resources.filter((/** @type {any} */ r)=>r.format==='odata').map((/** @type {any} */ r)=>[r.name,{'x-retrieved':r['x-retrieved'],'x-map':r['x-map']}]));
+  const schema=result.package.resources.find((/** @type {any} */ r)=>r['x-merge']).schema;
+  return safe(`window.HDT_PREVIEW=${json({data:s.data,lookups:result.lookups,rows:s.rows,total,feeds,schema})};
 (function(){const M={fs:{},path:{},'./feed-sources.js':{resolveFeeds:pkg=>({pkg,data:{}})}};
 const __hdtModule=(name,f)=>{const module={exports:{}};f(module,module.exports,n=>M[n]);M[name]=module.exports};
 ${mod('../feed/mapping.js','../feed/mapping.js')}${mod('./merge.js','merge.js')}window.hdtMerge=M['./merge.js'].merge;window.hdtFormula=M['./merge.js'].parseFormula;window.hdtMapping=M['../feed/mapping.js']})();
@@ -48,7 +51,8 @@ const h=(/** @type {any} */ s)=>({html:s}),plural=(/** @type {any} */ n,/** @typ
 // rows several sources share), with a few that have no key, kept under about maxBytes. Each source's records are an object
 // by their original key, so "@key" mappings give the same result as in the full files.
 function sample(/** @type {any} */ result,/** @type {number} */ limit,/** @type {number} */ maxBytes){
-  const{rows,inputs={},spec}=result,K=spec.config.idCols[0];
+  // the join key, not the table's first identifying column, which may be a label (spec idCols)
+  const{rows,inputs={}}=result,K=[].concat(result.package.resources.find((/** @type {any} */ r)=>r['x-merge']).schema.primaryKey)[0];
   const score=(/** @type {any} */ r)=>(r.dis?4:0)+(Object.values(r.claims||{}).some((/** @type {any} */ C)=>C.some((/** @type {any} */ c)=>c.rank==='deprecated'))?2:0)+((r.src||[]).length>1?1:0);
   const by=/** @type {Map<string,[string,any][]>} */ (new Map()),data=/** @type {Record<string,Record<string,any>>} */ ({});
   let bytes=0,n=0;
@@ -59,6 +63,15 @@ function sample(/** @type {any} */ result,/** @type {number} */ limit,/** @type 
   for(const r of rows.slice().sort((/** @type {any} */ a,/** @type {any} */ b)=>score(b)-score(a))){
     if(n>=limit||(n&&bytes>=maxBytes))break;const a=by.get(String(r[K]));if(!a)continue;for(const[s,x]of a)add(s,x);n++}
   return{data,rows:n};
+}
+
+// The package the editor changes. A feed source may leave its mapping to the feed; the editor needs it written out, or
+// mapping one field would replace all the others.
+function editable(/** @type {any} */ pkg,/** @type {any} */ result){
+  const out=JSON.parse(JSON.stringify(pkg));
+  for(const r of out.resources){if(r.format!=='odata'||r['x-map']&&r['x-map'].fields)continue;
+    const f=result.package.resources.find((/** @type {any} */ x)=>x.name===r.name);if(f&&f['x-map'])r['x-map']={...f['x-map'],...r['x-map']}}
+  return out;
 }
 
 function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tableHref?:string,maxRows?:number,pkgFile?:string,preview?:number,previewBytes?:number}} */ opts={}){
@@ -177,7 +190,7 @@ document.getElementById('q').addEventListener('input',e=>{const q=e.target.value
 </script>
 <script>
 // Edit settings (manage-edit.js): the package as built, the units and rules it accepts
-window.HDT_EDIT=${json({pkg,units:[...Object.keys(M.UNITS),...Object.keys(M.ALIAS||{})],rules:RULES,file:opts.pkgFile||'datapackage.json'})};
+window.HDT_EDIT=${json({pkg:editable(pkg,result),units:[...Object.keys(M.UNITS),...Object.keys(M.ALIAS||{})],rules:RULES,file:opts.pkgFile||'datapackage.json'})};
 window.mapText=${safe(mapText.toString())};
 ${preview(result,rows.length,opts)}${safe(fs.readFileSync(path.join(__dirname,'manage-edit.js'),'utf8'))}
 </script></body></html>

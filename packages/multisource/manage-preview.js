@@ -14,6 +14,15 @@ const show=(/** @type {any} */ v)=>v==null||v===''||v==='—'||(Array.isArray(v)
 function run(/** @type {any} */ pkg){
   const p=clone(pkg),data=clone(P.data);
   for(const r of p.resources){
+    if(r['x-merge']){if(!(r.schema.fields||[]).length)r.schema=clone(P.schema);continue}
+    const f=r.format==='odata'&&P.feeds[r.name];if(!f)continue;
+    if(r['x-retrieved']==null)r['x-retrieved']=f['x-retrieved'];
+    const M=r['x-map']=r['x-map']||{},F=f['x-map']||{};
+    if(M.key==null)M.key=F.key;
+    if(M.fields==null)M.fields=clone(F.fields||{});
+    // a unit the feed declares, for a mapping of the same property that names none
+    else for(const[k,m]of Object.entries(M.fields)){const u=F.fields&&F.fields[k];if(u&&u.unit&&(typeof m==='string'?m:!(/** @type {any} */ (m)).unit&&(/** @type {any} */ (m)).from)===u.from)M.fields[k]={...(typeof m==='string'?{from:m}:/** @type {any} */ (m)),unit:u.unit}}}
+  for(const r of p.resources){
     if(r['x-lookup']){data[r.name]=clone(P.lookups[r.name]||{});r['x-lookup']={};r.path='preview'}
     else if(data[r.name]){r.path='preview';delete r.data;delete r['x-records']}
     else if(!r['x-merge'])throw new Error(`No sample of ${r.title||r.name} is kept in this browser: remove the source and add it again to preview it.`)}
