@@ -59,8 +59,18 @@ function validate(spec,rows){
         if(t&&t.columns!=null){if(!Array.isArray(t.columns)||!t.columns.every(isStr))E.push(`config.toggles[${i}].columns: must be a list of column keys`);else if(keys.size)for(const k of t.columns)if(!keys.has(k))W.push(`config.toggles[${i}].columns: "${k}" is not a column`);if(t.group!=null)W.push(`config.toggles[${i}]: a grouped toggle only filters; columns is ignored`)}})}
     if(cfg.source!=null){const s=cfg.source;
       if(!isObj(s))E.push('config.source: must be {url, format, records, fields}');
-      else{if(!isStr(s.url)||!s.url)E.push('config.source.url: a URL or relative path is required');
-        else if(/^[a-z][a-z0-9+.-]*:/i.test(s.url)&&!/^https?:/i.test(s.url))E.push('config.source.url: only http(s) or a relative path');
+      else{const web=(/** @type {string} */ k,/** @type {any} */ v)=>{if(!isStr(v)||!v)E.push(`config.source.${k}: a URL or relative path is required`);
+          else if(/^[a-z][a-z0-9+.-]*:/i.test(v)&&!/^https?:/i.test(v))E.push(`config.source.${k}: only http(s) or a relative path`)};
+        if(s.url!=null&&s.manifest!=null)E.push('config.source: give url or manifest, not both');
+        else if(s.manifest!=null){web('manifest',s.manifest);if(s.format==='odata')E.push('config.source.format: odata does not apply to a manifest')}
+        else web('url',s.url);
+        if(s.manifest==null){for(const k of['base','transform','concurrency','onError'])if(s[k]!=null)E.push(`config.source.${k}: only with a manifest`)}
+        else{if(s.base!=null&&!isStr(s.base))E.push('config.source.base: must be a URL or path the manifest\'s file names are read against');
+          if(s.transform!=null&&!(isStr(s.transform)&&/^[A-Za-z_$][\w$]*$/.test(s.transform)))E.push('config.source.transform: must be the name of a function in window.HDT_TRANSFORM');
+          if(s.concurrency!=null&&!(Number.isInteger(s.concurrency)&&s.concurrency>0&&s.concurrency<=64))E.push('config.source.concurrency: must be a whole number from 1 to 64');
+          if(s.onError!=null&&!['fail','skip'].includes(s.onError))E.push('config.source.onError: must be fail or skip')}
+        if(s.cache!=null&&!['default','no-store','reload','no-cache','force-cache'].includes(s.cache))E.push('config.source.cache: must be default, no-store, reload, no-cache or force-cache (a fetch cache mode)');
+        if(s.provenance!=null&&typeof s.provenance!=='boolean')E.push('config.source.provenance: must be true or false');
         if(s.format!=null&&!['json','ndjson','csv','tsv','odata'].includes(s.format))E.push('config.source.format: must be json, ndjson, csv, tsv or odata');
         if(s.maxPages!=null&&!(Number.isInteger(s.maxPages)&&s.maxPages>0))E.push('config.source.maxPages: must be a whole number above 0 (OData pages to follow)');
         if(s.dialect!=null&&!(isObj(s.dialect)&&(s.dialect.delimiter==null||(isStr(s.dialect.delimiter)&&s.dialect.delimiter.length===1))&&(s.dialect.quoteChar==null||(isStr(s.dialect.quoteChar)&&s.dialect.quoteChar.length===1))))E.push('config.source.dialect: must be {delimiter, quoteChar, header} with one-character delimiter and quoteChar');

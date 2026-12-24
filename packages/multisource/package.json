@@ -1,6 +1,6 @@
 {
   "name": "@hdt/multisource",
-  "version": "1.19.0",
+  "version": "1.21.0",
   "private": true,
   "description": "Multi-source data model: merge sources (files or feeds) with survivorship, per-value provenance, PROV-O, the merged feed and the data management page",
   "main": "merge.js",

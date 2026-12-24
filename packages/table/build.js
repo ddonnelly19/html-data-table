@@ -16,12 +16,15 @@ const json=(/** @type {any} */ v)=>JSON.stringify(v).replace(/</g,BS+'u003c');
 // A table with config.source loads its rows when the page opens: a small script (the shared mapping module plus loader.js)
 // fetches the URL, maps the records to rows and sets window.__HDT_ROWS and __HDT_META; then the page script, held back as text, is started.
 // The rows built into the page stay as the snapshot shown when the fetch fails.
-function withLoader(/** @type {any} */ s,/** @type {any} */ cfg){
+// scripts (build option, --script on the command line): page code that runs first, in its own <script>; it registers the functions that
+// config.source.transform names, as window.HDT_TRANSFORM.name = (data, {url, file}) => records.
+function withLoader(/** @type {any} */ s,/** @type {any} */ cfg,/** @type {string[]} */ scripts=[]){
   const head='<script>\n// Generic data table template.';
   if(!s.includes(head))die('template: the page script was not found');
   const mapping=fs.readFileSync(path.join(__dirname,'..','feed','mapping.js'),'utf8'),loader=fs.readFileSync(path.join(__dirname,'loader.js'),'utf8');
   const safe=(/** @type {any} */ t)=>t.replace(/<\/script/gi,BS+'u003c/script');
-  return s.replace(head,()=>'<script>\nwindow.__HDT_CFG='+json(cfg)+';\n'+safe(mapping)+'\n'+safe(loader)+'\n</script>\n<script type="text/hdt-main" id="hdt-main">\n// Generic data table template.');
+  const own=scripts.map(t=>'<script>\nwindow.HDT_TRANSFORM=window.HDT_TRANSFORM||{};\n'+safe(t)+'\n</script>\n').join('');
+  return s.replace(head,()=>own+'<script>\nwindow.__HDT_CFG='+json(cfg)+';\n'+safe(mapping)+'\n'+safe(loader)+'\n</script>\n<script type="text/hdt-main" id="hdt-main">\n// Generic data table template.');
 }
 // Rows are embedded column by column, so each key is written once: {n: rows, k: [keys], c: [one entry per key]}. An entry is
 // the list of values, {d: [distinct strings], i: [index per row]} for a text column with few distinct values, or
@@ -38,8 +41,11 @@ function columnar(rows){
     return v});
   return{n:rows.length,k:keys,c};
 }
-function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__dirname,'template.html')){
+function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__dirname,'template.html'),/** @type {{scripts?:string[]}} */ opts={}){
   const v=require('./validate.js').validate(spec,rows);
+  const src=spec.config&&spec.config.source;
+  if(src&&src.transform&&!(opts.scripts||[]).some(t=>t.includes(src.transform)))console.warn(`warning: config.source.transform "${src.transform}" is not in any --script; the page will fall back to its saved rows`);
+  if(opts.scripts&&opts.scripts.length&&!src)console.warn('warning: scripts are only added to a page with config.source');
   for(const w of v.warnings)console.warn('warning: '+w);
   if(v.errors.length)die('The spec or data has '+v.errors.length+' problem'+(v.errors.length>1?'s':'')+':\n  '+v.errors.join('\n  '));
   const ids=spec.config.idCols;
@@ -66,10 +72,10 @@ function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__d
   const ver=require('./package.json').version;
   /** @type {Record<string,any>} */
   const sub={__BUILT__:`<div class="built" id="built">Built with html-data-table ${esc(ver)} · generated <time datetime="${at.toISOString()}">${esc(when)}</time></div>`,__CONFIG__:json(spec.config),__COLS__:json(cols),__META__:json(meta),__DATA__:json(columnar(rows)),
-    __TITLE__:esc(spec.title),__SUBTITLE__:(spec.subtitle||'').replaceAll('{count}',()=>rows.length),__NOTES__:spec.notes||'',
+    __TITLE__:esc(spec.title),__SUBTITLE__:(spec.subtitle||'').replaceAll('{count}',()=>src?`<span class="hdt-count">${rows.length}</span>`:String(rows.length)),__NOTES__:spec.notes||'',
     __LINKS__:(spec.links||[]).length?`<nav class="hlinks" aria-label="Related pages">${spec.links.map((/** @type {any} */ l)=>`<a href="${esc(l.href)}"${l.tip?` title="${esc(l.tip)}"`:''}${l.newTab?' target="_blank" rel="noopener"':''}>${esc(l.text)}</a>`).join('')}</nav>`:''};
   let s=fs.readFileSync(tpl,'utf8').replace(/\r\n/g,'\n');
-  if(spec.config.source)s=withLoader(s,{source:spec.config.source,cols,idCols:ids,keyCol:spec.config.keyCol,snapshot:rows.length});
+  if(spec.config.source)s=withLoader(s,{source:spec.config.source,cols,idCols:ids,keyCol:spec.config.keyCol,snapshot:rows.length},opts.scripts);
   for(const k in sub)if(!s.includes(k)&&(k!=='__LINKS__'||sub[k])&&k!=='__BUILT__')die('template is missing '+k);  // __LINKS__ and __BUILT__ are optional for older templates
   // One pass over the template, so placeholder text or "$" inside a value is left alone.
   return s.replace(new RegExp(Object.keys(sub).join('|'),'g'),k=>sub[k]);
@@ -87,10 +93,12 @@ if(require.main===module){
     /** @type {{spec:any, rows:any[]}} */ let page={spec:null,rows:[]};try{page=require('./from-feed.js').fromFeed(require('../feed/feed.js').readFeed(target),viewFile?JSON.parse(fs.readFileSync(viewFile,'utf8')):{})}
     catch(e){die(/** @type {Error} */ (e).message)}
     fs.writeFileSync(out,build(page.spec,page.rows));console.log(`wrote ${out} (${page.rows.length} rows)`);process.exit(0)}
-  const [specFile,dataFile,out,...extra]=process.argv.slice(2);
-  if(!out||extra.length)die('Usage: node build.js spec.json data.json out.html  (or --feed <dir|Set.json> [--view view.json] out.html)');
+  const args=process.argv.slice(2),scriptFiles=/** @type {string[]} */ ([]);
+  for(let i=args.indexOf('--script');i>=0;i=args.indexOf('--script')){const f=args.splice(i,2)[1];if(!f)die('--script needs a file');scriptFiles.push(f)}
+  const [specFile,dataFile,out,...extra]=args;
+  if(!out||extra.length)die('Usage: node build.js [--script file.js]… spec.json data.json out.html  (or --feed <dir|Set.json> [--view view.json] out.html)');
   const read=(/** @type {any} */ f)=>JSON.parse(fs.readFileSync(f,'utf8'));
   const spec=read(specFile),rows=read(dataFile);
-  fs.writeFileSync(out,build(spec,rows));
+  fs.writeFileSync(out,build(spec,rows,undefined,{scripts:scriptFiles.map(f=>fs.readFileSync(f,'utf8'))}));
   console.log(`wrote ${out} (${rows.length} rows)`);
 }
