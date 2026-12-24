@@ -8,9 +8,9 @@
 const fs=require('fs'),path=require('path');
 const {merge}=require('./packages/multisource/merge.js');
   const a=process.argv.slice(2),flag=(/** @type {any} */ n)=>{const i=a.indexOf(n);if(i<0)return null;const v=a[i+1];a.splice(i,2);return v};
-  const specOut=flag('--spec'),dataOut=flag('--data'),repOut=flag('--report'),provOut=flag('--prov'),manOut=flag('--manage'),odOut=flag('--odata');
+  const specOut=flag('--spec'),dataOut=flag('--data'),repOut=flag('--report'),provOut=flag('--prov'),manOut=flag('--manage'),odOut=flag('--odata'),preview=flag('--preview');
   const[pkgFile,out]=a;
-  if(!pkgFile||a.length>2){console.error('Usage: node merge.js datapackage.json [out.html] [--spec spec.json] [--data data.json] [--report report.json] [--prov prov.jsonld] [--manage manage.html] [--odata dir]');process.exit(1)}
+  if(!pkgFile||a.length>2){console.error('Usage: node merge.js datapackage.json [out.html] [--spec spec.json] [--data data.json] [--report report.json] [--prov prov.jsonld] [--manage manage.html] [--preview rows] [--odata dir]');process.exit(1)}
   /** @type {any} */
   let res;
   try{res=merge(JSON.parse(fs.readFileSync(pkgFile,'utf8')),{baseDir:path.dirname(path.resolve(pkgFile))})}
@@ -29,7 +29,7 @@ const {merge}=require('./packages/multisource/merge.js');
   console.log(`${report.entities} rows; disagreements: `+(d.length?d.map(([k,n])=>k+' '+n).join(', '):'none')+(report.deprecated?`; ${report.deprecated} deprecated values`:''));
   // data management page, linked both ways with the table page
   const rel=(/** @type {any} */ from,/** @type {any} */ to)=>path.relative(path.dirname(path.resolve(from)),path.resolve(to)).split(path.sep).join('/');
-  if(manOut){fs.writeFileSync(manOut,require('./packages/multisource/manage.js').manage(res.package,res,{tableHref:out&&rel(manOut,out),pkgFile:path.basename(pkgFile)}));console.log('wrote '+manOut)
+  if(manOut){fs.writeFileSync(manOut,require('./packages/multisource/manage.js').manage(res.package,res,{tableHref:out&&rel(manOut,out),pkgFile:path.basename(pkgFile),...(preview!=null?{preview:Number(preview)}:{})}));console.log('wrote '+manOut)
     if(out)spec.links=[...(spec.links||[]),{href:rel(out,manOut),text:'Data management',tip:'Sources, survivorship rules, field mapping, conflicts and deprecated values'}]}
   const feed=res.feed(odOut&&provFile?{provenance:path.relative(path.resolve(odOut),path.resolve(provFile)).split(path.sep).join('/')}:{});
   if(odOut){fs.mkdirSync(odOut,{recursive:true});

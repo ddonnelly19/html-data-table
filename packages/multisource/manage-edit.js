@@ -17,10 +17,14 @@ let pkg=(()=>{try{const p=JSON.parse(store.get()||'null');if(p&&Array.isArray(p.
 const res=(/** @type {any} */ p,/** @type {string} */ n)=>p.resources.find((/** @type {any} */ r)=>r.name===n)||{};
 const mergedOf=(/** @type {any} */ p)=>p.resources.find((/** @type {any} */ r)=>r['x-merge'])||{schema:{fields:[]},'x-merge':{}};
 const KEYF=/** @type {string} */ ([].concat(mergedOf(ORIG).schema.primaryKey||[])[0]);
-const SOURCES=/** @type {string[]} */ ([].concat(mergedOf(ORIG)['x-merge'].from||[]));
-const FIELDS=(mergedOf(ORIG).schema.fields||[]).filter((/** @type {any} */ f)=>f['x-formula']==null);
-const fTitle=(/** @type {string} */ n)=>{const f=(mergedOf(ORIG).schema.fields||[]).find((/** @type {any} */ x)=>x.name===n)||{};return (f['x-table']||{}).l||f.title||n};
-const sTitle=(/** @type {string} */ n)=>res(ORIG,n).title||n;
+// sources and fields as edited, then those removed, so a removed one can still be named
+const from=(/** @type {any} */ p)=>/** @type {string[]} */ ([].concat(mergedOf(p)['x-merge'].from||[]));
+const fieldsOf=(/** @type {any} */ p)=>/** @type {any[]} */ (mergedOf(p).schema.fields||[]);
+const allSources=()=>[...new Set([...from(ORIG),...from(pkg)])];
+const mappable=()=>fieldsOf(pkg).filter(f=>f['x-formula']==null);
+const field=(/** @type {string} */ n)=>fieldsOf(pkg).find(x=>x.name===n)||fieldsOf(ORIG).find(x=>x.name===n);
+const fTitle=(/** @type {string} */ n)=>{const f=field(n)||{};return (f['x-table']||{}).l||f.title||n};
+const sTitle=(/** @type {string} */ n)=>res(pkg,n).title||res(ORIG,n).title||n;
 
 // ---- reading and writing the package ----
 const getMap=(/** @type {any} */ p,/** @type {string} */ s,/** @type {string} */ f)=>{const M=res(p,s)['x-map']||{};return f===KEYF?M.key:(M.fields||{})[f]};
@@ -30,7 +34,9 @@ const surv=(/** @type {any} */ p)=>{const X=mergedOf(p)['x-merge']=mergedOf(p)['
 const ruleOf=(/** @type {any} */ p,/** @type {string} */ rf)=>{const S=surv(p);return rf?((S.fields||{})[rf]||{}):S};
 function setRule(/** @type {string} */ rf,/** @type {string} */ k,/** @type {any} */ v){const S=surv(pkg);let r=S;if(rf){S.fields=S.fields||{};r=S.fields[rf]=S.fields[rf]||{}}
   if(v==null)delete r[k];else r[k]=v;if(rf&&!Object.keys(r).length)delete S.fields[rf]}
-const save=()=>{if(JSON.stringify(pkg)===JSON.stringify(ORIG))store.del();else store.set(JSON.stringify(pkg));drawChanges();drawMap()};
+const save=()=>{if(JSON.stringify(pkg)===JSON.stringify(ORIG))store.del();else store.set(JSON.stringify(pkg));drawChanges();drawMap();drawPreview()};
+// the preview section is manage-preview.js's; absent when the page was built without one
+function drawPreview(){if(W.hdtPreview)W.hdtPreview(pkg,ORIG,on||changes().length>0)}
 
 // ---- checks ----
 const ptrOk=(/** @type {string} */ p)=>p==='@key'||/^\/./.test(p)||p==='/';
@@ -54,7 +60,9 @@ const FORM_KEYS=['from','unit','scale','offset','round','case','match','map','mi
 
 // ---- changes: every difference between the package as built and the edited one ----
 function changes(){const out=[],J=(/** @type {any} */ x)=>JSON.stringify(x);
-  for(const name of SOURCES){const s={name},a=res(ORIG,name),b=res(pkg,name);
+  const was=new Set(from(ORIG)),is=new Set(from(pkg));
+  for(const name of allSources()){const s={name},a=res(ORIG,name),b=res(pkg,name);
+    if(!was.has(name)||!is.has(name)){out.push({what:`Source · ${sTitle(name)}`,from:was.has(name)?'used':'—',to:is.has(name)?'added':'removed'});if(!is.has(name))continue}
     for(const [p,l] of [['x-priority','priority'],['x-trust','trust'],['x-staleDays','stale after (days)']])if(J(a[p])!==J(b[p]))out.push({what:`${sTitle(s.name)} · ${l}`,from:a[p]??'—',to:b[p]??'—'});
     const fs=new Set([KEYF,...Object.keys((a['x-map']||{}).fields||{}),...Object.keys((b['x-map']||{}).fields||{})]);
     for(const f of fs){const x=getMap(ORIG,s.name,f),y=getMap(pkg,s.name,f);if(J(x)!==J(y))out.push({what:`${sTitle(s.name)} · ${fTitle(f)}`,from:x==null?'not mapped':W.mapText(x),to:y==null?'not mapped':W.mapText(y)})}}
@@ -62,16 +70,140 @@ function changes(){const out=[],J=(/** @type {any} */ x)=>JSON.stringify(x);
   for(const rf of rfs){const a=ruleOf(ORIG,rf),b=ruleOf(pkg,rf),who=rf?fTitle(rf):'Whole table';
     if(J(a.rules)!==J(b.rules))out.push({what:`Rules · ${who}`,from:(a.rules||[]).join(' → ')||'default',to:(b.rules||[]).join(' → ')||'default'});
     if(J(a.maxAgeDays)!==J(b.maxAgeDays))out.push({what:`Rules · ${who} · stale after (days)`,from:a.maxAgeDays??'—',to:b.maxAgeDays??'—'})}
+  const F=new Set([...fieldsOf(ORIG),...fieldsOf(pkg)].map(f=>f.name));
+  for(const n of F){const a=fieldsOf(ORIG).find(f=>f.name===n),b=fieldsOf(pkg).find(f=>f.name===n);if(J(a)===J(b))continue;
+    const d=(/** @type {any} */ f)=>f?[f.title||f.name,f.type||'string',f.unit,f['x-formula']!=null&&'= '+f['x-formula']].filter(Boolean).join(' · '):'—';
+    out.push({what:`Field · ${fTitle(n)}`,from:d(a),to:b?d(b):'removed'})}
+  const dep=(/** @type {any} */ p)=>/** @type {any[]} */ (mergedOf(p)['x-merge'].deprecated||[]),A=new Set(dep(ORIG).map(J)),B=new Set(dep(pkg).map(J));
+  for(const d of dep(pkg))if(!A.has(J(d)))out.push({what:`Deprecated · ${depText(d)}`,from:'used',to:'deprecated: '+d.reason});
+  for(const d of dep(ORIG))if(!B.has(J(d)))out.push({what:`Deprecated · ${depText(d)}`,from:'deprecated: '+d.reason,to:'used again'});
   return out}
+const depText=(/** @type {any} */ d)=>[sTitle(d.source),fTitle(d.field),d.key!==undefined&&'row '+d.key,d.value!==undefined&&'value '+d.value].filter(Boolean).join(' · ');
+
+// ---- fields, sources and deprecated values: the Add and edit panel ----
+const ID=/^[a-z0-9][a-z0-9_.-]*$/,DATA_KEY=KEY+':data';
+// samples of added sources, so the preview still has them after a reload
+/** @type {Record<string,any>} */
+const samples=(()=>{try{return JSON.parse(localStorage.getItem(DATA_KEY)||'{}')||{}}catch(e){return{}}})();
+if(W.HDT_PREVIEW)Object.assign(W.HDT_PREVIEW.data,samples);
+const keepSamples=()=>{for(const n of Object.keys(samples))if(!from(pkg).includes(n))delete samples[n];
+  try{if(Object.keys(samples).length)localStorage.setItem(DATA_KEY,JSON.stringify(samples));else localStorage.removeItem(DATA_KEY)}catch(e){}};
+const opt=(/** @type {string} */ v,/** @type {string} */ t,/** @type {any} */ sel)=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(t)}</option>`;
+const label=(/** @type {string} */ l,/** @type {string} */ inner,/** @type {string} */ help='')=>`<label class="fl">${l}${help?` <span class="mute">${help}</span>`:''}${inner}</label>`;
+const input=(/** @type {string} */ n,/** @type {any} */ v,/** @type {string} */ more='')=>`<input name="${n}" value="${esc(v)}" spellcheck="false" ${more}>`;
+/**
+ * Show a form in the dialog. done(value) returns a list of errors, or nothing to close.
+ * @param {string} title @param {string} body @param {(v:(n:string)=>string, fm:HTMLFormElement)=>string[]|void} done @param {string} [remove]
+ * @param {()=>void} [onRemove]
+ */
+function form(title,body,done,remove,onRemove){
+  dlg.innerHTML=`<form method="dialog" novalidate><h2 id="medit-t">${esc(title)}</h2>${body}<div class="err" role="alert" id="merr"></div>
+   <p class="acts"><button value="save" id="msave">Save</button> ${remove?`<button value="remove" id="mremove" formnovalidate>${esc(remove)}</button> `:''}<button value="cancel" formnovalidate>Cancel</button></p></form>`;
+  const fm=/** @type {HTMLFormElement} */ (dlg.querySelector('form'));
+  fm.addEventListener('submit',e=>{const a=(/** @type {any} */ (e).submitter||{}).value;
+    if(a==='save'){const E=done(n=>(/** @type {any} */ (fm.elements.namedItem(n))).value.trim(),fm);if(E&&E.length){e.preventDefault();/** @type {HTMLElement} */ (fm.querySelector('#merr')).innerHTML=E.map(esc).join('<br>')}}
+    else if(a==='remove'&&onRemove)onRemove()});
+  dlg.showModal();return fm}
+const after=()=>{save();drawCells();drawEditor();drawPreview()};
+
+function openField(/** @type {string} */ name){
+  const f=name?field(name):{type:'string'},key=name===KEYF;
+  form(name?`Field ${fTitle(name)}`:'Add a field',
+    (name?'':label('Name',input('name','','required'),'lower case, used in the data'))+label('Title',input('title',f.title||''))+
+    `<div class="row">${label('Type',`<select name="type"${key?' disabled':''}>${['string','number','integer','boolean','date','datetime','array'].map(t=>opt(t,t,f.type||'string')).join('')}</select>`)}${label('Unit',input('unit',f.unit||'','placeholder="UCUM code"'))}</div>`+
+    (key?'':label('Formula',input('formula',f['x-formula']??''),'optional, such as {weight} / {power}; numbers only')),
+    (v,fm)=>{const E=[],n=name||v('name'),type=(/** @type {any} */ (fm.elements.namedItem('type'))).value,u=v('unit'),fx=key?'':v('formula');
+      if(!name){if(!ID.test(n))E.push('A name is lower case letters, digits, - _ .');else if(field(n)&&fieldsOf(pkg).some(x=>x.name===n))E.push(`There is already a field ${n}`)}
+      if(u&&!UNITS.has(u))E.push(`Unknown unit "${u}"`);
+      if(fx){if(type!=='number'&&type!=='integer')E.push('A formula field is a number or integer');
+        if(W.hdtFormula)try{const names=fieldsOf(pkg).map(x=>x.name),at=names.indexOf(n);for(const x of W.hdtFormula(fx).fields)if(!names.includes(x))E.push(`{${x}} is not a field`);else if(at>=0&&names.indexOf(x)>=at)E.push(`{${x}} comes after this field`)}catch(e){E.push('Formula: '+/** @type {Error} */ (e).message)}}
+      if(E.length)return E;
+      const L=mergedOf(pkg).schema.fields;let t=L.find((/** @type {any} */ x)=>x.name===n);if(!t)L.push(t={name:n});
+      const set=(/** @type {string} */ k,/** @type {any} */ val)=>{if(val)t[k]=val;else delete t[k]};
+      set('title',v('title'));if(!key&&!(t.type===undefined&&type==='string'))t.type=type;set('unit',u);if(!key)set('x-formula',fx);
+      if(fx)for(const s of from(pkg))setMap(s,n,null);
+      after()},
+    name&&!key?'Remove field':undefined,()=>{removeField(name);after()})}
+function removeField(/** @type {string} */ n){const T=mergedOf(pkg),X=T['x-merge'];
+  T.schema.fields=fieldsOf(pkg).filter(f=>f.name!==n);for(const s of from(pkg)){const M=res(pkg,s)['x-map'];if(M&&M.fields)delete M.fields[n]}
+  if(X.survivorship&&X.survivorship.fields)delete X.survivorship.fields[n];if(X.deprecated)X.deprecated=X.deprecated.filter((/** @type {any} */ d)=>d.field!==n)}
+
+function openDeprecate(){
+  form('Deprecate a value',label('Source',`<select name="source">${from(pkg).map(s=>opt(s,sTitle(s),'')).join('')}</select>`)+
+    label('Field',`<select name="field">${mappable().filter(f=>f.name!==KEYF).map(f=>opt(f.name,fTitle(f.name),'')).join('')}</select>`)+
+    label('Row key',input('key',''),'empty for every row')+label('Value',input('value',''),'empty for any value from this source')+label('Reason',input('reason','','required')),
+    v=>{if(!v('reason'))return['Give a reason'];if(!v('field'))return['Choose a field'];
+      const d=/** @type {Record<string,string>} */ ({source:v('source'),field:v('field')});for(const k of ['key','value','reason'])if(v(k))d[k]=v(k);
+      const X=mergedOf(pkg)['x-merge'];(X.deprecated=X.deprecated||[]).push(d);after()})}
+
+const norm=(/** @type {string} */ s)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+/** Where a file's records are: the list itself, or the first list inside it. */
+function findRecords(/** @type {any} */ d){if(Array.isArray(d))return{at:'',list:d};
+  if(d&&typeof d==='object')for(const k in d)if(Array.isArray(d[k]))return{at:'/'+k.replace(/~/g,'~0').replace(/\//g,'~1'),list:d[k]};
+  return null}
+function pointers(/** @type {any} */ o,/** @type {string} */ at,/** @type {Set<string>} */ out){
+  for(const k in o){const p=at+'/'+k.replace(/~/g,'~0').replace(/\//g,'~1'),v=o[k];if(v&&typeof v==='object'&&!Array.isArray(v))pointers(v,p,out);else out.add(p)}}
+function openSource(){
+  /** @type {{name:string, format:string, at:string, list:any[], ptrs:string[]}|null} */
+  let file=null;
+  const fm=form('Add a source',label('File','<input name="file" type="file" accept=".json,.csv,.tsv,.ndjson,.jsonl">','JSON, CSV, TSV or NDJSON; save it beside the package file')+
+    label('Id',input('name',''),'lower case, such as network-c')+label('Title',input('title',''))+
+    `<div class="row">${label('Fetched on',input('retrieved','','type="date"'))}${label('Priority',input('priority','','type="number"'),'lower wins')}</div>`+
+    label('Key','<select name="key"></select>','the field that joins it to the other sources'),
+    v=>{const E=[],n=v('name');if(!file)E.push('Choose a file');if(!ID.test(n))E.push('An id is lower case letters, digits, - _ .');else if(pkg.resources.some((/** @type {any} */ r)=>r.name===n))E.push(`${n} is already used`);
+      if(!v('retrieved'))E.push('Give the date the file was fetched');if(file&&!v('key'))E.push('Choose the key');if(E.length||!file)return E;
+      const fields=/** @type {Record<string,string>} */ ({});
+      for(const f of mappable()){if(f.name===KEYF)continue;const p=file.ptrs.find(p=>{const last=norm(p.slice(p.lastIndexOf('/')+1));return last===norm(f.name)||last===norm(f.title||'')});if(p)fields[f.name]=p}
+      const r=/** @type {Record<string,any>} */ ({name:n,...(v('title')?{title:v('title')}:{}),path:file.name,format:file.format,'x-retrieved':v('retrieved')});
+      if(v('priority'))r['x-priority']=Number(v('priority'));if(file.at)r['x-records']=file.at;r['x-map']={key:v('key'),fields};
+      pkg.resources.splice(pkg.resources.indexOf(mergedOf(pkg)),0,r);const X=mergedOf(pkg)['x-merge'];X.from=[...from(pkg),n];
+      if(W.HDT_PREVIEW){samples[n]=W.HDT_PREVIEW.data[n]=sampleOf(file.list,v('key'));keepSamples()}
+      after()});
+  const el=(/** @type {string} */ n)=>/** @type {any} */ (fm.elements.namedItem(n));
+  el('file').addEventListener('change',async()=>{const f=el('file').files[0],err=/** @type {HTMLElement} */ (fm.querySelector('#merr'));file=null;err.textContent='';el('key').innerHTML='';if(!f)return;
+    try{const ext=(/\.(\w+)$/.exec(f.name)||[])[1]?.toLowerCase(),format=ext==='jsonl'?'ndjson':ext||'json',found=findRecords(W.hdtMapping.parseText(await f.text(),format));
+      if(!found||!found.list.length)throw new Error('no list of records in this file');
+      const P=/** @type {Set<string>} */ (new Set());for(const x of found.list.slice(0,200))if(x&&typeof x==='object')pointers(x,'',P);
+      file={name:f.name,format,...found,ptrs:[...P]};
+      const stem=f.name.replace(/\.\w+$/,''),kl=norm(KEYF),guess=file.ptrs.find(p=>norm(p)===kl)||file.ptrs.find(p=>/id|code|key/i.test(p))||file.ptrs[0];
+      el('key').innerHTML=file.ptrs.map(p=>opt(p,p,guess)).join('');
+      if(!el('name').value)el('name').value=stem.toLowerCase().replace(/[^a-z0-9_.-]+/g,'-').replace(/^[^a-z0-9]+/,'');
+      if(!el('title').value)el('title').value=stem;
+      if(!el('retrieved').value)el('retrieved').value=new Date(f.lastModified).toISOString().slice(0,10);
+    }catch(e){err.textContent=`${f.name}: ${/** @type {Error} */ (e).message}`}})}
+/** Up to 100 records of a new source for the preview: those whose key the sample already has first. */
+function sampleOf(/** @type {any[]} */ list,/** @type {string} */ key){
+  const have=new Set();if(W.hdtPreviewKeys)for(const k of W.hdtPreviewKeys())have.add(String(k).toLowerCase());
+  const k=(/** @type {any} */ x)=>String(W.hdtMapping.get({v:x},key)??'').trim().toLowerCase();
+  return list.map((x,i)=>[have.has(k(x))?0:1,i]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,100).map(([,i])=>list[i])}
+function removeSource(/** @type {string} */ n){const X=mergedOf(pkg)['x-merge'],S=X.survivorship||{};
+  X.from=from(pkg).filter(s=>s!==n);pkg.resources=pkg.resources.filter((/** @type {any} */ r)=>r.name!==n);
+  if(X.deprecated)X.deprecated=X.deprecated.filter((/** @type {any} */ d)=>d.source!==n);
+  for(const r of [S,...Object.values(S.fields||{})])for(const k of ['priority','trust'])if(/** @type {any} */ (r)[k])delete /** @type {any} */ (r)[k][n];
+  delete samples[n];if(W.HDT_PREVIEW)delete W.HDT_PREVIEW.data[n];keepSamples()}
 
 // ---- the Edit settings button, the changes box and the edit dialog ----
 const nav=document.querySelector('nav'),main=document.querySelector('main');if(!nav||!main)return;
 const btn=document.createElement('button');btn.type='button';btn.id='editbtn';btn.setAttribute('aria-pressed','false');btn.textContent='Edit settings';
 btn.title='Change field mappings, source priority and trust, and survivorship rules, then download the edited datapackage.json';nav.insertBefore(btn,nav.querySelector('input'));
 const box=document.createElement('section');box.id='changes';box.setAttribute('aria-label','Your changes');main.prepend(box);
+const ed=document.createElement('section');ed.id='editor';ed.setAttribute('aria-labelledby','editor-t');ed.hidden=true;box.after(ed);
+function drawEditor(){ed.hidden=!on;if(!on){ed.innerHTML='';return}
+  const newF=fieldsOf(pkg).filter(f=>f['x-formula']==null&&!fieldsOf(ORIG).some(x=>x.name===f.name)),newS=from(pkg).filter(s=>!from(ORIG).includes(s));
+  const cell=(/** @type {string} */ s,/** @type {string} */ f)=>`<td><div class="mc" data-src="${esc(s)}" data-f="${esc(f)}"></div></td>`;
+  const grid=(/** @type {string} */ title,/** @type {string[]} */ fields,/** @type {string[]} */ sources)=>fields.length&&sources.length?`<h3>${title}</h3><div class="tw" tabindex="0" role="region" aria-label="${title}"><table><thead><tr><th>Field</th>${sources.map(s=>`<th>${esc(sTitle(s))}</th>`).join('')}</tr></thead><tbody>${fields.map(f=>`<tr><td>${esc(fTitle(f))}</td>${sources.map(s=>cell(s,f)).join('')}</tr>`).join('')}</tbody></table></div>`:'';
+  ed.innerHTML=`<h2 id="editor-t">Add and edit</h2><p class="acts"><button type="button" data-e="field">Add field</button> ${W.hdtMapping?'<button type="button" data-e="source">Add source</button> ':''}<button type="button" data-e="dep">Deprecate a value</button>
+   <select data-e="edit" aria-label="Edit or remove a field"><option value="">Edit a field…</option>${fieldsOf(pkg).map(f=>opt(f.name,fTitle(f.name),'')).join('')}</select></p>`+
+   grid('New fields',newF.map(f=>f.name),from(pkg))+
+   grid('New sources',mappable().map(f=>f.name),newS)+
+   (newS.length?`<p class="acts">${newS.map(s=>`<button type="button" data-e="drop" data-s="${esc(s)}">Remove ${esc(sTitle(s))}</button>`).join(' ')}</p>`:'');
+  drawMap()}
+ed.addEventListener('click',e=>{const t=/** @type {any} */ (e.target),a=t.dataset&&t.dataset.e;
+  if(a==='field')openField('');else if(a==='source')openSource();else if(a==='dep')openDeprecate();else if(a==='drop'){removeSource(t.dataset.s);after()}});
+ed.addEventListener('change',e=>{const t=/** @type {any} */ (e.target);if(t.dataset.e==='edit'&&t.value){openField(t.value);t.value=''}});
 const dlg=document.createElement('dialog');dlg.id='medit';dlg.setAttribute('aria-labelledby','medit-t');document.body.appendChild(dlg);
 let on=false;
-btn.onclick=()=>{on=!on;btn.setAttribute('aria-pressed',String(on));btn.textContent=on?'Done editing':'Edit settings';document.body.classList.toggle('editing',on);drawCells();drawChanges()};
+btn.onclick=()=>{on=!on;btn.setAttribute('aria-pressed',String(on));btn.textContent=on?'Done editing':'Edit settings';document.body.classList.toggle('editing',on);drawCells();drawChanges();drawEditor();drawPreview()};
 
 function drawChanges(){const L=changes();box.hidden=!on&&!L.length;if(box.hidden){box.innerHTML='';return}
   box.innerHTML=`<h2>Your changes</h2><p class="desc">${L.length?`${L.length} change${L.length===1?'':'s'} to <code>${esc(FILE)}</code>, kept in this browser until you download or discard them. Save the download over <code>${esc(FILE)}</code> and run <code>node merge.js ${esc(FILE)} out.html --manage manage.html</code> to apply them; the counts on this page change after that run.`:'No changes yet. Edit a mapping, a source or a rule below.'}</p>`+
@@ -80,7 +212,7 @@ function drawChanges(){const L=changes();box.hidden=!on&&!L.length;if(box.hidden
 box.addEventListener('click',e=>{const t=/** @type {any} */ (e.target),msg=(/** @type {string} */ s)=>{const m=document.getElementById('mmsg');if(m)m.textContent=s};
   if(t.id==='mdl')saveFile(FILE,new Blob([JSON.stringify(pkg,null,1)+'\n'],{type:'application/json'})).then(()=>msg('Downloaded.'));
   else if(t.id==='mcopy')Promise.resolve().then(()=>navigator.clipboard.writeText(JSON.stringify(pkg,null,1))).then(()=>msg('Copied.'),()=>msg('Copying is blocked here; use Download.'));
-  else if(t.id==='mdiscard'){pkg=clone(ORIG);save();drawCells()}});
+  else if(t.id==='mdiscard'){pkg=clone(ORIG);keepSamples();after()}});
 // downloads go through the claude.ai artifact viewer's downloads capability when the page runs there (it blocks <a download>), else a link
 function saveFile(/** @type {string} */ name,/** @type {Blob} */ blob){
   const link=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
@@ -104,7 +236,7 @@ function drawCells(){drawMap();
   if(on&&!document.getElementById('rlhelp')){const p=document.createElement('p');p.id='rlhelp';p.className='mute';p.textContent='Rules, in order, separated by commas: '+RULES.join(', ')+'. Leave empty for the default.';const t=document.getElementById('t-rules');if(t&&t.parentElement)t.parentElement.after(p)}
   const rh=document.getElementById('rlhelp');if(rh)rh.hidden=!on;
   document.querySelectorAll('.um').forEach(el=>{const d=/** @type {any} */ (el).dataset,td=/** @type {HTMLElement} */ (el.closest('td'));if(!td)return;td.querySelectorAll('.ed').forEach(x=>x.remove());
-    if(on)td.insertAdjacentHTML('beforeend',`<span class="ed"> <select data-a="to" aria-label="Map ${esc(d.u)} from ${esc(sTitle(d.src))} to a field"><option value="">Map to…</option>${FIELDS.filter((/** @type {any} */ f)=>f.name!==KEYF).map((/** @type {any} */ f)=>`<option value="${esc(f.name)}">${esc(fTitle(f.name))}${getMap(pkg,d.src,f.name)!=null?' (mapped)':''}</option>`).join('')}</select></span>`)});
+    if(on)td.insertAdjacentHTML('beforeend',`<span class="ed"> <select data-a="to" aria-label="Map ${esc(d.u)} from ${esc(sTitle(d.src))} to a field"><option value="">Map to…</option>${mappable().filter((/** @type {any} */ f)=>f.name!==KEYF).map((/** @type {any} */ f)=>`<option value="${esc(f.name)}">${esc(fTitle(f.name))}${getMap(pkg,d.src,f.name)!=null?' (mapped)':''}</option>`).join('')}</select></span>`)});
 }
 main.addEventListener('change',e=>{const t=/** @type {any} */ (e.target);if(!t.classList)return;
   const ev=t.closest('.ev'),rl=t.closest('.rl'),um=t.closest('td')&&t.closest('td').querySelector('.um');
@@ -139,7 +271,7 @@ function openEdit(/** @type {string} */ src,/** @type {string} */ f,/** @type {H
   dlg.addEventListener('close',()=>{if(back&&back.isConnected)back.focus();else{const n=document.querySelector(`.mc[data-src="${CSS.escape(src)}"][data-f="${CSS.escape(f)}"] .ed`);if(n)/** @type {HTMLElement} */ (n).focus()}},{once:true});
   dlg.showModal();/** @type {HTMLElement} */ (fm.elements.namedItem('from')).focus()}
 
-const css=document.createElement('style');css.textContent=`#editbtn,#changes button,#medit button,.ed button{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--head);color:var(--fg);cursor:pointer}
+const css=document.createElement('style');css.textContent=`#editor{margin:16px 0;padding:4px 14px 10px;border:1px solid var(--line);border-radius:8px}#editor h2{margin-top:8px}#editor button,#editor select,#editbtn,#changes button,#medit button,.ed button{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--head);color:var(--fg);cursor:pointer}
 #editbtn[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}#changes{margin:16px 0;padding:4px 14px 10px;border:1px solid var(--acc);border-radius:8px}#changes h2{margin-top:8px}
 .chg{margin:8px 0;padding-left:20px}.chg code{background:var(--head);padding:0 3px;border-radius:3px}.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 button.ed{margin-top:4px;font:inherit;font-size:12px;padding:1px 8px;border:1px solid var(--line);border-radius:5px;background:var(--head);color:var(--acc);cursor:pointer}
@@ -148,6 +280,6 @@ button.ed{margin-top:4px;font:inherit;font-size:12px;padding:1px 8px;border:1px 
 #medit{max-width:640px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:16px 20px}#medit::backdrop{background:rgb(0 0 0/.35)}
 #medit h2{margin:0 0 10px}#medit .fl{display:flex;flex-direction:column;gap:3px;margin:0 0 10px;font-weight:600;font-size:13px}#medit .fl .mute{font-weight:400}
 #medit .row{display:flex;gap:10px;flex-wrap:wrap}.rl .ed{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}#medit .row .fl{flex:1 1 120px}#medit textarea{font-family:ui-monospace,monospace;font-size:12px}`;document.head.appendChild(css);
-drawCells();drawChanges();
+drawCells();drawChanges();drawEditor();drawPreview();
 W.hdtEdit={get pkg(){return pkg},changes};  // for the self-test
 })();

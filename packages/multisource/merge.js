@@ -185,7 +185,7 @@ const blankOf=f=>f.type==='number'||f.type==='integer'?null:f.type==='array'?[]:
 // Returns spec and rows for build.js (kept for existing callers), the report, `package` (the package as merged, with what feed
 // sources filled in), `view` and `feed()` (the merged table as a feed plus the view: what packages/table/from-feed.js reads),
 // and prov() (PROV-O).
-/** @param {Obj} pkg @param {{baseDir?:string, data?:Obj, now?:string}} [opts] @returns {{spec:Obj, rows:Obj[], report:Obj, package:Obj, view:Obj, prov:() => Obj, feed:(o?:{provenance?:string}) => {files:Record<string,string>, sets:string[]}}} */
+/** @param {Obj} pkg @param {{baseDir?:string, data?:Obj, now?:string}} [opts] @returns {{spec:Obj, rows:Obj[], report:Obj, inputs:Record<string,{key:any, rec:{key?:any, v:any}}[]>, lookups:Obj, package:Obj, view:Obj, prov:() => Obj, feed:(o?:{provenance?:string}) => {files:Record<string,string>, sets:string[]}}} */
 function merge(pkg,opts={}){
   const base=opts.baseDir||'.';
   {const rf=require('./feed-sources.js').resolveFeeds(pkg,base,opts.data||{});pkg=rf.pkg;opts={...opts,data:{...rf.data,...opts.data}}}  // sources given as feeds (format "odata")
@@ -198,7 +198,7 @@ function merge(pkg,opts={}){
     for(const x of records(load(r),l.records)){const k=get(x,l.key),v=get(x,l.value);if(k!=null&&v!=null)out[String(k)]=v}}
   const order=X.from,SRC=/** @type {Record<string,Obj>} */ (Object.fromEntries(order.map((/** @type {string} */ n)=>[n,R.get(n)])));
   const at=(/** @type {string} */ n)=>SRC[n]['x-retrieved'],title=(/** @type {string} */ n)=>SRC[n].title||n;
-  const ents=/** @type {Map<string,Obj>} */ (new Map()),report=/** @type {Obj} */ ({sources:{},disagreements:{},deprecated:0});
+  const inputs=/** @type {Record<string,{key:any, rec:{key?:any, v:any}}[]>} */ ({}),ents=/** @type {Map<string,Obj>} */ (new Map()),report=/** @type {Obj} */ ({sources:{},disagreements:{},deprecated:0});
   for(const n of order){
     const s=SRC[n],M=s['x-map'],ctx={lookups,missing:pkgMissing.concat(s['x-missingValues']||[])};
     /** @type {Obj} */ const Rp=report.sources[n]={title:title(n),records:0,matched:0,unmatchedCount:0,unmatched:[],issues:{},unmapped:[]};
@@ -211,6 +211,7 @@ function merge(pkg,opts={}){
     for(const rec of recs){
       Rp.records++;walk(rec.v,[],leaves,ctx.missing);
       const km=mapValue(keyMap,rec,F.get(K),ctx);
+      (inputs[n]=inputs[n]||[]).push({key:km.blank?null:km.v,rec});
       if(km.blank){if(Rp.unmatched.length<10)Rp.unmatched.push(rec.key);Rp.unmatchedCount++;if(km.issue)issue('key',km.issue,km.raw);continue}
       const key=km.v,recLink=linkMap&&mapValue(linkMap,rec,{type:'string'},ctx).v||link;
       // itemLink: each item of an array field carries the record's link as its url
@@ -305,7 +306,7 @@ function merge(pkg,opts={}){
   report.entities=rows.length;
   const run={asOf,at:opts.now||new Date().toISOString()};
   const spec=toSpec(pkg,T,X,asOf);
-  return{spec,rows,report,package:pkg,prov:()=>toProv(pkg,T,X,rows,run),view:toView(pkg,T,X,asOf),
+  return{spec,rows,report,inputs,lookups,package:pkg,prov:()=>toProv(pkg,T,X,rows,run),view:toView(pkg,T,X,asOf),
     feed:(/** @type {{provenance?:string}} */ o={})=>require('./odata.js').toOData(pkg,{rows,spec},o)};
 }
 /** @param {any} o @param {string[]} p @param {Map<string,{count:number,sample:any}>} leaves @param {string[]} missing */
