@@ -8,6 +8,7 @@
 //   units         a mapping of one property with no unit takes the unit $metadata declares (Measures.Unit), so it is converted
 //   schema        a merged resource with no schema.fields gets the fields and key of its first feed source
 //   x-fetch       the set's "@hdt.fetch" (how the crawler fetched it), and x-retrieved the date it ended
+//   x-convert     the set's "@hdt.convert" (the software that turned the fetched records into the feed)
 //   x-prov        the set's "@hdt.provenance" (its PROV-O activity), made relative to the package
 // The result is an ordinary package (with these filled in) and the rows by source name, for merge().
 'use strict';
@@ -32,6 +33,7 @@ function resolveFeeds(pkg,base,given={}){
     delete r['x-records'];
     if(!r.title&&f.title&&f.title!==f.set)r.title=f.title;
     if(f.fetch&&r['x-fetch']==null)r['x-fetch']=f.fetch;
+    if(f.convert&&r['x-convert']==null)r['x-convert']=f.convert;
     const end=f.fetch&&(f.fetch.endedAt||f.fetch.startedAt);if(r['x-retrieved']==null&&typeof end==='string'&&/^\d{4}-\d{2}-\d{2}/.test(end))r['x-retrieved']=end.slice(0,10);
     if(f.provenance&&r['x-prov']==null){const d=path.dirname(String([].concat(r.path)[0])),[file,frag]=String(f.provenance).split('#');
       r['x-prov']=/^[a-z]+:/i.test(f.provenance)?f.provenance:path.posix.join(d.split(path.sep).join('/'),file)+(frag!=null?'#'+frag:'')}}

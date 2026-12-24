@@ -39,7 +39,7 @@ A standard for single-file, self-contained HTML data tables, packaged as an agen
 
 **Downstream tables:** CI can rebuild tables in other repositories with each change and report what breaks ([docs/downstream.md](docs/downstream.md)).
 
-**How it all fits:** [docs/how-it-works.md](docs/how-it-works.md) has the diagrams (pipeline, merge, provenance, extract cache, browser).
+**How it all fits:** [docs/how-it-works.md](docs/how-it-works.md) has the diagrams (pipeline, merge, provenance, extract cache, browser). [docs/etl-frameworks.md](docs/etl-frameworks.md) explains why the pipeline doesn't use an existing ETL framework.
 
 ## Layout
 - `packages/feed/`: the source contract. The table reads data as an OData v4 feed (`$metadata` plus `<Set>.json`), the form the crawler's `openapi --feed` writes. `feed.js` reads and writes feeds, with provenance as `hdt` instance annotations. `schema-from.js` turns OData or CAP CDS models into Table Schema fields, and `mapping.js` handles field mapping and units. See [docs/source-contract.md](docs/source-contract.md).

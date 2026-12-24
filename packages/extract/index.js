@@ -97,7 +97,7 @@ function importFrom(file) {
 /**
  * opts: {dir (project folder holding data/ and datapackage.json), dataDir, packageFile, agent {name, version, url}, repoDir (for the commit),
  * cacheDir (default <dir>/.cache; keep it out of git), mode, maxAge, refresh}. The cache and its modes are described in the README.
- * Returns {save, cached, run, get, pool, importFrom, date, settings}.
+ * Returns {save, feed, cached, run, get, pool, importFrom, date, settings}.
  */
 function createExtractor(opts = {}) {
   const dir = opts.dir || process.cwd();
@@ -187,7 +187,8 @@ function createExtractor(opts = {}) {
 
   /**
    * Runs one fetch, saves data/<name>.json and records how it was fetched.
-   * call: {method, endpoints[], arguments?, note?, retrieved?}; `retrieved` (YYYY-MM-DD) overrides today for an imported file.
+   * call: {method, endpoints[], arguments?, note?, retrieved?, feed?}; `feed` (fromRecords options, without set being required)
+   * also writes the records as an OData feed, see `feed` below; `retrieved` (YYYY-MM-DD) overrides today for an imported file.
    * run(): the records (an array or an object). Nothing is written if it throws.
    */
   async function save(name, call, run) {
@@ -198,16 +199,18 @@ function createExtractor(opts = {}) {
     if (records == null || typeof records !== 'object') throw new Error(`${name}: the fetch returned no records`);
     const count = Array.isArray(records) ? records.length : Object.keys(records).length;
     if (settings.mode === 'precache') { console.log(`${name}: cached ${stat(name).fresh} fetched now, ${stat(name).cached} already cached; no snapshot written`); return records }
-    const { retrieved: given, ...rest } = call;
+    const { retrieved: given, feed: asFeed, ...rest } = call;
     const cs = stats[name];
     const sha = commit(repoDir);
     const fetched = { agent, ...rest, startedAt, endedAt: new Date().toISOString(), ...(sha ? { commit: sha } : {}), records: count,
       ...(cs && cs.fresh + cs.cached ? { cache: { fresh: cs.fresh, cached: cs.cached, oldest: cs.oldest } } : {}) };
     // with cached items the data is only as fresh as the oldest of them, and survivorship reads this date
     const retrieved = given || date(cs && cs.cached && cs.oldest ? cs.oldest : startedAt);
+    const converted = asFeed ? convert(name, records, fetched, asFeed) : null;  // before writing: records that can't convert save nothing
     fs.mkdirSync(dataDir, { recursive: true });
     fs.writeFileSync(path.join(dataDir, `${name}.json`), JSON.stringify({ source: name, url: call.endpoints[0], retrieved, fetch: fetched, records }) + '\n');
     console.log(`${name}: ${count} records`);
+    if (converted) writeConverted(name, converted);
     if (!fs.existsSync(packageFile)) return records;
     const pkg = JSON.parse(fs.readFileSync(packageFile, 'utf8'));
     const i = pkg.resources.findIndex(r => r.name === name && r['x-retrieved']);
@@ -223,6 +226,27 @@ function createExtractor(opts = {}) {
       fs.writeFileSync(packageFile, JSON.stringify(pkg, null, 1) + '\n');
     }
     return records;
+  }
+
+  const convert = (name, records, fetched, o) => require('../feed/feed.js').fromRecords(records, { set: name, fetch: fetched, ...o });
+  const writeConverted = (name, { files, notes }, to) => {
+    const out = to || path.join(dataDir, 'feeds', name);
+    fs.rmSync(out, { recursive: true, force: true });
+    fs.mkdirSync(out, { recursive: true });
+    for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(out, f), text);
+    for (const n of notes) console.log(`${name}: ${n}`);
+    return notes;
+  };
+
+  /**
+   * Converts the saved snapshot data/<name>.json into an OData feed in data/feeds/<name>/ (opts.dir overrides the folder,
+   * which is replaced). opts are fromRecords options (packages/feed/feed.js); set defaults to the source name. Returns the
+   * notes: what was left out, blank in every row or written as text.
+   */
+  function feed(name, o) {
+    const snap = JSON.parse(fs.readFileSync(path.join(dataDir, `${name}.json`), 'utf8'));
+    const { dir: to, ...rest } = o;
+    return writeConverted(name, convert(name, snap.records, snap.fetch, rest), to);
   }
 
   /**
@@ -248,7 +272,7 @@ function createExtractor(opts = {}) {
     }
   }
 
-  return { save, cached, run, odata, odataSpec, get: netGet, pool, importFrom, date, dir, dataDir, packageFile, cacheDir, settings };
+  return { save, feed, cached, run, odata, odataSpec, get: netGet, pool, importFrom, date, dir, dataDir, packageFile, cacheDir, settings };
 }
 
 module.exports = { createExtractor, get, pool, importFrom, date, commit, duration };

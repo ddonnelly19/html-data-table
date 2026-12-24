@@ -25,6 +25,26 @@ export interface SaveCall {
 	agent?: Agent;
 	/** YYYY-MM-DD; keeps an imported file's own date instead of today. */
 	retrieved?: string;
+	/** Also writes the records as an OData feed in data/feeds/<name>/. */
+	feed?: FeedOptions;
+}
+
+/** `fromRecords` options (packages/feed/feed.js). */
+export interface FeedOptions {
+	/** The record id that is the feed's Key. */
+	key: string;
+	/** Entity set name (default: the source name). */
+	set?: string;
+	title?: string;
+	/** Records are an object by id; the id becomes the `key` property. */
+	keyed?: boolean;
+	/** No unique id: `key` is the record's 1-based position. */
+	numbered?: boolean;
+	/** Declared fields win over inferred types. */
+	fields?: { name: string; type?: string; title?: string; description?: string; unit?: string }[];
+	/** UCUM units of number properties. */
+	units?: Record<string, string>;
+	agent?: Agent;
 }
 
 export interface GetOptions {
@@ -85,6 +105,8 @@ export interface Settings { mode: "live" | "precache" | "offline"; maxAge: numbe
 export interface Extractor {
 	/** Runs `run()` for the records, writes data/<name>.json and sets x-retrieved and x-fetch in the package. Nothing is written if it throws. */
 	save<T = unknown>(name: string, call: SaveCall, run: () => Promise<T>): Promise<T>;
+	/** Converts data/<name>.json into an OData feed (default folder data/feeds/<name>/, replaced); returns notes. */
+	feed(name: string, opts: FeedOptions & { dir?: string }): string[];
 	/** One item of a long fetch, through the cache. `fn` must return something JSON can hold. */
 	cached<T>(source: string, key: string, fn: () => Promise<T>): Promise<T>;
 	/** Command line: `[name ...] [--from file] [--precache | --offline] [--refresh] [--max-age 7d]`. A failing source sets exitCode 1. */

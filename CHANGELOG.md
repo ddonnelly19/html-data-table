@@ -2,6 +2,15 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.24.0 (2026-12-24)
+
+### Added
+- `fromRecords` in `feed.js` turns a source's records into an OData feed, and `ex.feed()` or `save`'s `feed` option does it in the extract step, so projects no longer need their own converter.
+- A feed records the conversion as `@hdt.convert`; merge.js reads it as `x-convert` and PROV-O shows it as an activity between the fetch and the merge.
+
+### Fixed
+- `writeFeed` writes a set's `fetch` as `@hdt.fetch`; it was dropped.
+
 ## 1.23.0 (2026-12-24)
 
 ### Added

@@ -47,6 +47,17 @@ Without flags a run uses cached items and fetches the missing ones. Add `.cache/
 
 The snapshot is only as fresh as its oldest item, so with cached items `x-retrieved` is the date of the oldest one (survivorship's stale-loses-first rule reads it), and `x-fetch.cache` records `{fresh, cached, oldest}`: how many items came from the network in this run, how many from the cache, and the oldest fetch time.
 
+## Writing a feed
+
+A snapshot can also be written as an OData feed, the form the table reads ([source contract](../../docs/source-contract.md#records-to-a-feed)). Add `feed` to the `save` call, or convert a saved snapshot later:
+
+```js
+ex.save("cars", { method: "GET /v1/cars", endpoints: [url], feed: { key: "id", set: "Cars" } }, run);
+ex.feed("cars", { key: "id", set: "Cars" });   // data/cars.json -> data/feeds/cars/
+```
+
+The options are those of `fromRecords`; `set` defaults to the source name. The folder is replaced, and what was left out or written as text is printed. Records that cannot be converted save nothing.
+
 ## OData v4 sources
 
 An OData service is one more source. `ex.odata(url, opts)` reads an entity set and follows `@odata.nextLink` (relative links too), and each page goes through `cached` (key = page URL), so the snapshot gets `x-fetch`, `--precache` and `--offline` like any other source:
