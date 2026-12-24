@@ -2,6 +2,13 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.25.1 (2026-12-24)
+
+### Fixed
+- The data management page's preview showed no rows when the table's first identifying column was not the join key.
+- The preview failed on feed sources that take their fetch date, key, fields or units from the feed.
+- Editing a mapping of a feed source that left its mapping to the feed dropped its other fields from the downloaded package.
+
 ## 1.25.0 (2026-12-24)
 
 ### Added

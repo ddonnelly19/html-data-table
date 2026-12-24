@@ -296,6 +296,20 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
    await page.click('#mdiscard');ok('manage edit: Discard hides nothing but the changes',await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length===0&&!localStorage.length));
    ok('manage: preview 0 leaves the merge code and Add source out',!/hdtMerge|HDT_PREVIEW=/.test(manage(pkg,res,{preview:0})));
    ok('manage preview: no script errors',!errors.length,errors.join('; '))}
+  // the package as written (not merge()'s copy of it) with a feed source that takes its date, key and units from the feed, and a
+  // table whose first identifying column is not the join key
+  {const{merge}=require('./merge.js'),{writeFeed}=require('../feed/feed.js'),fd=path.join(dir,'pf');
+   fs.mkdirSync(path.join(fd,'feed'),{recursive:true});
+   for(const[f,t]of Object.entries(writeFeed([{set:'S',key:'id',fields:[{name:'id',type:'string'},{name:'name',type:'string'},{name:'elev',type:'number',unit:'[ft_i]'}],
+     rows:[{id:'a',name:'A',elev:1000},{id:'b',name:'B',elev:2000}],fetch:{startedAt:'2026-12-01T00:00:00Z'}}])))fs.writeFileSync(path.join(fd,'feed',f),t);
+   const raw={name:'t',resources:[{name:'one',format:'odata',path:'feed/S.json'},{name:'t',path:'t.json','x-merge':{from:['one']},
+     schema:{primaryKey:'id',fields:[{name:'id'},{name:'name','x-table':{id:true}},{name:'elev',type:'number',unit:'m'}]}}]};
+   const fp=path.join(path.dirname(file),'feed-manage.html');fs.writeFileSync(fp,manage(raw,merge(raw,{baseDir:fd})));
+   await page.goto(url.pathToFileURL(fp).href);await page.evaluate(()=>localStorage.clear());await page.reload();await page.click('#editbtn');
+   await page.click('#editor [data-e="field"]');await page.fill('#medit [name=name]','twice');await page.selectOption('#medit [name=type]','number');await page.fill('#medit [name=formula]','{elev} * 2');await page.click('#msave');
+   const r=await page.evaluate(()=>/** @type {any} */ (window).hdtPreviewResult()),rows=await page.evaluate(()=>/** @type {any} */ (window).HDT_PREVIEW.rows);
+   ok('manage preview: feed sources and a label column before the key',rows===2&&r&&r.cells.some((/** @type {string[]} */ c)=>c[0]==='a'&&c[1]==='twice'&&c[3]==='609.6'),JSON.stringify({rows,r})+' '+await page.innerText('#preview'));
+   await page.evaluate(()=>localStorage.clear());fs.rmSync(fd,{recursive:true})}
   fs.mkdirSync(path.join(path.dirname(file),'m'),{recursive:true});
   const cli=cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),path.join(dir,'datapackage.json'),path.join(path.dirname(file),'cli.html'),'--manage',path.join(path.dirname(file),'m','cli-manage.html')]).toString();
   ok('merge.js --manage writes the page and links the table to it',/wrote .*cli-manage\.html/.test(cli)&&/<nav class="hlinks"[^>]*><a href="m\/cli-manage\.html" title="[^"]+">Data management<\/a>/.test(fs.readFileSync(path.join(path.dirname(file),'cli.html'),'utf8'))&&/href="\.\.\/cli\.html"/.test(fs.readFileSync(path.join(path.dirname(file),'m','cli-manage.html'),'utf8')))
