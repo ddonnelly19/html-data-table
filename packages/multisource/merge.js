@@ -75,6 +75,7 @@ function checkPackage(pkg){
         if(Fx.method!=null&&typeof Fx.method!=='string')e.push(at+': x-fetch.method must be text');
         if(Fx.endpoints!=null&&!(Array.isArray(Fx.endpoints)&&Fx.endpoints.every((/** @type {any} */ u)=>typeof u==='string')))e.push(at+': x-fetch.endpoints must be a list of URLs');
         for(const k of['startedAt','endedAt'])if(Fx[k]!=null&&isNaN(Date.parse(Fx[k])))e.push(`${at}: x-fetch.${k} must be an ISO 8601 date-time`)}}
+    const Cv=s['x-convert'];if(Cv!=null&&!(typeof Cv==='object'&&Cv.agent&&typeof Cv.agent.name==='string'))e.push(at+': x-convert must be an object with agent.name');
     const M=s['x-map'];if(!M||!M.key){e.push(at+': x-map.key is required');continue}
     const all=[['key',M.key,F.get(pk[0])],...(M.link?[['link',M.link,{type:'string'}]]:[]),...(M.recordId?[['recordId',M.recordId,{type:'string'}]]:[]),
       ...Object.entries(M.fields||{}).map(([k,m])=>[k,m,F.get(k)])];
@@ -371,6 +372,9 @@ function toProv(pkg,T,X,rows,run){
       'prov:atLocation':(s.sources&&s.sources[0]&&s.sources[0].path)||String(s.path||''),'prov:generatedAtTime':{'@value':s['x-retrieved'],'@type':'xsd:date'},
       ...(s['x-prov']?{'rdfs:seeAlso':{'@id':s['x-prov']}}:{})})}  // x-prov: the fetch's own PROV-O (a crawler feed's prov.jsonld), relative to the package
   // x-fetch: how each source was fetched, as a fetch activity run by a software agent that generated the source
+  const agentOf=(/** @type {Obj} */ ag)=>{const aid=`urn:hdt:agent:${enc(ag.name)}${ag.version?'@'+enc(ag.version):''}`;
+    if(!g.some(x=>x['@id']===aid))g.push({'@id':aid,'@type':['prov:Agent','prov:SoftwareAgent'],'rdfs:label':ag.name+(ag.version?' '+ag.version:''),...(ag.url?{'prov:atLocation':ag.url}:{})});
+    return{'@id':aid}};
   for(const n of X.from){const s=pkg.resources.find((/** @type {Obj} */ r)=>r.name===n),Fx=s['x-fetch'];if(!Fx)continue;
     const fid=`urn:hdt:fetch:${enc(n)}:${enc(Fx.startedAt||s['x-retrieved'])}`,a=/** @type {Obj} */ ({'@id':fid,'@type':'prov:Activity','rdfs:label':'fetch '+(s.title||n)});
     if(Fx.startedAt)a['prov:startedAtTime']={'@value':Fx.startedAt,'@type':'xsd:dateTime'};
@@ -378,10 +382,19 @@ function toProv(pkg,T,X,rows,run){
     if(Fx.endpoints)a['prov:used']=Fx.endpoints.map((/** @type {string} */ u)=>({'@id':u}));
     if(Fx.method)a['hdt:method']=Fx.method;if(Fx.arguments!==undefined)a['hdt:arguments']=JSON.stringify(Fx.arguments);
     if(Fx.records!=null)a['hdt:records']=Fx.records;if(Fx.commit)a['hdt:commit']=Fx.commit;if(Fx.note)a['rdfs:comment']=Fx.note;
-    if(Fx.agent){const ag=Fx.agent,aid=`urn:hdt:agent:${enc(ag.name)}${ag.version?'@'+enc(ag.version):''}`;
-      g.push({'@id':aid,'@type':['prov:Agent','prov:SoftwareAgent'],'rdfs:label':ag.name+(ag.version?' '+ag.version:''),...(ag.url?{'prov:atLocation':ag.url}:{})});
-      a['prov:wasAssociatedWith']={'@id':aid}}
+    if(Fx.agent)a['prov:wasAssociatedWith']=agentOf(Fx.agent);
     g.push(a);Object.assign(/** @type {Obj} */ (g.find((/** @type {Obj} */ x)=>x['@id']===srcId(n))),{'prov:wasGeneratedBy':{'@id':fid}})}
+  // x-convert: a conversion between the fetch and the merge. The fetch then generates the snapshot, and the conversion
+  // uses it to generate the source the merge reads
+  for(const n of X.from){const s=pkg.resources.find((/** @type {Obj} */ r)=>r.name===n),Cv=s['x-convert'];if(!Cv)continue;
+    const src=/** @type {Obj} */ (g.find(x=>x['@id']===srcId(n))),cid=`urn:hdt:convert:${enc(n)}:${enc(s['x-retrieved'])}`;
+    const a=/** @type {Obj} */ ({'@id':cid,'@type':'prov:Activity','rdfs:label':'convert '+(s.title||n),'prov:wasAssociatedWith':agentOf(Cv.agent)});
+    if(Cv.records!=null)a['hdt:records']=Cv.records;
+    const fetched=src['prov:wasGeneratedBy'];
+    if(fetched){const sid=`urn:hdt:snapshot:${enc(n)}`;
+      g.push({'@id':sid,'@type':'prov:Entity','rdfs:label':(s.title||n)+' as fetched','prov:wasGeneratedBy':fetched});
+      a['prov:used']={'@id':sid};src['prov:wasDerivedFrom']={'@id':sid}}
+    src['prov:wasGeneratedBy']={'@id':cid};g.push(a)}
   g.push({'@id':runId,'@type':'prov:Activity','rdfs:label':'merge into '+T.name,'prov:endedAtTime':{'@value':run.at,'@type':'xsd:dateTime'},
     'prov:used':X.from.map((/** @type {string} */ n)=>({'@id':srcId(n)}))});
   const recs=new Set();

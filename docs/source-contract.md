@@ -50,6 +50,7 @@ A feed may carry provenance as OData instance annotations in the `hdt` namespace
 |---|---|---|
 | set | `@hdt.meta` | `{asOf, sources: {title: date}, sourceIds: {id: title}, sourceInfo?: {id: {url, fetch}}}` |
 | set | `@hdt.fetch` | how the set was fetched: `agent {name, version}`, `method`, `endpoints`, `startedAt`, `endedAt`, `records`, `captures`, `note` (the crawler writes it; it has the same fields as a source's `x-fetch`) |
+| set | `@hdt.convert` | the software that turned fetched records into this set: `{agent {name, version, url}, records}` |
 | set | `@hdt.provenance` | a link to the W3C PROV-O document (JSON-LD), relative to the set file, with an optional `#activity` |
 | row | `@hdt.sources` | `[{id, title, url}]`: the sources behind the row |
 | row | `@hdt.checked` | the latest fetch date of those sources |
@@ -77,6 +78,27 @@ For rows fetched when the page opens, point `config.source.url` at the set's URL
 
 A page built from a merged feed with `config.source` pointing at that feed's set, published next to it, stays current with each `merge.js --odata` run and shows the same statements as a built page. At build time (`--feed`), `@hdt.fetch` goes into `meta.fetch`, and its end date becomes the data date when the feed has no `@hdt.meta`. A relative `@hdt.provenance` is left out, because it only resolves beside the feed.
 
+## Records to a feed
+
+`fromRecords` in [`packages/feed/feed.js`](../packages/feed/feed.js) turns a source's records, such as an extract snapshot, into a one-set feed:
+
+```js
+const { fromRecords } = require("html-data-table/feed.js");
+const { files, notes } = fromRecords(snapshot.records, { set: "Cars", key: "id", fetch: snapshot.fetch, units: { engine_power: "[HP]" } });
+```
+
+| In the records | In the feed |
+|---|---|
+| Nested object | `parent_child` properties, three levels |
+| List of scalars | A collection |
+| List of objects | One collection per member |
+| Whole numbers and decimals in one column | One `Edm.Decimal` column |
+| Numbers and text in one column | A text column, reported in `notes` |
+| A field blank in every row | Kept, reported in `notes` |
+| Deeper nesting, or a list mixing values and objects | Left out, reported in `notes` |
+
+Declared `fields` win over inferred types, and a value that does not fit its declared type is an error, as are a missing or repeated key and two paths that flatten to one name. `keyed: true` takes an object of records by id, and `numbered: true` uses each record's position as its key. `writeFeed` writes a set's `fetch` as `@hdt.fetch`, and `fromRecords` adds `@hdt.convert`.
+
 ## Feeds as sources for multisource
 
 In `datapackage.json`, a source can be a feed:
@@ -92,6 +114,7 @@ The entity set gives the rows. `$metadata` and the set's annotations fill in wha
 - Units: a mapping of one property that names no unit takes the property's `Measures.Unit`, so feet and °F are converted.
 - The merged `schema`: when it has no `fields`, it takes the fields and key of the first feed source.
 - `x-fetch`, `x-retrieved` and `x-prov`: from `@hdt.fetch` (its end date) and `@hdt.provenance`.
+- `x-convert`: from `@hdt.convert`. PROV-O then shows a conversion activity between the fetch and the merge.
 
 Anything written in the package wins. [`examples/feed/`](../examples/feed/datapackage.json) merges two feeds, one with ids, names and units that differ, with no field mapping at all. The crawler's generated Data Package (`--package`) is a good starting point for a source entry: keep its `x-map` for fields whose names differ, and point `path` at the feed's set.
 

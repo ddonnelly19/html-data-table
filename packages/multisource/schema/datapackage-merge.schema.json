@@ -11,6 +11,7 @@
    "properties": {
     "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$", "description": "Unique; for a source, its id"},
     "x-retrieved": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The real fetch date of a source"},
+    "x-convert": {"type": "object", "description": "The software that turned the fetched records into the source (a feed's @hdt.convert); exported as a PROV-O activity between the fetch and the merge", "properties": {"agent": {"type": "object", "required": ["name"]}, "records": {"type": "integer"}}, "required": ["agent"]},
     "x-fetch": {"type": "object", "description": "How the source was fetched; exported as a PROV-O fetch activity", "properties": {
      "agent": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}, "version": {"type": "string"}, "url": {"type": "string"}}},
      "method": {"type": "string"}, "arguments": {}, "endpoints": {"type": "array", "items": {"type": "string"}},

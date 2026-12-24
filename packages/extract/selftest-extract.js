@@ -211,6 +211,16 @@ const srv = http.createServer((/** @type {import('http').IncomingMessage} */ q, 
   ok(res.rows.length === 3, 'merge.js reads the snapshots', res.rows.length);
   ok(JSON.stringify(res.prov()).includes('selftest'), 'the PROV-O export names the fetch agent');
 
+  // feed: a saved snapshot as an OData feed, from save() or afterwards
+  const fdir = path.join(tmp, 'feedproj'), fx = createExtractor({ dir: fdir, agent: { name: 'selftest', version: '1' } });
+  await quiet(() => fx.save('cars', { method: 'GET /cars', endpoints: ['https://example.org/cars'], feed: { key: 'id', set: 'Cars' } }, async () => [{ id: 1, spec: { hp: 100 } }]));
+  const page = () => JSON.parse(fs.readFileSync(path.join(fdir, 'data', 'feeds', 'cars', 'Cars.json'), 'utf8'));
+  ok(page().value[0].spec_hp === 100 && page()['@hdt.fetch'].method === 'GET /cars' && !('feed' in page()['@hdt.fetch']) && page()['@hdt.convert'].records === 1, 'save writes the feed with its fetch record', page());
+  const notes = await quiet(async () => fx.feed('cars', { key: 'id', set: 'Cars', dir: path.join(tmp, 'elsewhere') }));
+  ok(notes.length === 0 && fs.existsSync(path.join(tmp, 'elsewhere', '$metadata')), 'feed() converts a saved snapshot into the folder given');
+  const bad2 = await quiet(() => fx.save('dup', { method: 'x', endpoints: ['https://example.org/d'], feed: { key: 'id' } }, async () => [{ id: 1 }, { id: 1 }])).then(() => false, e => /not unique/.test(e.message));
+  ok(bad2 && !fs.existsSync(path.join(fdir, 'data', 'dup.json')), 'records that cannot convert save nothing');
+
   srv.close();
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(bad ? `\n${bad} FAILED` : '\nALL PASSED');
