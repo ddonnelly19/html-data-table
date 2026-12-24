@@ -224,8 +224,12 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   const src=await txt('#t-sources'),map=await txt('#t-mapping'),un=await txt('#t-unmapped'),con=await txt('#conflicts'),dep=await txt('#t-deprecated');
   ok('manage: sources with priority, fetch info, records and matches',/network-a\s+Network A\s+10\b/.test(src)&&/station-export 1\.4\.0 · GET \/v1\/stations/.test(src)&&/network-b[\s\S]*not recorded/.test(src),src.slice(0,300));
   ok('manage: field mapping (fields × sources) with rows filled, and formulas',/\/elevation_ft · from \[ft_i\]\s+4 of 5 rows/.test(map)&&/Mean Wind[\s\S]*not mapped[\s\S]*3 of 5 rows/.test(map)&&/= round\(13\.12/.test(map),map.slice(0,400));
-  ok('manage: field mapping shows column tags',/Mean Wind\s+wind\s+number · km\/h\s+Weather/.test(map)&&/Kind\s+kind\s+string\s+Site/.test(map),map.slice(0,400));
-  ok('manage: unmapped fields, conflicts with why, deprecated values with reason',/network-a\s+\/owner\s+4\s+Parks/.test(un)&&/1 value where sources disagree, in 1 row/.test(con)&&/ST-001[\s\S]*Elevation[\s\S]*✓ 1,200 \(Network A\)[\s\S]*1,219 \(Network B\)[\s\S]*source priority → Network A/.test(con)&&/ST-004[\s\S]*Mean Temperature\s+Network B\s+16\.4\s+61\.5\s+Sensor sat in direct sun/.test(dep),con+' | '+dep);
+  ok('manage: field mapping shows column tags',/Mean Wind\s+wind\s+Its rules · Values\s+number · km\/h\s+Weather/.test(map)&&/Kind\s+kind\s+Table rules · Values\s+string\s+Site/.test(map),map.slice(0,400));
+  ok('manage: unmapped fields, conflicts with why, deprecated values with reason',/network-a\s+\/owner\s+4\s+Parks/.test(un)&&/1 value where sources disagree, in 1 row/.test(con)&&/Elevation\s+1\s+20%/.test(con)&&!await page.locator('#t-conflicts').count()&&/ST-004[\s\S]*Mean Temperature\s+Network B\s+16\.4\s+61\.5\s+Sensor sat in direct sun/.test(dep),con+' | '+dep);
+  {const pv=(/** @type {string} */ q)=>'stations.html#provenance='+encodeURIComponent(q);
+   ok('manage: a conflict count links to those values in the table',await page.locator('#t-byfield a').getAttribute('href')===pv('{"col":"elev","kind":"differ"}')&&await page.locator('#conflicts p a').getAttribute('href')===pv('{"kind":"differ"}'));
+   const alone=manage(pkg,res);ok('manage: with no table page it keeps the list of conflicting values',/id="t-conflicts"[\s\S]*1,219/.test(alone)&&!/#provenance=/.test(alone));
+   const inside=manage(pkg,res,{tableHref:'#table'});ok('manage: a copy inside the table page links as #table/provenance=',inside.includes('href="#table/provenance='))}
   ok('manage: links back to the table; no script errors',await page.evaluate(()=>document.querySelector('header a').getAttribute('href'))==='stations.html'&&!errors.length,errors.join('; '));
   await page.click('#t-sources th:nth-child(3)');await page.click('#t-sources th:nth-child(3)');
   ok('manage: click a header to sort',(await txt('#t-sources tbody tr:first-child')).startsWith('network-b'));
@@ -267,7 +271,30 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   fs.mkdirSync(path.join(path.dirname(file),'m'),{recursive:true});
   const cli=cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),path.join(dir,'datapackage.json'),path.join(path.dirname(file),'cli.html'),'--manage',path.join(path.dirname(file),'m','cli-manage.html')]).toString();
   ok('merge.js --manage writes the page and links the table to it',/wrote .*cli-manage\.html/.test(cli)&&/<nav class="hlinks"[^>]*><a href="m\/cli-manage\.html" title="[^"]+">Data management<\/a>/.test(fs.readFileSync(path.join(path.dirname(file),'cli.html'),'utf8'))&&/href="\.\.\/cli\.html"/.test(fs.readFileSync(path.join(path.dirname(file),'m','cli-manage.html'),'utf8')))
-  await page.goto(url.pathToFileURL(path.join(path.dirname(file),'cli.html')).href);
+  // there and back: a count opens the viewer on those values; a column's settings open its row on the management page
+  const at=url.pathToFileURL(path.join(path.dirname(file),'cli.html')).href;
+  await page.goto(url.pathToFileURL(path.join(path.dirname(file),'m','cli-manage.html')).href);
+  await page.click('#t-byfield a');await page.waitForSelector('#pvd[open]');
+  ok('manage → table: the viewer opens on the column\'s differing values, the first traced',await page.inputValue('#pvcol')==='elev'&&await page.inputValue('#pvkind')==='differ'&&await page.locator('.pvi').count()===1&&/1,219/.test(await page.locator('#pvtrace').innerText())&&!page.url().includes('#provenance='),page.url());
+  await page.click('#pvtrace .pvf a.pvset');await page.waitForSelector('#field-elev');
+  ok('table → manage: Column settings lands on the field\'s mapping row, which links its rules',page.url().endsWith('m/cli-manage.html#field-elev')&&await page.locator('#field-elev:target').count()===1&&await page.locator('#field-elev a[href="#rule-elev"]').count()===1&&await page.locator('#rule-elev').count()===1,page.url());
+  // the other links: source settings and rules from the viewer; matched, mapping and deprecated counts from the management page
+  const mpg=url.pathToFileURL(path.join(path.dirname(file),'m','cli-manage.html')).href;
+  await page.goto('about:blank');await page.goto(at);await page.click('#pvbtn');
+  await page.locator('#pvd .pvt').first().locator('a.pvset').first().click();await page.waitForSelector('#source-network-a:target');
+  ok('viewer → a source\'s row on the management page',page.url().endsWith('#source-network-a'),page.url());
+  for(const[sel,col,src,kind,n]of /** @type {[string,string,string,string,number][]} */ ([['#source-network-b a.pv','','network-b','',0],['#field-elev [data-src="network-b"] a.pv','elev','network-b','',0],['#field-temp a.pv >> nth=0','temp','','',0],['#t-deprecated a.pv','temp','network-b','deprecated',1]])){
+   await page.goto('about:blank');await page.goto(mpg);await page.click(sel);await page.waitForSelector('#pvd[open]');
+   const got=[await page.inputValue('#pvcol'),await page.inputValue('#pvsrc'),await page.inputValue('#pvkind'),await page.locator('.pvi').count()];
+   ok(`management page → viewer: ${sel}`,got[0]===col&&got[1]===src&&got[2]===kind&&(n?got[3]===n:Number(got[3])>0),JSON.stringify(got))}
+  await page.goto('about:blank');await page.goto(at);await page.click('#t tbody tr[data-k="ST-001"] td:nth-child(2)');await page.click('#detail [data-a="pv"]');
+  ok('row details → Trace values lists that row',(await page.locator('.pvi').allInnerTexts()).every((/** @type {string} */ x)=>x.startsWith('ST-001'))&&await page.locator('.pvi').count()>1);
+  await page.click('#pvtrace .pvdn a');await page.waitForSelector('#rules:target');
+  ok('viewer → the merge rules',page.url().endsWith('#rules'),page.url());
+  await page.goto('about:blank');await page.goto(at);await page.click('#pvbtn');
+  ok('overview: every column links to its settings',await page.locator('#pvd .pvt >> nth=1').locator('a.pvset').count()===await page.locator('#pvd .pvt >> nth=1').locator('tbody tr').count());
+  await page.goto('about:blank');await page.goto(at+'#provenance=%7Bbad');await page.waitForSelector('#t tbody tr');ok('a bad #provenance= address is ignored',!await page.evaluate(()=>/** @type {any} */ (document.getElementById('pvd')).open)&&!errors.length,errors.join('; '));
+  await page.goto('about:blank');await page.goto(at);
   const hb=await page.locator('header .hlinks a').boundingBox();
   ok('the Data management button sits in the header beside the title',hb&&hb.y<80&&await page.locator('header .hlinks a').innerText()==='Data management',JSON.stringify(hb))}
  await browser.close();
