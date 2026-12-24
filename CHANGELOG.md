@@ -2,6 +2,16 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.23.0 (2026-12-24)
+
+### Added
+- The provenance viewer links to a column's settings on the data management page: **settings** beside each column in the overview, and **Column settings** under a trace. It lands on the column's field mapping row, which links to its rules. The page is found from `config.manage`, or the header link to `manage.html` or `#manage`.
+- `#provenance={"col","kind","src","q"}` on a table's address opens the viewer on those values.
+- More links between the pages. The viewer links each source and the merge rules on the data management page, and has a **Data management** link. That page links a source's matched count, a field's **Values**, each mapping's row count and each deprecated row to the viewer. The row details panel has **Trace values**.
+
+### Changed
+- The data management page no longer lists every conflicting value when it has a table page: it shows the count per column, and each count opens those values in the table's provenance viewer, which has no 1,000-row cap. Fields that are not table columns, and a management page without a table, keep the list. The counts now include fields that are never flagged in the table (`flag: false`), as the list did.
+
 ## 1.22.0 (2026-12-24)
 
 ### Added

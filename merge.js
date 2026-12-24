@@ -35,5 +35,5 @@ const {merge}=require('./packages/multisource/merge.js');
   if(odOut){fs.mkdirSync(odOut,{recursive:true});
     for(const[n,t]of Object.entries(feed.files))fs.writeFileSync(path.join(odOut,n),t);console.log(`wrote ${odOut}/ (OData: $metadata, index.json and ${feed.sets.length} entity sets: ${feed.sets.join(', ')})`)}
   if(out){const {parseFeed}=require('./packages/feed/feed.js'),{fromFeed}=require('./packages/table/from-feed.js');
-    const view={...res.view,...(spec.links?{links:spec.links}:{})},page=fromFeed(parseFeed(feed.files,feed.sets[0]),view);
+    const view={...res.view,...(spec.links?{links:spec.links}:{}),...(manOut?{config:{...res.view.config,manage:rel(out,manOut)}}:{})},page=fromFeed(parseFeed(feed.files,feed.sets[0]),view);
     fs.writeFileSync(out,require('./packages/table/build.js').build(page.spec,page.rows));console.log('wrote '+out)}
