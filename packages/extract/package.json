@@ -1,6 +1,6 @@
 {
   "name": "@hdt/extract",
-  "version": "1.21.0",
+  "version": "1.21.1",
   "private": true,
   "description": "Extract step: save each source as a snapshot file and record how it was fetched (x-fetch) in the Data Package",
   "main": "index.js",

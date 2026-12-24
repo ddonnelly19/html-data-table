@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.21.1 (2026-12-24)
+
+### Fixed
+- The **Provenance (PROV-O)** link works on a page published as a claude.ai artifact. The viewer serves an artifact's files only to the page itself, so opening the document in a new tab failed. There, the click now fetches it and saves it as `<fileName>-provenance.json` through the `downloads` capability, like Export (the viewer does not accept `.jsonld`). When that capability is unavailable, the link is plain text. Everywhere else it still opens in a new tab.
+
 ## 1.21.0 (2026-12-22)
 
 ### Added

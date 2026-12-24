@@ -1055,6 +1055,14 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
  const F=META.fetch;if(F&&typeof F==="object"){const ag=F.agent&&F.agent.name?F.agent.name+(F.agent.version?" "+F.agent.version:""):"";
   el.innerHTML+=` · <span class="fetchrec" title="${esc([F.method,(F.endpoints||[]).join(" "),F.startedAt&&("started "+F.startedAt),F.endedAt&&("ended "+F.endedAt),F.records!=null&&(F.records+" records"),F.note].filter(Boolean).join("\n"))}">fetched${ag?" by "+esc(ag):""}${F.method?" ("+esc(F.method)+")":""}</span>`}
  if(typeof META.provenance==="string"&&(/^https?:/i.test(META.provenance)||!/^[a-z][a-z0-9+.-]*:/i.test(META.provenance)))el.innerHTML+=` · <a class="provlink" href="${esc(META.provenance)}" target="_blank" rel="noopener" title="Where every value came from, as W3C PROV-O (JSON-LD)">Provenance (PROV-O)</a>`;
+ // the claude.ai artifact viewer serves the page's own files to the page only, so a new tab can't open the document: there the click fetches it and saves it (as .json, the viewer refuses .jsonld)
+ const pl=el.querySelector("a.provlink");
+ if(pl&&dlReady&&new URL(pl.href,location.href).origin===location.origin){let busy=false;const label=pl.textContent;
+  pl.addEventListener("click",async e=>{e.preventDefault();if(busy)return;busy=true;pl.textContent=label+": loading…";
+   try{const r=await fetch(pl.href);if(!r.ok)throw new Error("HTTP "+r.status);const b=await r.blob();saveFile(CONFIG.fileName+"-provenance.json",b);pl.textContent=label}
+   catch(err){console.warn("Provenance not loaded:",err);pl.textContent=label+": could not be loaded, click to retry"}
+   busy=false});
+  dlReady.then(()=>{if(!dlNs)pl.replaceWith(label+" (no download in this view)")})}
  el.title="Last Checked (column, details panel) = the latest fetch date among the sources that row cites."})();
 // ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match | present}} and/or {tag | columns:[keys]} (only those columns; `preset` is the old name); optional id = legacy view-link key ----
 const TOGGLES=(CONFIG.toggles||[]).map(t=>t.tag==null&&t.preset!=null?Object.assign({},t,{tag:t.preset}):t).filter(t=>t.filter||t.columns&&t.columns.some(k=>COLBY[k])||SPEC_TAGS[t.tag]).map((t,i)=>{const o=Object.assign({},t,{i});
