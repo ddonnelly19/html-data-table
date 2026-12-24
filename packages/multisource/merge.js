@@ -333,7 +333,18 @@ function toSpec(pkg,T,X,asOf){
   if(st&&!config.status)config.status={col:st.field||'status',colors:[['^Verified','#2f9e44'],['disagree','#ae3ec9'],['.','#868e96']]};
   const src=X.from.map((/** @type {string} */ n)=>pkg.resources.find((/** @type {Obj} */ r)=>r.name===n));
   return{title:T.title||pkg.title||T.name,subtitle:D.subtitle||T.description||'',notes:D.notes||'',config,cols,
-    meta:{asOf,sources:Object.fromEntries(src.map((/** @type {Obj} */ s)=>[s.title||s.name,s['x-retrieved']])),sourceIds:Object.fromEntries(src.map((/** @type {Obj} */ s)=>[s.name,s.title||s.name]))}};
+    meta:{asOf,sources:Object.fromEntries(src.map((/** @type {Obj} */ s)=>[s.title||s.name,s['x-retrieved']])),sourceIds:Object.fromEntries(src.map((/** @type {Obj} */ s)=>[s.name,s.title||s.name])),
+      sourceInfo:Object.fromEntries(src.map((/** @type {Obj} */ s)=>[s.name,sourceInfo(s)]))}};
+}
+// What the page's provenance viewer says about a source beyond its name and date: its address and how it was fetched (x-fetch).
+// A crawl can have hundreds of endpoints, so the page gets the first three and their number; PROV-O has them all.
+/** @param {Obj} s @returns {Obj} */
+function sourceInfo(s){
+  const o=/** @type {Obj} */ ({}),u=s.sources&&s.sources[0]&&s.sources[0].path||s.path,x=s['x-fetch'];
+  if(/^https?:/i.test(String(u)))o.url=String(u);
+  if(x){const f=/** @type {Obj} */ (o.fetch={});for(const k of['agent','method','startedAt','endedAt','records','note'])if(x[k]!=null)f[k]=x[k];
+    if(Array.isArray(x.endpoints)&&x.endpoints.length){f.endpoints=x.endpoints.slice(0,3);if(x.endpoints.length>3)f.endpointCount=x.endpoints.length}}
+  return o;
 }
 
 // The presentation the feed does not carry, for the table's fromFeed (packages/table/from-feed.js): title, notes, config and

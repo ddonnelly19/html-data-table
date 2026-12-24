@@ -21,6 +21,7 @@ const steps=[
   ['packages/table/selftest-virtual.js'],
   ['packages/table/selftest-source.js'],
   ['packages/table/selftest-print.js'],
+  ['packages/table/selftest-prov.js'],
   ['examples/orders/gen.js'],
   ['packages/table/build.js','examples/orders/spec.json','examples/orders/data.json','examples/orders/orders.html'],
   ['packages/table/selftest-orders.js'],

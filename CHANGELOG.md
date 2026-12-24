@@ -2,6 +2,12 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.22.0 (2026-12-24)
+
+### Added
+- **Provenance viewer.** Tables whose rows carry statements (`claims`: pages from `merge.js`, a merged feed, or live rows) have an **Explore provenance** button beside the data date (or press `p`). *Overview* shows, per source and per column, how many values each source gave, how many are shown, not shown or deprecated, where sources differ, and how each source was fetched. Every count opens the values behind it. *Values* is a searchable list with source, column and kind filters; picking a value traces it from the shown cell, through why it won, to each source's record, field and original text. Computed values link to their inputs. **Source values** has a **Trace** button per field. The viewer reads the statements already in the page and never downloads the PROV-O document.
+- `merge.js` writes `meta.sourceInfo`: each source's address and fetch record (`x-fetch`, with at most three endpoints and their count), so the viewer can show them. It travels in `@hdt.meta`, so live pages get it too.
+
 ## 1.21.1 (2026-12-24)
 
 ### Fixed
