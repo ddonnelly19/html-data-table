@@ -4,7 +4,7 @@
 //   from the window  {hdt:'show', tab, id?, edit?, colors?, save?}   show a tab, or the tab that has element id; edit toggles Edit settings;
 //                    save: the table page saves files (it runs in the claude.ai artifact viewer, whose downloads this frame can't reach)
 //   to the window    {hdt:'ready'}, {hdt:'tab', tab}, {hdt:'edit', on}, {hdt:'values', q} (open the Values tab on q), {hdt:'close'},
-//                    {hdt:'save', name, text} (only after save)
+//                    {hdt:'save', name, blob} (only after save)
 (function(){
 'use strict';
 const W=/** @type {any} */ (window);if(window.parent===window)return;
@@ -31,7 +31,7 @@ function start(){live=true;root.classList.add('win');
 window.addEventListener('message',e=>{const m=e.data;if(e.source!==window.parent||!m||m.hdt!=='show')return;
   if(!live)start();
   for(const k in m.colors||{})if(/^(bg|fg|mute|line|acc|head|warn|bad)$/.test(k))root.style.setProperty('--'+k,m.colors[k]);
-  if(m.save)W.hdtSave=(/** @type {string} */ name,/** @type {string} */ text)=>post({hdt:'save',name,text});
+  if(m.save)W.hdtSave=(/** @type {string} */ name,/** @type {Blob} */ blob)=>post({hdt:'save',name,blob});  // at once: after a promise WebKit names the wrong sender
   if(m.dark!=null)root.style.colorScheme=m.dark?'dark':'light';
   if(m.id&&document.getElementById(/^flow-/.test(m.id)?'flow':m.id))go(m.id);else if(m.tab)setTab(m.tab);
   const b=editBtn();if(m.edit&&b)b.click()});
