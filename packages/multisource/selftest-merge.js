@@ -252,6 +252,11 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
     for(const[c,re]of Object.entries(want)){await page.selectOption('#flowcol',c);const x=await flow();if(preview?!re.test(x):!/one fills 1 of 1 rows/.test(x)||/✓ shown/.test(x))got.push(c+': '+x)}
     await page.selectOption('#flowcol','none');if(!/No source gives none a value/.test(await page.innerText('#flowbox')))got.push('none');
     ok(preview?'flow: every kind of step shows its value':'flow: drawn without values when the page has no sample',!got.length,got.join(' | '))}
+   // embedded in another page as a srcdoc frame, where a hash link would leave the frame
+   await page.setContent('<iframe id="e" style="width:1200px;height:800px"></iframe>');await page.evaluate(h=>{/** @type {any} */ (document.getElementById('e')).srcdoc=h},fs.readFileSync(mf,'utf8'));
+   const fr=page.frameLocator('#e'),fv=()=>fr.locator('#flowcol').inputValue();await fr.locator('#field-temp a[href="#flow-temp"]').click();const f1=await fv();
+   await page.evaluate(()=>/** @type {any} */ (document.getElementById('e')).contentWindow.hdtFlowOpen('flow-elev'));const f2=await fv();
+   ok('flow: links work in an embedded copy, and the embedding page can open a column',f1==='temp'&&f2==='elev',f1+' '+f2);
    fs.rmSync(of);await page.goto(url.pathToFileURL(mf).href);ok('flow: no script errors',!errors.length,errors.join('; '))}
   await page.click('#t-sources th:nth-child(3)');await page.click('#t-sources th:nth-child(3)');
   ok('manage: click a header to sort',(await txt('#t-sources tbody tr:first-child')).startsWith('network-b'));

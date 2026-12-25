@@ -82,8 +82,8 @@ function draw(){
   const dec=(/** @type {Obj} */ g)=>(g['x-table']||{}).dec??2;
   const fmt=(/** @type {any} */ v,/** @type {Obj} */ g)=>typeof v==='number'?(Number.isInteger(v)?v.toLocaleString('en-US'):v.toFixed(dec(g)))+(g.unit&&sym(g.unit)!=='no unit'?' '+sym(g.unit):''):short(show(v));
 
-  // the example row: the one picked, else the first of those that say most about this column (rows that differ, then shared ones)
-  const rows=/** @type {Obj[]} */ (res?res.rows:[]),score=(/** @type {Obj} */ r)=>{const C=f.name===K?r.src||[]:(r.claims||{})[f.name]||[];return C.length*10+C.reduce((/** @type {number} */ a,/** @type {any} */ c)=>a+(c.refs||[]).length,0)};
+  // the example row: the one picked, else the first of those that say most about this column (a value to show, then rows that differ, then shared ones)
+  const rows=/** @type {Obj[]} */ (res?res.rows:[]),score=(/** @type {Obj} */ r)=>{const C=f.name===K?r.src||[]:(r.claims||{})[f.name]||[];return(show(r[f.name])==='—'?0:1000)+C.length*10+C.reduce((/** @type {number} */ a,/** @type {any} */ c)=>a+(c.refs||[]).length,0)};
   const ex=rows.find(r=>String(r[K])===row)||rows.reduce((/** @type {Obj|undefined} */ a,r)=>!a||score(r)>score(a)?r:a,undefined);
   const name=F.find(x=>x.name!==K&&(x.type||'string')==='string'&&x['x-formula']==null),rowText=(/** @type {Obj} */ r)=>show(r[K])+(name&&show(r[name.name])!=='—'?' · '+show(r[name.name]):'');
   const claims=/** @type {any[]} */ (ex&&(ex.claims||{})[f.name]||[]);
@@ -136,10 +136,12 @@ function fromHash(/** @type {string} */ hash){const m=/^#flow-(.+)$/.exec(hash);
   const s=document.getElementById('flow');if(!s)return;
   const nav=document.querySelector('nav');s.style.scrollMarginTop=(nav?nav.offsetHeight:0)+8+'px';s.scrollIntoView()}
 // the link clicked may have been redrawn away: the focus goes to the column picker
-const follow=()=>{if(!/^#flow-/.test(location.hash))return;fromHash(location.hash);const c=document.getElementById('flowcol');if(c)c.focus({preventScroll:true})};
-window.addEventListener('hashchange',follow);
-// a click on a link to the hash the page is already on fires no hashchange
-document.addEventListener('click',e=>{const a=/** @type {any} */ (e.target).closest&&/** @type {any} */ (e.target).closest('a[href^="#flow-"]');if(a&&a.getAttribute('href')===location.hash)follow()});
+const go=(/** @type {string} */ hash)=>{if(!/^#flow-/.test(hash))return;fromHash(hash);const c=document.getElementById('flowcol');if(c)c.focus({preventScroll:true})};
+window.addEventListener('hashchange',()=>go(location.hash));
+// Links to a flow are followed here: one to the current hash fires no hashchange, and in a page embedded as a srcdoc frame a
+// hash link would leave the frame (there the address stays as it is)
+const open=(/** @type {string} */ id)=>{const h='#'+id;if(location.protocol==='about:'||location.hash===h)go(h);else location.hash=h};
+document.addEventListener('click',e=>{const t=/** @type {any} */ (e.target),a=t.closest&&t.closest('a[href^="#flow-"]');if(!a||e.defaultPrevented||/** @type {MouseEvent} */ (e).ctrlKey||/** @type {MouseEvent} */ (e).metaKey||/** @type {MouseEvent} */ (e).shiftKey)return;e.preventDefault();open(a.getAttribute('href').slice(1))});
 
 const css=document.createElement('style');css.textContent=`.fbar{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin:10px 0}.fbar label{max-width:100%}
 .fbar select,.fbar button{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);max-width:260px}.fbar button{background:var(--head);cursor:pointer}.fbar button:disabled{color:var(--mute);cursor:default}
@@ -154,5 +156,6 @@ const css=document.createElement('style');css.textContent=`.fbar{display:flex;ga
 @media (max-width:900px){.flow{flex-direction:column}.flanes{gap:14px}.fs:last-child::after{display:none}.flane,.fs,.fsteps,.fend{flex-direction:column;align-items:stretch;flex-wrap:nowrap}.fsteps{gap:0}.fn,.fsrc,.fmerge{max-width:none;width:auto}
 .fend{border-left:0;padding:20px 0 0}.fend::before{left:50%;top:0;width:0;height:18px;border-top:0;border-left:2px solid var(--mute)}.farr{align-self:center;width:10px;height:18px}.farr::before{left:4px;right:auto;top:0;bottom:4px;border-top:0;border-left:2px solid}.farr::after{right:0;top:auto;bottom:0;border:5px solid transparent;border-top-color:currentColor;border-bottom:0}}`;document.head.appendChild(css);
 W.hdtFlow=(/** @type {any} */ p)=>{pkg=p;draw()};
+W.hdtFlowOpen=open;  // open('flow-<name>'), for a page that embeds this one
 draw();fromHash(location.hash);
 })();
