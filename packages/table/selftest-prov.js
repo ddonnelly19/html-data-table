@@ -113,6 +113,11 @@ const write=(/** @type {string} */ n,/** @type {any} */ spec,/** @type {any} */ 
   if(how!=='from disk'){await p.setViewportSize({width:390,height:800});await p.evaluate(()=>/** @type {any} */ (document.activeElement).blur());await p.keyboard.press('p');await F.locator('#t-sources').waitFor();
    const fits=await F.locator('html').evaluate(e=>e.scrollWidth<=e.clientWidth+1);ok(how+': fits a phone',fits&&await p.evaluate(()=>{const d=/** @type {any} */ (document.getElementById('pvd'));return d.scrollWidth<=d.clientWidth+1}))}
   await p.close()}
+ // in the claude.ai artifact viewer only the table page has the downloads capability: the frame hands it the file
+ {const c=await browser.newContext();await c.addInitScript(()=>{if(window===window.top)Object.assign(window,{__saved:[],claude:{use:async()=>({save:async(/** @type {any} */ o)=>{/** @type {any} */ (window).__saved.push([o.filename,await o.data.text()])}})}})});
+  p=await c.newPage();await p.goto(web+'stations.html');await p.click('.hlinks a');const F=p.frameLocator('#pvframe iframe');await F.locator('#t-sources').waitFor();await p.click('[data-a="edit"]');
+  const pr=F.locator('.ev[data-src="network-a"][data-p="x-priority"] input');await pr.fill('30');await pr.press('Tab');await F.locator('#mdl').click();await p.waitForFunction(()=>/** @type {any} */ (window).__saved.length);
+  const sv=await p.evaluate(()=>/** @type {any} */ (window).__saved);ok('artifact viewer: the table page saves the edited package',sv.length===1&&sv[0][0]==='datapackage.json'&&JSON.parse(sv[0][1]).resources[0]['x-priority']===30);await c.close()}
  ({p}=await open(web+'one.html#manage/field-wind'));await p.frameLocator('#pvframe iframe').locator('#field-wind.target').waitFor();ok('#manage/<id> in the address opens that row',true);await p.close();
  ({p}=await open(web+'gone.html'));await p.click('.hlinks a');await p.waitForSelector('#pvmain .pvt');
  ok('a data management page that does not load: Sources and Columns count from the statements, with a link',await p.locator('#pvd [data-tab]').count()===3&&await p.locator('#pvmain a[href="gone/manage.html"]').count()===1);await p.close();

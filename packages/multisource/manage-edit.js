@@ -256,7 +256,7 @@ box.addEventListener('click',e=>{const t=/** @type {any} */ (e.target),msg=(/** 
   else if(t.id==='mdiscard'){pkg=clone(ORIG);keepSamples();after()}});
 // downloads go through the claude.ai artifact viewer's downloads capability when the page runs there (it blocks <a download>), else a link
 function saveFile(/** @type {string} */ name,/** @type {Blob} */ blob){
-  if(W.hdtSave)return blob.text().then(t=>W.hdtSave(name,t));  // in the table's Data window, which saves it
+  if(W.hdtSave)return blob.text().then(t=>W.hdtSave(name,t));  // in the table's Data window in the artifact viewer, where the table page saves it
   const link=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
   if(W.claude&&typeof W.claude.use==='function')return Promise.resolve(W.claude.use('downloads')).then((/** @type {any} */ d)=>d?d.save({filename:name,data:blob}):link(),link);
   link();return Promise.resolve()}

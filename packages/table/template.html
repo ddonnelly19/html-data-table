@@ -1022,7 +1022,7 @@ function pvRun(){pv.limit=PV_PAGE;pvHits=pvFind();pvList();document.querySelecto
 const pvBox=document.getElementById("pvframe"),pvFr=pvBox.querySelector("iframe"),pvMain=document.getElementById("pvmain"),pvF={state:"",want:null,edit:false};
 const pvFramed=()=>pvPage&&pvF.state!=="failed",pvTabs=()=>[["sources","Sources"],["columns","Columns"],["values","Values"],["problems","Problems"]].filter(([k])=>k==="values"?hasClaims:k==="problems"?pvFramed():hasClaims||pvFramed());
 function pvAsk(o){pvF.want={...pvF.want,...o};if(pvF.state==="ready"){const c=getComputedStyle(pvd),v=n=>c.getPropertyValue("--"+n).trim();
-  pvFr.contentWindow.postMessage({hdt:"show",...pvF.want,dark:c.colorScheme==="dark",colors:{bg:v("card"),fg:v("ink"),mute:v("mute"),line:v("line"),acc:v("acc"),head:v("head"),warn:v("warn"),bad:v("bad")}},"*");pvF.want=null}
+  pvFr.contentWindow.postMessage({hdt:"show",...pvF.want,save:!!dlReady,dark:c.colorScheme==="dark",colors:{bg:v("card"),fg:v("ink"),mute:v("mute"),line:v("line"),acc:v("acc"),head:v("head"),warn:v("warn"),bad:v("bad")}},"*");pvF.want=null}
  else if(!pvF.state)pvLoad()}
 async function pvLoad(){pvF.state="loading";const fail=()=>{if(pvF.state==="loading"){pvF.state="failed";pvDraw()}};
  // its scripts say "ready" before the load event; an error page or an older page never does

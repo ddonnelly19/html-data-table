@@ -1,9 +1,10 @@
 // Data management page inside the table's Data window (packages/table/template.html). The window loads this page in a frame and
 // shows one tab of it at a time: sections carry data-tab (sources, columns or problems). Opened on its own, or framed by a page
 // that does not send "show", the page stays whole. Messages, checked to come from the other side:
-//   from the window  {hdt:'show', tab, id?, edit?, colors?}   show a tab, or the tab that has element id; edit toggles Edit settings
+//   from the window  {hdt:'show', tab, id?, edit?, colors?, save?}   show a tab, or the tab that has element id; edit toggles Edit settings;
+//                    save: the table page saves files (it runs in the claude.ai artifact viewer, whose downloads this frame can't reach)
 //   to the window    {hdt:'ready'}, {hdt:'tab', tab}, {hdt:'edit', on}, {hdt:'values', q} (open the Values tab on q), {hdt:'close'},
-//                    {hdt:'save', name, text} (the window saves the file: a frame may not be allowed to)
+//                    {hdt:'save', name, text} (only after save)
 (function(){
 'use strict';
 const W=/** @type {any} */ (window);if(window.parent===window)return;
@@ -20,7 +21,6 @@ function go(/** @type {string} */ id){
   if(!t.hasAttribute('tabindex'))t.tabIndex=-1;t.focus({preventScroll:true})}
 function setTab(/** @type {string} */ tab){if(root.dataset.win===tab)return;root.dataset.win=tab;scrollTo(0,0);post({hdt:'tab',tab})}
 function start(){live=true;root.classList.add('win');
-  W.hdtSave=(/** @type {string} */ name,/** @type {string} */ text)=>post({hdt:'save',name,text});
   const b=editBtn();if(b)b.addEventListener('click',()=>post({hdt:'edit',on:b.getAttribute('aria-pressed')==='true'}));
   // capture: before manage-flow.js follows a flow link. A hash link in a srcdoc frame would load the table into the frame.
   document.addEventListener('click',e=>{const a=/** @type {any} */ (e.target).closest('a[href]');if(!a)return;const h=a.getAttribute('href'),pv=/[#/]provenance=(.*)$/.exec(h);
@@ -31,6 +31,7 @@ function start(){live=true;root.classList.add('win');
 window.addEventListener('message',e=>{const m=e.data;if(e.source!==window.parent||!m||m.hdt!=='show')return;
   if(!live)start();
   for(const k in m.colors||{})if(/^(bg|fg|mute|line|acc|head|warn|bad)$/.test(k))root.style.setProperty('--'+k,m.colors[k]);
+  if(m.save)W.hdtSave=(/** @type {string} */ name,/** @type {string} */ text)=>post({hdt:'save',name,text});
   if(m.dark!=null)root.style.colorScheme=m.dark?'dark':'light';
   if(m.id&&document.getElementById(/^flow-/.test(m.id)?'flow':m.id))go(m.id);else if(m.tab)setTab(m.tab);
   const b=editBtn();if(m.edit&&b)b.click()});
