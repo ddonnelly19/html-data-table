@@ -3,7 +3,7 @@
 'use strict';
 // Data management page for a merged table (merge.js --manage manage.html): one self-contained HTML page with the
 // sources (id, priority, trust, staleness, fetch date and how it was fetched, records read and matched), the
-// survivorship rules, the field mapping (fields × sources, with how many rows each source fills), unmapped source
+// survivorship rules, how each column is made (manage-flow.js), the field mapping (fields × sources, with how many rows each source fills), unmapped source
 // fields, value and key problems, conflicts (rows where sources disagree) and deprecated values.
 //   manage(pkg, result, {tableHref})  ->  HTML string     (result = merge(pkg, ...))
 
@@ -113,7 +113,7 @@ function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tab
   const filled=/** @type {Record<string,any>} */ ({});for(const r of rows)for(const[k,C]of Object.entries(r.claims||{}))for(const c of C)for(const ref of c.refs||[]){const x=filled[k]=filled[k]||{};x[ref.source]=(x[ref.source]||0)+1}
   const mapRows=F.map((/** @type {any} */ f)=>{const n=f.name,fx=f['x-formula'];
     const x=f['x-table']||{},lab=x.l||f.title||n,col=x.column===false?'not a column':x.dh?'hidden by default':'';
-    const own=(S.fields||{})[n],first=h(`<b>${esc(lab)}</b><div class="mute">${esc(n)}${col?' · '+col:''}</div><div><a href="#${own?'rule-'+encodeURIComponent(n):'rules'}">${own?'Its rules':'Table rules'}</a>${link&&n!==K&&isCol(n)?' · '+viewer({col:n},'Values',`Values of ${lab} in the table`).html:''}</div>`);
+    const own=(S.fields||{})[n],first=h(`<b>${esc(lab)}</b><div class="mute">${esc(n)}${col?' · '+col:''}</div><div><a href="#flow-${encodeURIComponent(n)}" aria-label="${esc('Flow of '+lab)}">Flow</a> · <a href="#${own?'rule-'+encodeURIComponent(n):'rules'}">${own?'Its rules':'Table rules'}</a>${link&&n!==K&&isCol(n)?' · '+viewer({col:n},'Values',`Values of ${lab} in the table`).html:''}</div>`);
     return Object.assign([first,[f.type||'string',f.unit].filter(Boolean).join(' · '),
       h((x.tags||[]).map((/** @type {any} */ t)=>`<span class="tag">${esc(t)}</span>`).join(' ')),
       ...src.map((/** @type {any} */ s)=>{const M=s['x-map']||{},m=n===K?M.key:(M.fields||{})[n];if(fx!=null)return h('<span class="mute">—</span>');
@@ -146,6 +146,7 @@ function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tab
   const sections=[
     ['sources','Sources',`${src.length} sources, as of ${esc(asOf)}. Lower priority wins; stale means older than its limit before the as-of date.`,
       table('t-sources',['Id','Title','Priority','Trust','Stale after (days)','Retrieved','Age (days)','Fetched by','Records','Matched','Without key','Duplicate keys','Unmapped fields','Value problems'],srcRows,'No sources.')],
+    ['flow','Column flow','How a column is made: where each source’s value is read, what changes it on the way, and how the shown value is picked.','<div id="flowbox"></div>'],
     ['rules','Survivorship rules','Most specific wins: whole table, class, field, field within the class.',table('t-rules',['Applies to','Rules'],ruleRows,'')],
     ['mapping','Field mapping','Each field of the merged table and where every source takes it from, with how many rows it fills.',
       table('t-mapping',['Field','Type · unit','Tags',...src.map((/** @type {any} */ s)=>s.title||s.name),'Formula'],mapRows,'')],
@@ -191,8 +192,10 @@ document.getElementById('q').addEventListener('input',e=>{const q=e.target.value
 <script>
 // Edit settings (manage-edit.js): the package as built, the units and rules it accepts
 window.HDT_EDIT=${json({pkg:editable(pkg,result),units:[...Object.keys(M.UNITS),...Object.keys(M.ALIAS||{})],rules:RULES,file:opts.pkgFile||'datapackage.json'})};
+window.HDT_FLOW=${json({filled,matched:Object.fromEntries(src.map((/** @type {any} */ s)=>[s.name,(report.sources[s.name]||{}).matched||0])),rows:rows.length,why:WHY,sym:Object.fromEntries([...Object.keys(M.UNITS),...Object.keys(M.ALIAS)].map(u=>[u,M.symbol(u)]))})};
 window.mapText=${safe(mapText.toString())};
-${preview(result,rows.length,opts)}${safe(fs.readFileSync(path.join(__dirname,'manage-edit.js'),'utf8'))}
+${preview(result,rows.length,opts)}${safe(fs.readFileSync(path.join(__dirname,'manage-flow.js'),'utf8'))}
+${safe(fs.readFileSync(path.join(__dirname,'manage-edit.js'),'utf8'))}
 </script></body></html>
 `;
 }

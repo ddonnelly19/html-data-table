@@ -224,13 +224,35 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   const src=await txt('#t-sources'),map=await txt('#t-mapping'),un=await txt('#t-unmapped'),con=await txt('#conflicts'),dep=await txt('#t-deprecated');
   ok('manage: sources with priority, fetch info, records and matches',/network-a\s+Network A\s+10\b/.test(src)&&/station-export 1\.4\.0 · GET \/v1\/stations/.test(src)&&/network-b[\s\S]*not recorded/.test(src),src.slice(0,300));
   ok('manage: field mapping (fields × sources) with rows filled, and formulas',/\/elevation_ft · from \[ft_i\]\s+4 of 5 rows/.test(map)&&/Mean Wind[\s\S]*not mapped[\s\S]*3 of 5 rows/.test(map)&&/= round\(13\.12/.test(map),map.slice(0,400));
-  ok('manage: field mapping shows column tags',/Mean Wind\s+wind\s+Its rules · Values\s+number · km\/h\s+Weather/.test(map)&&/Kind\s+kind\s+Table rules · Values\s+string\s+Site/.test(map),map.slice(0,400));
+  ok('manage: field mapping shows column tags',/Mean Wind\s+wind\s+Flow · Its rules · Values\s+number · km\/h\s+Weather/.test(map)&&/Kind\s+kind\s+Flow · Table rules · Values\s+string\s+Site/.test(map),map.slice(0,400));
   ok('manage: unmapped fields, conflicts with why, deprecated values with reason',/network-a\s+\/owner\s+4\s+Parks/.test(un)&&/1 value where sources disagree, in 1 row/.test(con)&&/Elevation\s+1\s+20%/.test(con)&&!await page.locator('#t-conflicts').count()&&/ST-004[\s\S]*Mean Temperature\s+Network B\s+16\.4\s+61\.5\s+Sensor sat in direct sun/.test(dep),con+' | '+dep);
   {const pv=(/** @type {string} */ q)=>'stations.html#provenance='+encodeURIComponent(q);
    ok('manage: a conflict count links to those values in the table',await page.locator('#t-byfield a').getAttribute('href')===pv('{"col":"elev","kind":"differ"}')&&await page.locator('#conflicts p a').getAttribute('href')===pv('{"kind":"differ"}'));
    const alone=manage(pkg,res);ok('manage: with no table page it keeps the list of conflicting values',/id="t-conflicts"[\s\S]*1,219/.test(alone)&&!/#provenance=/.test(alone));
    const inside=manage(pkg,res,{tableHref:'#table'});ok('manage: a copy inside the table page links as #table/provenance=',inside.includes('href="#table/provenance='))}
   ok('manage: links back to the table; no script errors',await page.evaluate(()=>document.querySelector('header a').getAttribute('href'))==='stations.html'&&!errors.length,errors.join('; '));
+  // column flow: a lane per source with an example row's value after each step, the rules, the result; formulas; links
+  {const flow=async()=>(await page.innerText('#flowbox .flow')).replace(/\s+/g,' ');
+   await page.click('#field-elev a[href="#flow-elev"]');await page.waitForFunction(()=>/** @type {any} */ (document.getElementById('flowcol')).value==='elev');let t=await flow();
+   ok('flow: a mapping row opens its column; each source\'s steps with the example value after each',await page.inputValue('#flowcol')==='elev'&&await page.inputValue('#flowrow')==='ST-001'&&/Network A fills 4 of 5 rows ✓ shown Source field \/elev_m 1200 Round to a whole number 1200/.test(t)&&/Network B fills 4 of 5 rows not shown Source field \/elevation_ft 4000 Convert unit ft → m 1219\.2 Round to a whole number 1219/.test(t),t);
+   ok('flow: the rules, why the example\'s value won, and the shown value',/Source order: Network A, then Network B/.test(t)&&/Values within 1% count as the same/.test(t)&&/source priority Column Elevation integer · m 1,200 m$/.test(t),t);
+   await page.selectOption('#flowcol','wind');t=await flow();ok('flow: a field\'s own priority; sources that do not give it',/One source, so nothing to choose/.test(t)&&/Not given by Network A/.test(await page.innerText('#flowbox')),t);
+   await page.selectOption('#flowcol','temp');t=await flow();ok('flow: a deprecated value and its reason; the columns computed from this one',/✗ deprecated/.test(t)&&/Never Network B’s value for ST-004: Sensor sat/.test(t)&&/Used to compute Wind Chill/.test(await page.innerText('#flowbox')),t);
+   await page.click('#flowbox a[href="#flow-chill"]');await page.waitForFunction(()=>/** @type {any} */ (document.getElementById('flowcol')).value==='chill');t=await flow();ok('flow: a formula with its input columns',/Input column Mean Temperature/.test(t)&&/Input column Mean Wind/.test(t)&&/Formula round\(13\.12 \+ 0\.6215 \* Mean Temperature/.test(t)&&/Column Wind Chill/.test(t)&&await page.isDisabled('#flownext'),t);
+   await page.focus('#flowprev');await page.keyboard.press('Enter');ok('flow: Previous and Next step through the columns and keep the focus',await page.inputValue('#flowcol')==='wind'&&await page.evaluate(()=>document.activeElement&&document.activeElement.id==='flowprev'));
+   await page.selectOption('#flowcol','id');t=await flow();ok('flow: the key column joins the records',/Change case to UPPER case/.test(t)&&/Records with the same key become one row/.test(t),t);
+   // every kind of step, on one source; without a sample the steps are drawn without values
+   const many={name:'s',resources:[{name:'one',data:[{id:'a',w:'1,500 lb',d:'2026-01-02T03:04',c:'code-7',tags:'x; y',ok:'y',r:'2',ph:'q'}],'x-retrieved':'2026-12-01',
+      'x-map':{key:'/id',fields:{w:{from:['/w0','/w'],unit:'[lb_av]',round:1},r:{from:'/r',scale:2,offset:-1},d:'/d',c:{from:'/c',match:'code-(\\d+)',lookup:'codes'},tags:{from:'/tags',split:';'},ok:'/ok',full:{template:'{/id}-{/c}'},fix:{const:'k'},bad:{from:'/ph',map:{a:'A',b:null,'*':'other'}}}}},
+     {name:'codes',title:'Code list',data:{7:'Seven'},'x-lookup':{}},
+     {name:'s',path:'s.json','x-merge':{from:['one']},schema:{primaryKey:'id',fields:[{name:'id'},{name:'w',type:'number',unit:'kg'},{name:'r',type:'number'},{name:'d',type:'date'},{name:'c'},{name:'tags',type:'array'},{name:'ok',type:'boolean'},{name:'full'},{name:'fix'},{name:'bad'},{name:'none'}]}}]};
+   const mres=require('./merge.js').merge(many),of=path.join(path.dirname(file),'flow.html'),want=/** @type {Record<string,RegExp>} */ ({w:/First with a value \/w0 or \/w 1,500 lb Read as a number 1500 Convert unit lb → kg 680\.3886 Round to 1 decimal 680\.4/,r:/\/r 2 Calculate × 2 − 1 3/,d:/03:04 Read as a date 2026-01-02/,c:/code-7 Extract the part matching code-\(\\d\+\) 7 Look up in Code list Seven/,
+     tags:/x; y Split into items at ; x; y/,ok:/ y Read as yes or no true/,full:/Combine fields \{\/id\}-\{\/c\} a-code-7/,fix:/Fixed value "k" k/,bad:/Translate a → A b → blank anything else → other other/});
+   for(const preview of [50,0]){fs.writeFileSync(of,manage(many,mres,{preview}));await page.goto(url.pathToFileURL(of).href);const got=/** @type {string[]} */ ([]);
+    for(const[c,re]of Object.entries(want)){await page.selectOption('#flowcol',c);const x=await flow();if(preview?!re.test(x):!/one fills 1 of 1 rows/.test(x)||/✓ shown/.test(x))got.push(c+': '+x)}
+    await page.selectOption('#flowcol','none');if(!/No source gives none a value/.test(await page.innerText('#flowbox')))got.push('none');
+    ok(preview?'flow: every kind of step shows its value':'flow: drawn without values when the page has no sample',!got.length,got.join(' | '))}
+   fs.rmSync(of);await page.goto(url.pathToFileURL(mf).href);ok('flow: no script errors',!errors.length,errors.join('; '))}
   await page.click('#t-sources th:nth-child(3)');await page.click('#t-sources th:nth-child(3)');
   ok('manage: click a header to sort',(await txt('#t-sources tbody tr:first-child')).startsWith('network-b'));
   await page.focus('#t-sources th:nth-child(1)');await page.keyboard.press('Enter');
@@ -254,6 +276,8 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   const rr='.rl[data-rf=""] input[data-a=rules]';await page.fill(rr,'priority, nonsense');await page.dispatchEvent(rr,'change');const rbad=await page.textContent('.rl[data-rf=""] .err');
   await page.fill(rr,'priority, recency');await page.dispatchEvent(rr,'change');
   const ums=await page.$('td:has(.um[data-src="network-a"]) select');if(ums)await ums.selectOption('name');
+  await page.selectOption('#flowcol','elev');const fl=(await page.innerText('#flowbox .flow')).replace(/\s+/g,' ');
+  ok('flow: follows the edits',/Network A fills 4 of 5 rows not shown/.test(fl)&&/Source order: Network B, then Network A/.test(fl)&&/1,219 m$/.test(fl),fl);
   const ch=await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().map((/** @type {any} */ c)=>c.what+': '+c.from+' -> '+c.to));
   ok('manage edit: checks pointers, units and rules as you type',/pointer starts with \//.test(bad||'')&&/Unknown unit "furlongs"/.test(bad||'')&&/Unknown rule: nonsense/.test(rbad||''),bad+' | '+rbad);
   ok('manage edit: changes listed (mapping, priority, rules, an unmapped field mapped)',ch.length===4&&ch.some((/** @type {string} */ c)=>/Network B · Mean Wind: \/wind_mph · from \[mi_i\]\/h -> \/wind_mph · from \[mi_i\]\/h · round 0/.test(c))&&ch.some((/** @type {string} */ c)=>/Network A · priority: 10 -> 30/.test(c))&&ch.some((/** @type {string} */ c)=>/Rules · Whole table/.test(c))&&ch.some((/** @type {string} */ c)=>/Network A · Name: \/name -> \/owner/.test(c)),JSON.stringify(ch));
@@ -318,8 +342,10 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   await page.goto(url.pathToFileURL(path.join(path.dirname(file),'m','cli-manage.html')).href);
   await page.click('#t-byfield a');await page.waitForSelector('#pvd[open]');
   ok('manage → table: the viewer opens on the column\'s differing values, the first traced',await page.inputValue('#pvcol')==='elev'&&await page.inputValue('#pvkind')==='differ'&&await page.locator('.pvi').count()===1&&/1,219/.test(await page.locator('#pvtrace').innerText())&&!page.url().includes('#provenance='),page.url());
-  await page.click('#pvtrace .pvf a.pvset');await page.waitForSelector('#field-elev');
+  await page.click('#pvtrace .pvf a.pvset >> nth=0');await page.waitForSelector('#field-elev');
   ok('table → manage: Column settings lands on the field\'s mapping row, which links its rules',page.url().endsWith('m/cli-manage.html#field-elev')&&await page.locator('#field-elev:target').count()===1&&await page.locator('#field-elev a[href="#rule-elev"]').count()===1&&await page.locator('#rule-elev').count()===1,page.url());
+  await page.goto('about:blank');await page.goto(at);await page.click('#pvbtn');await page.click('#pvd a.pvset[href$="#flow-elev"]');await page.waitForSelector('#flowcol');
+  ok('viewer → a column\'s flow on the management page',page.url().endsWith('m/cli-manage.html#flow-elev')&&await page.inputValue('#flowcol')==='elev',page.url());
   // the other links: source settings and rules from the viewer; matched, mapping and deprecated counts from the management page
   const mpg=url.pathToFileURL(path.join(path.dirname(file),'m','cli-manage.html')).href;
   await page.goto('about:blank');await page.goto(at);await page.click('#pvbtn');
@@ -334,7 +360,7 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   await page.click('#pvtrace .pvdn a');await page.waitForSelector('#rules:target');
   ok('viewer → the merge rules',page.url().endsWith('#rules'),page.url());
   await page.goto('about:blank');await page.goto(at);await page.click('#pvbtn');
-  ok('overview: every column links to its settings',await page.locator('#pvd .pvt >> nth=1').locator('a.pvset').count()===await page.locator('#pvd .pvt >> nth=1').locator('tbody tr').count());
+  ok('overview: every column links to its settings and its flow',await page.locator('#pvd .pvt >> nth=1').locator('a.pvset').count()===2*await page.locator('#pvd .pvt >> nth=1').locator('tbody tr').count());
   await page.goto('about:blank');await page.goto(at+'#provenance=%7Bbad');await page.waitForSelector('#t tbody tr');ok('a bad #provenance= address is ignored',!await page.evaluate(()=>/** @type {any} */ (document.getElementById('pvd')).open)&&!errors.length,errors.join('; '));
   await page.goto('about:blank');await page.goto(at);
   const hb=await page.locator('header .hlinks a').boundingBox();

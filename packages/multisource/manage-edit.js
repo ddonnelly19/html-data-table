@@ -35,8 +35,8 @@ const ruleOf=(/** @type {any} */ p,/** @type {string} */ rf)=>{const S=surv(p);r
 function setRule(/** @type {string} */ rf,/** @type {string} */ k,/** @type {any} */ v){const S=surv(pkg);let r=S;if(rf){S.fields=S.fields||{};r=S.fields[rf]=S.fields[rf]||{}}
   if(v==null)delete r[k];else r[k]=v;if(rf&&!Object.keys(r).length)delete S.fields[rf]}
 const save=()=>{if(JSON.stringify(pkg)===JSON.stringify(ORIG))store.del();else store.set(JSON.stringify(pkg));drawChanges();drawMap();drawPreview()};
-// the preview section is manage-preview.js's; absent when the page was built without one
-function drawPreview(){if(W.hdtPreview)W.hdtPreview(pkg,ORIG,on||changes().length>0)}
+// the preview section is manage-preview.js's (absent when the page was built without one), the column flow manage-flow.js's
+function drawPreview(){if(W.hdtPreview)W.hdtPreview(pkg,ORIG,on||changes().length>0);if(W.hdtFlow)W.hdtFlow(pkg)}
 
 // ---- checks ----
 const ptrOk=(/** @type {string} */ p)=>p==='@key'||/^\/./.test(p)||p==='/';
