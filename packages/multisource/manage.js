@@ -115,7 +115,7 @@ function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tab
     const x=f['x-table']||{},lab=x.l||f.title||n,col=x.column===false?'not a column':x.dh?'hidden by default':'';
     const own=(S.fields||{})[n],first=h(`<b>${esc(lab)}</b><div class="mute">${esc(n)}${col?' · '+col:''}</div><div><a href="#flow-${encodeURIComponent(n)}" aria-label="${esc('Flow of '+lab)}">Flow</a> · <a href="#${own?'rule-'+encodeURIComponent(n):'rules'}">${own?'Its rules':'Table rules'}</a>${link&&n!==K&&isCol(n)?' · '+viewer({col:n},'Values',`Values of ${lab} in the table`).html:''}</div>`);
     return Object.assign([first,[f.type||'string',f.unit].filter(Boolean).join(' · '),
-      h((x.tags||[]).map((/** @type {any} */ t)=>`<span class="tag">${esc(t)}</span>`).join(' ')),
+      h(`<div class="tg" data-f="${esc(n)}">${(x.tags||[]).map((/** @type {any} */ t)=>`<span class="tag">${esc(t)}</span>`).join(' ')}</div>`),
       ...src.map((/** @type {any} */ s)=>{const M=s['x-map']||{},m=n===K?M.key:(M.fields||{})[n];if(fx!=null)return h('<span class="mute">—</span>');
         const at=`class="mc" data-src="${esc(s.name)}" data-f="${esc(n)}"`;
         if(m==null)return h(`<div ${at}><span class="mute">not mapped</span></div>`);const c=n===K?(report.sources[s.name]||{}).matched:(filled[n]||{})[s.name]||0;

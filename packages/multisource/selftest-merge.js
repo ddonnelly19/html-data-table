@@ -304,6 +304,15 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
    await page.click('#editor [data-e="field"]');await page.fill('#medit [name=name]','twice');await page.selectOption('#medit [name=type]','number');await page.fill('#medit [name=formula]','{nope} * 2');await page.click('#msave');
    const fbad=await page.textContent('#merr');await page.fill('#medit [name=formula]','{elev} * 2');await page.click('#msave');r=await result();
    ok('manage edit: a formula field is checked, added and previewed',/\{nope\} is not a field/.test(fbad||'')&&r.cells.some((/** @type {string[]} */ c)=>c[0]==='ST-001'&&c[1]==='twice'&&c[3]==='2438'),fbad+' '+J(r.cells));
+   // column tags: add (a known tag keeps its spelling), remove, put back; and in the field form
+   {const T='#field-temp .tg',tags=(/** @type {string} */ n)=>page.evaluate(n=>{const f=/** @type {any} */ (window).hdtEdit.pkg.resources.find((/** @type {any} */ r)=>r['x-merge']).schema.fields.find((/** @type {any} */ f)=>f.name===n);return JSON.stringify(f['x-table'])},n),
+     ch=()=>page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().filter((/** @type {any} */ c)=>/Mean Temp/.test(c.what)).map((/** @type {any} */ c)=>c.what+': '+c.from+' -> '+c.to).join('; '));
+    await page.fill(T+' input','site, Outdoor');await page.press(T+' input','Enter');const a=await tags('temp'),c1=await ch(),foc=await page.evaluate(()=>/** @type {any} */ (document.activeElement).closest('.tg')?.dataset.f);
+    await page.click(T+' [data-t="Weather"]');const b=await tags('temp');await page.click(T+' [data-t="Site"]');await page.click(T+' [data-t="Outdoor"]');const none=await ch();
+    await page.fill(T+' input','weather');await page.press(T+' input','Enter');const back=await ch();
+    ok('manage edit: column tags are added, removed and listed as changes; the built tags leave no change',a==='{"dec":1,"tags":["Weather","Site","Outdoor"]}'&&c1==='Tags · Mean Temperature: Weather -> Weather, Site, Outdoor'&&foc==='temp'&&b==='{"dec":1,"tags":["Site","Outdoor"]}'&&none==='Tags · Mean Temperature: Weather -> none'&&back===''&&await tags('temp')==='{"dec":1,"tags":["Weather"]}',J({a,c1,foc,b,none,back}));
+    await page.selectOption('#editor [data-e="edit"]','twice');await page.fill('#medit [name=tags]','Site, extra');await page.click('#msave');
+    ok('manage edit: the field form sets tags',await tags('twice')==='{"tags":["Site","extra"]}',await tags('twice'))}
    await page.click('#editor [data-e="dep"]');await page.selectOption('#medit [name=source]','network-a');await page.selectOption('#medit [name=field]','name');await page.click('#msave');
    const need=await page.textContent('#merr');await page.fill('#medit [name=reason]','typo');await page.click('#msave');
    ok('manage edit: deprecating a value needs a reason and is listed',/Give a reason/.test(need||'')&&/Deprecated · Network A · Name/.test(await page.innerText('#changes')),need||'');
@@ -316,8 +325,9 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
    await page.reload();r=await result();ok('manage preview: an added source is still previewed after a reload',J(r.added)==='["ST-009"]',J(r));
    const [d2]=await Promise.all([page.waitForEvent('download'),page.click('#mdl')]),ap=path.join(dir,'added.json'),ad=path.join(dir,'added-data.json');
    fs.copyFileSync(/** @type {string} */ (await d2.path()),ap);cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),ap,'--data',ad]);
+   const tg=String(require('./merge.js').merge(JSON.parse(fs.readFileSync(ap,'utf8')),{baseDir:dir}).spec.cols.find((/** @type {any} */ c)=>c.k==='twice').tags);
    const rows=JSON.parse(fs.readFileSync(ad,'utf8'));for(const f of [ap,ad,csv])fs.rmSync(f);
-   ok('manage edit: the downloaded package merges to what the preview showed',rows.length===6&&rows.find((/** @type {any} */ x)=>x.id==='ST-001').twice===2600,J(rows).slice(0,300));
+   ok('manage edit: the downloaded package merges to what the preview showed',rows.length===6&&rows.find((/** @type {any} */ x)=>x.id==='ST-001').twice===2600&&tg==='Site,extra',J(rows).slice(0,300));
    await page.click('#editbtn');await page.click('#editor [data-e="drop"]');r=await result();
    ok('manage edit: an added source can be removed',!r.added.length&&!/network-c/.test(await page.innerText('#changes')),J(r.added));
    await page.selectOption('#editor [data-e="edit"]','wind');await page.click('#mremove');
