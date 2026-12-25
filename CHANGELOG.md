@@ -2,6 +2,13 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.26.0 (2026-12-25)
+
+### Added
+- **Column flow** on the data management page: a diagram of how one column is made. Each source has a lane with the field it is read from and each step that changes it (translate, look up, convert unit, round and so on), then the rules that pick the shown value; a formula column shows its inputs. An example row's value is shown after every step, and the diagram follows your edits. Without the preview sample (`--preview 0`) it shows the steps only.
+- **Column tags in Edit settings**: add or remove a column's tags in the field mapping, or in the form that adds or edits a field. The table picks them up after the next `merge.js` run.
+- Links to a column's flow (`manage.html#flow-<name>`): **Flow** in the field mapping, **flow** and **Column flow** in the table's provenance viewer.
+
 ## 1.25.1 (2026-12-24)
 
 ### Fixed

@@ -65,6 +65,7 @@ W.hdtPreview=(/** @type {any} */ pkg,/** @type {any} */ orig,/** @type {boolean}
   }catch(e){last=null;box.innerHTML=head+`<p class="err" role="alert">${esc(/** @type {Error} */ (e).message).replace(/\n/g,'<br>')}</p>`}
 };
 const css=document.createElement('style');css.textContent='#preview{margin:16px 0;padding:4px 14px 10px;border:1px solid var(--line);border-radius:8px}#preview h2{margin-top:8px}.pvsum{display:flex;gap:4px 24px;flex-wrap:wrap;list-style:none;padding:0;margin:8px 0}';document.head.appendChild(css);
+W.hdtPreviewRun=run;  // for the column flow's example row (manage-flow.js)
 W.hdtPreviewResult=()=>last;  // for the self-test
 // the keys of the sampled rows, so a new source's sample can be picked to overlap them
 W.hdtPreviewKeys=()=>{if(!base||!W.HDT_EDIT)return[];const T=W.HDT_EDIT.pkg.resources.find((/** @type {any} */ r)=>r['x-merge']),K=/** @type {string} */ ([].concat(T.schema.primaryKey)[0]);return base.rows.map((/** @type {any} */ r)=>r[K])};

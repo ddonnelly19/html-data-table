@@ -34,9 +34,18 @@ const surv=(/** @type {any} */ p)=>{const X=mergedOf(p)['x-merge']=mergedOf(p)['
 const ruleOf=(/** @type {any} */ p,/** @type {string} */ rf)=>{const S=surv(p);return rf?((S.fields||{})[rf]||{}):S};
 function setRule(/** @type {string} */ rf,/** @type {string} */ k,/** @type {any} */ v){const S=surv(pkg);let r=S;if(rf){S.fields=S.fields||{};r=S.fields[rf]=S.fields[rf]||{}}
   if(v==null)delete r[k];else r[k]=v;if(rf&&!Object.keys(r).length)delete S.fields[rf]}
+// a field's column tags (x-table.tags); setting the ones it was built with puts its x-table back as it was
+const tagsIn=(/** @type {any} */ f)=>/** @type {string[]} */ ((f&&f['x-table']||{}).tags||[]);
+const allTags=()=>[...new Set([...Object.keys(((mergedOf(pkg)['x-table']||{}).config||{}).tags||{}),...[...fieldsOf(ORIG),...fieldsOf(pkg)].flatMap(tagsIn)])];
+/** Tags from typed text: separated by commas, without repeats, spelled as a tag already in use. */
+const readTags=(/** @type {string} */ s)=>{const known=allTags(),out=/** @type {string[]} */ ([]);
+  for(const x of s.split(',').map(x=>x.trim()).filter(Boolean)){const same=(/** @type {string} */ t)=>t.toLowerCase()===x.toLowerCase();if(!out.some(same))out.push(known.find(same)||x)}return out};
+function setTags(/** @type {string} */ n,/** @type {string[]} */ L){const f=fieldsOf(pkg).find(x=>x.name===n),o=fieldsOf(ORIG).find(x=>x.name===n);if(!f)return;
+  if(o&&JSON.stringify(tagsIn(o))===JSON.stringify(L)){if(o['x-table'])f['x-table']=clone(o['x-table']);else delete f['x-table'];return}
+  if(L.length)f['x-table']={...f['x-table'],tags:L};else if(f['x-table']){delete f['x-table'].tags;if(!Object.keys(f['x-table']).length)delete f['x-table']}}
 const save=()=>{if(JSON.stringify(pkg)===JSON.stringify(ORIG))store.del();else store.set(JSON.stringify(pkg));drawChanges();drawMap();drawPreview()};
-// the preview section is manage-preview.js's; absent when the page was built without one
-function drawPreview(){if(W.hdtPreview)W.hdtPreview(pkg,ORIG,on||changes().length>0)}
+// the preview section is manage-preview.js's (absent when the page was built without one), the column flow manage-flow.js's
+function drawPreview(){if(W.hdtPreview)W.hdtPreview(pkg,ORIG,on||changes().length>0);if(W.hdtFlow)W.hdtFlow(pkg)}
 
 // ---- checks ----
 const ptrOk=(/** @type {string} */ p)=>p==='@key'||/^\/./.test(p)||p==='/';
@@ -71,7 +80,10 @@ function changes(){const out=[],J=(/** @type {any} */ x)=>JSON.stringify(x);
     if(J(a.rules)!==J(b.rules))out.push({what:`Rules · ${who}`,from:(a.rules||[]).join(' → ')||'default',to:(b.rules||[]).join(' → ')||'default'});
     if(J(a.maxAgeDays)!==J(b.maxAgeDays))out.push({what:`Rules · ${who} · stale after (days)`,from:a.maxAgeDays??'—',to:b.maxAgeDays??'—'})}
   const F=new Set([...fieldsOf(ORIG),...fieldsOf(pkg)].map(f=>f.name));
-  for(const n of F){const a=fieldsOf(ORIG).find(f=>f.name===n),b=fieldsOf(pkg).find(f=>f.name===n);if(J(a)===J(b))continue;
+  const bare=(/** @type {any} */ f)=>{if(!f)return f;const{'x-table':x,...rest}=f,{tags,...y}=x||{};return Object.keys(y).length?{...rest,'x-table':y}:rest};
+  for(const n of F){const a=fieldsOf(ORIG).find(f=>f.name===n),b=fieldsOf(pkg).find(f=>f.name===n),ta=tagsIn(a),tb=tagsIn(b);
+    if(b&&J(ta)!==J(tb))out.push({what:`Tags · ${fTitle(n)}`,from:ta.join(', ')||'none',to:tb.join(', ')||'none'});
+    if(J(bare(a))===J(bare(b)))continue;
     const d=(/** @type {any} */ f)=>f?[f.title||f.name,f.type||'string',f.unit,f['x-formula']!=null&&'= '+f['x-formula']].filter(Boolean).join(' · '):'—';
     out.push({what:`Field · ${fTitle(n)}`,from:d(a),to:b?d(b):'removed'})}
   const dep=(/** @type {any} */ p)=>/** @type {any[]} */ (mergedOf(p)['x-merge'].deprecated||[]),A=new Set(dep(ORIG).map(J)),B=new Set(dep(pkg).map(J));
@@ -111,7 +123,8 @@ function openField(/** @type {string} */ name){
   form(name?`Field ${fTitle(name)}`:'Add a field',
     (name?'':label('Name',input('name','','required'),'lower case, used in the data'))+label('Title',input('title',f.title||''))+
     `<div class="row">${label('Type',`<select name="type"${key?' disabled':''}>${['string','number','integer','boolean','date','datetime','array'].map(t=>opt(t,t,f.type||'string')).join('')}</select>`)}${label('Unit',input('unit',f.unit||'','placeholder="UCUM code"'))}</div>`+
-    (key?'':label('Formula',input('formula',f['x-formula']??''),'optional, such as {weight} / {power}; numbers only')),
+    (key?'':label('Formula',input('formula',f['x-formula']??''),'optional, such as {weight} / {power}; numbers only'))+
+    label('Column tags',input('tags',tagsIn(f).join(', '),'list="mtags"'),'optional, separated by commas'),
     (v,fm)=>{const E=[],n=name||v('name'),type=(/** @type {any} */ (fm.elements.namedItem('type'))).value,u=v('unit'),fx=key?'':v('formula');
       if(!name){if(!ID.test(n))E.push('A name is lower case letters, digits, - _ .');else if(field(n)&&fieldsOf(pkg).some(x=>x.name===n))E.push(`There is already a field ${n}`)}
       if(u&&!UNITS.has(u))E.push(`Unknown unit "${u}"`);
@@ -121,6 +134,7 @@ function openField(/** @type {string} */ name){
       const L=mergedOf(pkg).schema.fields;let t=L.find((/** @type {any} */ x)=>x.name===n);if(!t)L.push(t={name:n});
       const set=(/** @type {string} */ k,/** @type {any} */ val)=>{if(val)t[k]=val;else delete t[k]};
       set('title',v('title'));if(!key&&!(t.type===undefined&&type==='string'))t.type=type;set('unit',u);if(!key)set('x-formula',fx);
+      setTags(n,readTags(v('tags')));
       if(fx)for(const s of from(pkg))setMap(s,n,null);
       after()},
     name&&!key?'Remove field':undefined,()=>{removeField(name);after()})}
@@ -220,8 +234,13 @@ function saveFile(/** @type {string} */ name,/** @type {Blob} */ blob){
   link();return Promise.resolve()}
 
 // ---- cells: show the edited value, and the controls while editing ----
+const tagList=document.createElement('datalist');tagList.id='mtags';document.body.appendChild(tagList);
+function drawTags(){tagList.innerHTML=allTags().map(t=>`<option value="${esc(t)}">`).join('');
+  document.querySelectorAll('.tg').forEach(el=>{const n=/** @type {any} */ (el).dataset.f,f=fieldsOf(pkg).find(x=>x.name===n),L=tagsIn(f),ch=f&&JSON.stringify(L)!==JSON.stringify(tagsIn(fieldsOf(ORIG).find(x=>x.name===n)));
+    el.innerHTML=L.map(t=>on&&f?`<button type="button" class="tag" data-a="untag" data-t="${esc(t)}" aria-label="Remove tag ${esc(t)} from ${esc(fTitle(n))}">${esc(t)} <span aria-hidden="true">×</span></button>`:`<span class="tag">${esc(t)}</span>`).join(' ')+(ch&&!on?' <span class="tag edited">edited</span>':'')+
+      (on&&f?` <input class="ed" data-a="tag" list="mtags" placeholder="Add tag" aria-label="Add a tag to ${esc(fTitle(n))}">`:'')})}
 // mapping cells only: redrawn after each save (the other controls keep their focus and what was typed)
-function drawMap(){document.querySelectorAll('.mc').forEach(el=>{const d=/** @type {any} */ (el).dataset,m=getMap(pkg,d.src,d.f),was=getMap(ORIG,d.src,d.f),ch=JSON.stringify(m)!==JSON.stringify(was);
+function drawMap(){drawTags();document.querySelectorAll('.mc').forEach(el=>{const d=/** @type {any} */ (el).dataset,m=getMap(pkg,d.src,d.f),was=getMap(ORIG,d.src,d.f),ch=JSON.stringify(m)!==JSON.stringify(was);
     if(ch||!el.querySelector('.orig')){if(!el.querySelector('.orig')){const o=document.createElement('div');o.className='orig';while(el.firstChild)o.appendChild(el.firstChild);el.appendChild(o)}}
     const o=/** @type {HTMLElement} */ (el.querySelector('.orig'));o.hidden=ch;el.querySelectorAll('.now,.ed').forEach(x=>x.remove());
     if(ch)el.insertAdjacentHTML('beforeend',`<div class="now">${m==null?'<span class="mute">not mapped</span>':`<code>${esc(W.mapText(m))}</code>`} <span class="tag edited">edited</span></div>`);
@@ -245,7 +264,15 @@ main.addEventListener('change',e=>{const t=/** @type {any} */ (e.target);if(!t.c
     if(t.dataset.a==='rules'){const L=t.value.split(/[,→>\s]+/).map((/** @type {string} */ x)=>x.trim()).filter(Boolean),bad=L.filter((/** @type {string} */ x)=>!RULES.includes(x));
       if(bad.length){er.textContent='Unknown rule: '+bad.join(', ');t.setAttribute('aria-invalid','true');return}er.textContent='';t.removeAttribute('aria-invalid');setRule(d.rf,'rules',L.length?L:null);save()}
     else{const x=t.value.trim(),n=Number(x);if(x!==''&&!(Number.isInteger(n)&&n>=0)){er.textContent='Stale after is a whole number of days';return}er.textContent='';setRule(d.rf,'maxAgeDays',x===''?null:n);save()}}
+  else if(t.dataset.a==='tag')addTag(t);
   else if(t.dataset.a==='to'&&um&&t.value){const d=um.dataset;setMap(d.src,t.value,d.u);save();t.title='Mapped to '+fTitle(t.value)}});
+function addTag(/** @type {any} */ t){const n=t.closest('.tg').dataset.f,was=tagsIn(fieldsOf(pkg).find(x=>x.name===n)),L=readTags([...was,t.value].join(',')),at=document.activeElement===t;t.value='';
+  if(L.length>was.length){setTags(n,L);save();if(at)tagInput(n)}}
+// Enter adds without waiting for the change event, which WebKit can leave out
+main.addEventListener('keydown',e=>{const t=/** @type {any} */ (e.target);if(e.key==='Enter'&&t.dataset.a==='tag'){e.preventDefault();addTag(t)}});
+const tagInput=(/** @type {string} */ n)=>{const i=/** @type {any} */ (document.querySelector(`.tg[data-f="${CSS.escape(n)}"] input`));if(i)i.focus()};
+main.addEventListener('click',e=>{const b=/** @type {any} */ (e.target).closest('[data-a="untag"]');if(!b)return;const n=b.closest('.tg').dataset.f;
+  setTags(n,tagsIn(fieldsOf(pkg).find(x=>x.name===n)).filter(x=>x!==b.dataset.t));save();tagInput(n)});
 main.addEventListener('click',e=>{const t=/** @type {any} */ (e.target);if(t.dataset&&t.dataset.a==='map'){const d=t.closest('.mc').dataset;openEdit(d.src,d.f,t)}});
 
 function openEdit(/** @type {string} */ src,/** @type {string} */ f,/** @type {HTMLElement} */ back){
@@ -276,7 +303,7 @@ const css=document.createElement('style');css.textContent=`#editor{margin:16px 0
 .chg{margin:8px 0;padding-left:20px}.chg code{background:var(--head);padding:0 3px;border-radius:3px}.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 button.ed{margin-top:4px;font:inherit;font-size:12px;padding:1px 8px;border:1px solid var(--line);border-radius:5px;background:var(--head);color:var(--acc);cursor:pointer}
 .ed input,.ed select,input.ed,#medit input,#medit select,#medit textarea{font:inherit;font-size:13px;padding:3px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
-.tag.edited{color:var(--acc)}.err{color:var(--bad);font-size:13px}[aria-invalid=true]{border-color:var(--bad)!important}
+.tag.edited{color:var(--acc)}.tg{min-width:0}.editing .tg{display:flex;flex-wrap:wrap;gap:4px;min-width:130px}button.tag{font:inherit;font-size:12px;min-height:24px;background:var(--bg);color:var(--fg);cursor:pointer}.tg input.ed{width:90px;margin:0}.err{color:var(--bad);font-size:13px}[aria-invalid=true]{border-color:var(--bad)!important}
 #medit{max-width:640px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:16px 20px}#medit::backdrop{background:rgb(0 0 0/.35)}
 #medit h2{margin:0 0 10px}#medit .fl{display:flex;flex-direction:column;gap:3px;margin:0 0 10px;font-weight:600;font-size:13px}#medit .fl .mute{font-weight:400}
 #medit .row{display:flex;gap:10px;flex-wrap:wrap}.rl .ed{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}#medit .row .fl{flex:1 1 120px}#medit textarea{font-family:ui-monospace,monospace;font-size:12px}`;document.head.appendChild(css);
