@@ -23,6 +23,7 @@ function validate(spec,rows){
     else if(keys.has(c.k))E.push(at+': duplicate k');else keys.add(c.k);
     if(!isStr(c.l))E.push(at+': l (the label) is required');
     if(c.heat!=null&&!(typeof c.heat==='number'&&c.heat>0))E.push(at+': heat must be a positive number (the scale max)');
+    if(c.id!=null&&c.id!==0&&c.id!==1&&typeof c.id!=='boolean')E.push(at+': id must be true or false (true: a number that names something, without separators or averages)');
     if(c.better!=null&&!['high','low','none'].includes(c.better))E.push(at+': better must be "high", "low" or "none"');
     if(c.bool&&(c.n||c.money||c.heat))E.push(at+': bool (a yes/no column) cannot also be a number column');
     if(c.group!=null&&typeof c.group!=='boolean')E.push(at+': group must be true or false (false: whole numbers without a thousands separator)');

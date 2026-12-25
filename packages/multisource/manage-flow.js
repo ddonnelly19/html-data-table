@@ -80,7 +80,7 @@ function draw(){
   const map=(/** @type {string} */ n)=>{const M=R(n)['x-map']||{},m=f.name===K?M.key:(M.fields||{})[f.name];return m==null?null:norm(m)};
   const srcs=/** @type {string[]} */ (X.from).filter(n=>map(n)),none=/** @type {string[]} */ (X.from).filter(n=>!map(n)),fx=f['x-formula'];
   const dec=(/** @type {Obj} */ g)=>(g['x-table']||{}).dec??2;
-  const fmt=(/** @type {any} */ v,/** @type {Obj} */ g)=>typeof v==='number'?(Number.isInteger(v)?v.toLocaleString('en-US'):v.toFixed(dec(g)))+(g.unit&&sym(g.unit)!=='no unit'?' '+sym(g.unit):''):short(show(v));
+  const fmt=(/** @type {any} */ v,/** @type {Obj} */ g)=>typeof v==='number'?(Number.isInteger(v)?((g['x-table']||{}).group===false||(g['x-table']||{}).id)?String(v):v.toLocaleString('en-US'):v.toFixed(dec(g)))+(g.unit&&sym(g.unit)!=='no unit'?' '+sym(g.unit):''):short(show(v));
 
   // the example row: the one picked, else the first of those that say most about this column (a value to show, then rows that differ, then shared ones)
   const rows=/** @type {Obj[]} */ (res?res.rows:[]),score=(/** @type {Obj} */ r)=>{const C=f.name===K?r.src||[]:(r.claims||{})[f.name]||[];return(show(r[f.name])==='—'?0:1000)+C.length*10+C.reduce((/** @type {number} */ a,/** @type {any} */ c)=>a+(c.refs||[]).length,0)};
@@ -131,7 +131,7 @@ function draw(){
 const names=()=>/** @type {string[]} */ ([.../** @type {any} */ (document.getElementById('flowcol')).options].map((/** @type {any} */ o)=>o.value));
 host.addEventListener('change',e=>{const t=/** @type {any} */ (e.target);if(t.id==='flowcol')col=t.value;else if(t.id==='flowrow')row=t.value;else return;draw()});
 host.addEventListener('click',e=>{const t=/** @type {any} */ (e.target),d=t.id==='flowprev'?-1:t.id==='flownext'?1:0;if(d){const L=names();col=L[L.indexOf(col)+d]||col;draw()}});
-// #flow-<name> opens a column's flow (the mapping rows and the table's provenance viewer link here)
+// #flow-<name> opens a column's flow (the mapping rows and the table's Data window link here)
 function fromHash(/** @type {string} */ hash){const m=/^#flow-(.+)$/.exec(hash);if(!m)return;let n;try{n=decodeURIComponent(m[1])}catch(e){return}col=n;draw();
   const s=document.getElementById('flow');if(!s)return;
   const nav=document.querySelector('nav');s.style.scrollMarginTop=(nav?nav.offsetHeight:0)+8+'px';s.scrollIntoView()}

@@ -148,13 +148,14 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 #t td.dis{box-shadow:inset 0 0 0 2px var(--dis);color:var(--dis);font-weight:600;cursor:help}
 .dism{display:inline-block;margin-right:4px;font-size:11px;font-weight:700;color:var(--dis)}
 .dis1{color:var(--dis);font-weight:600;cursor:help}
-/* provenance viewer */
+/* Data window */
+#pvmain{display:contents}#pvmain[hidden],#pvframe[hidden]{display:none}#pvframe{flex:1;min-height:0;display:flex;flex-direction:column}#pvframe iframe{flex:1;width:100%;border:0;background:var(--card);visibility:hidden}#pvframe .dsub{margin:0;padding:12px 16px}#pvframe.on iframe{visibility:visible}#pvframe.on .dsub{display:none}
 #pvbtn{font:inherit;padding:0;border:0;background:none;color:var(--acc);text-decoration:underline;cursor:pointer}
 #pvd{width:min(1240px,96vw);height:min(860px,92vh);max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);overflow:hidden}#pvd[open]{display:flex;flex-direction:column}#pvd::backdrop{background:rgba(0,0,0,.45)}
 #pvd h3{font-size:14px;margin:18px 0 2px}#pvd h3:first-child{margin-top:4px}
 #pvd .pvb,#pvd select,#pvd input[type=search]{font:inherit;font-size:13px;padding:5px 9px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}#pvd .pvb{cursor:pointer}#pvd .pvb[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card));font-weight:600}
 #pvd .dhead{flex:none;align-items:center;flex-wrap:wrap}#pvd .dhead .pvtabs{display:flex;gap:6px;margin-left:16px}#pvd .dhead .pvtabs button{margin:0;line-height:inherit}
-#pvd a{color:var(--acc)}#pvd .dhead>.pvset{font-size:13px;margin-left:auto}#pvd .dhead>.pvset+button{margin-left:8px}.pvdn .pvset{font-size:12px}.pvt .pvset{font-size:12px;font-weight:400}
+#pvd a{color:var(--acc)}#pvd .dhead>.pvedit{margin-left:auto}#pvd .dhead>.pvedit+button{margin-left:8px}.pvdn .pvset{font-size:12px}.pvt .pvset{font-size:12px;font-weight:400}
 .pvbody{flex:1;min-height:0;overflow:auto;padding:12px 16px 16px}.pvbody:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .pvscroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}.pvt th,.pvt td{padding:6px 10px;font-size:13px;vertical-align:top}.pvt thead th{position:static}.pvt tbody tr:last-child>*{border-bottom:0}.pvt tbody th{font-weight:500}.pvt .n{text-align:right;font-variant-numeric:tabular-nums}
 .pvt .how{white-space:normal;min-width:220px;max-width:420px;overflow-wrap:anywhere}
@@ -280,7 +281,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <div id="chipbar"><span id="toggles"></span><span id="chips" role="group" aria-label="Active filters and sort"></span></div>
 <div class="wrap"><table id="t" aria-labelledby="ttl"><thead><tr class="h"></tr><tr class="f"></tr></thead><tbody></tbody><tfoot><tr class="s"></tr></tfoot></table></div>
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
-<dialog id="pvd" aria-labelledby="pvt"></dialog>
+<dialog id="pvd" aria-labelledby="pvt"><div class="dhead"></div><div id="pvmain"></div><div id="pvframe" hidden><p class="dsub" role="status">Loading…</p><iframe title="Data management" allow="clipboard-write"></iframe></div></dialog>
 <div class="hint">__NOTES__<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>, <b>-20..-5</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
 __BUILT__
 </main>
@@ -333,6 +334,8 @@ const money=(c,v)=>{if(isCurr(c.money))return new Intl.NumberFormat(LOCALE,{styl
  const t=Math.round(v).toLocaleString(LOCALE);return typeof c.money==="string"?t+" "+c.money:"$"+t};
 // whole numbers: "1,234", or "1234" for a column with group:false (years, ids)
 const intf=(c,v)=>c.group===false?String(Math.round(v)):Math.round(v).toLocaleString(LOCALE);
+// c.id: a number that names something (a car number): no separator, no average or range in the summary, no best value, no heat
+COLS.forEach(c=>{if(!c.id)return;c.group=false;c.better="none";delete c.heat;delete c.agg});
 // smallest and largest of a list by a loop: Math.min(...list) overflows the stack past about 120,000 values
 const minMax=a=>{let lo=Infinity,hi=-Infinity;for(const x of a){if(x<lo)lo=x;if(x>hi)hi=x}return [lo,hi]};
 // better: "high" (default for numbers), "low" (price, time, weight: the heat scale runs the other way and Compare marks the lowest) or "none" (default for money)
@@ -733,13 +736,13 @@ const AGGS={avg:"Average",sum:"Total",median:"Median",min:"Lowest",max:"Highest"
 const aggSel=(a=>{const o={};if(a&&typeof a==="object"&&!Array.isArray(a))for(const [k,v] of Object.entries(a))if(AGGS[v])o[k]=v;return o})(loadLS("agg","{}"));
 const aggDef=c=>{const a=Array.isArray(c.agg)?c.agg[0]:c.agg;return AGGS[a]?a:AGGS[CONFIG.summary]?CONFIG.summary:"avg"};
 const aggOf=c=>aggSel[c.k]||aggDef(c);
-const aggShown=c=>c.n&&(aggSel[c.k]||c.agg!=null||CONFIG.summary!=null)&&aggOf(c)!=="avg";  // figures that also go in group headings: set by the spec or the reader, other than the plain average
+const aggShown=c=>c.n&&!c.id&&(aggSel[c.k]||c.agg!=null||CONFIG.summary!=null)&&aggOf(c)!=="avg";  // figures that also go in group headings: set by the spec or the reader, other than the plain average
 function aggVal(a,v){if(a==="sum")return v.reduce((x,y)=>x+y,0);if(a==="min")return minMax(v)[0];if(a==="max")return minMax(v)[1];
  if(a==="median"){const s=Float64Array.from(v).sort(),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}return v.reduce((x,y)=>x+y,0)/v.length}
 const aggText=(c,rows)=>{const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");return v.length?fmtNum(c,aggVal(aggOf(c),v)):"—"};
 function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
  tfootTr.innerHTML=COLS.map((c,i)=>{
-  if(c.n){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const a=aggOf(c);
+  if(c.n&&!c.id){const v=rows.map(d=>d[c.k]).filter(x=>typeof x==="number");const a=aggOf(c);
    const sel=`<select class="agg" data-k="${esc(c.k)}" aria-label="Summary figure for ${esc(c.l)}">${Object.keys(AGGS).map(x=>`<option value="${x}"${x===a?" selected":""}>${x}</option>`).join("")}</select>`;
    if(!v.length)return `<td class="n">${sel} —</td>`;
    const [mn,mx]=minMax(v),val=aggVal(a,v);
@@ -747,7 +750,7 @@ function buildSummary(rows){const first=COLS.findIndex(c=>!hidden.has(c.k));
   if(i===first)return `<td><b>${rows.length.toLocaleString(LOCALE)}</b> rows<br>of ${DATA.length.toLocaleString(LOCALE)}</td>`;
   if(c.date){const v=rows.map(d=>d[c.k]).filter(isDate).sort();if(!v.length)return `<td>—</td>`;return `<td title="Earliest and latest ${esc(c.l)} of the ${v.length} shown rows that have one (${rows.length-v.length} blank)">${esc(dateText(v[0]))}<br>to ${esc(dateText(v[v.length-1]))}</td>`}
   if(c.list){const n=new Set(rows.flatMap(d=>d[c.k].map(x=>x.v))).size,t=rows.reduce((a,d)=>a+d[c.k].length,0);return `<td title="Distinct values among the rows shown (${t.toLocaleString(LOCALE)} items in all)">${n} value${n===1?"":"s"}</td>`}
-  if(c.sel){const n=new Set(rows.map(d=>String(d[c.k]??"—")).filter(x=>x!=="—")).size;return `<td title="Distinct values among the rows shown">${n} value${n===1?"":"s"}</td>`}
+  if(c.sel||c.id){const n=new Set(rows.map(d=>String(d[c.k]??"—")).filter(x=>x!=="—")).size;return `<td title="Distinct values among the rows shown">${n} value${n===1?"":"s"}</td>`}
   return '<td></td>'}).join("")}
 function freeze(){const t=document.getElementById("t");
  t.querySelectorAll(".fz").forEach(e=>{e.classList.remove("fz","fzl");e.style.left="";if(e._bg!==undefined){e.style.background=e._bg;e.style.backgroundImage="";delete e._bg}});
@@ -842,7 +845,7 @@ function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  const pos=window._shown.findIndex(x=>rowKey(x)===k);
  dp.innerHTML=`<div class="dhead"><div><div class="dtitle">${titleOf(d)[0]}</div><div class="dsub">${titleOf(d)[1]}</div></div><button data-a="x" title="Close (Esc)">×</button></div>
  <div class="dnav"><button data-a="prev" ${pos<=0?"disabled":""}>‹ Prev</button><span>${pos<0?"not in current filter":(pos+1)+" of "+window._shown.length}</span><button data-a="next" ${pos<0||pos>=window._shown.length-1?"disabled":""}>Next ›</button>
- ${d.claims?`<button data-a="srcv" title="Every source's value for each field, side by side, with why the shown value won">Source values</button><button data-a="pv" title="This row's values in the provenance viewer, traced back to each source">Trace values</button>`:""}<label style="margin-left:auto"><input type="checkbox" data-a="cmp" ${cmp.has(k)?"checked":""}> Compare</label></div>
+ ${d.claims?`<button data-a="srcv" title="Every source's value for each field, side by side, with why the shown value won">Source values</button><button data-a="pv" title="This row's values in the Data window, traced back to each source">Trace values</button>`:""}<label style="margin-left:auto"><input type="checkbox" data-a="cmp" ${cmp.has(k)?"checked":""}> Compare</label></div>
  <table class="dtab dcard">${COLS.map(c=>`<tr class="${hidden.has(c.k)?"dhid":""}${isProv(c)?" prov":""}"><th>${esc(c.l)}${ctagsOn&&tagsOf(c.k).length?" · "+esc(tagsOf(c.k).join(", ")):""}${hidden.has(c.k)?' <span title="Hidden in the table">◌</span>':""}</th><td>${fmtVal(c,d)}${provNote(c,d)}</td></tr>`).join("")}</table>`;
  dp.classList.add("open");markRows()}
 // Per-value statements (d.claims = {colKey: [{value, rank: preferred|normal|deprecated, refs: [{source, record, field, original, retrieved}], reason}]}, from merge.js)
@@ -936,11 +939,12 @@ function disTitle(c,d){const L=d.dis&&d.dis[c.k];if(!L)return "";const f=v=>v==n
 function markDis(){const ix=COLS.map((c,i)=>[c,i]);tb.querySelectorAll("tr[data-k]").forEach(tr=>{const d=BYKEY.get(tr.dataset.k);if(!d||!d.dis)return;
  ix.forEach(([c,i])=>{if(!d.dis[c.k])return;const td=tr.children[i];if(!td||td.classList.contains("dis"))return;td.classList.add("dis");td.title=disTitle(c,d);td.insertAdjacentHTML("afterbegin",'<span class="dism">≠</span>')})})}
 const _fmtVal0=fmtVal;fmtVal=function(c,d){const h=_fmtVal0(c,d);return d.dis&&d.dis[c.k]?`<span class="dis1" title="${esc(disTitle(c,d))}"><span class="dism">≠</span>${h}</span><div class="dnote">${esc(d.dis[c.k].map(x=>x.s+": "+(c.money?money(c,Number(x.v)):dv(x.v))).join(" · "))}</div>`:h};
-// ---- Provenance viewer: every value's statements (d.claims) for the whole table. Overview: what each source gave and how much of it is
-// shown, per source and per column. Values: a searchable list; a value opens its trace, from the shown cell back to the source's record.
+// ---- Data window. Its tabs: Sources, Columns, Values and Problems. Values is drawn here from every value's statements (d.claims): a searchable list; a value opens its trace, from the shown cell back to the source's record.
+// The other tabs are the data management page (merge.js --manage) in a frame, one tab of it at a time (manage-window.js), with Edit settings
+// for all of them. Without that page, Sources and Columns count from the statements and there is no Problems tab.
 // It reads the statements already in the page, so it never downloads the (much larger) PROV-O document.
 const hasClaims=DATA.some(d=>d.claims),pvd=document.getElementById("pvd"),PVCOLS=COLS.filter(c=>!c.src),PV_PAGE=100;
-const pv={tab:"overview",q:"",col:"",src:"",kind:"",only:false,limit:PV_PAGE,k:null,c:null};let pvStat=null,pvHits=[],pvT;
+const pv={tab:"sources",q:"",col:"",src:"",kind:"",only:false,limit:PV_PAGE,k:null,c:null};let pvStat=null,pvHits=[],pvT;
 const pvName=s=>(META.sourceIds&&META.sourceIds[s])||s,pvTitle=d=>ID.map(k=>d[k]).join(" "),pvRaw=v=>typeof v==="object"&&v!==null?JSON.stringify(v):String(v);
 const pvUrl=u=>/^https?:/i.test(String(u||""))?String(u):"";
 const pvLink=(u,t)=>pvUrl(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
@@ -950,15 +954,19 @@ const pvInfo=s=>{const i=(META.sourceInfo&&META.sourceInfo[s])||{};return i.fetc
 const pvWhen=t=>String(t).replace("T"," ").replace(/(:\d\d)(\.\d+)?Z$/,"$1 UTC");
 function pvHow(s){const F=pvInfo(s).fetch;if(!F)return "";const a=F.agent&&F.agent.name?"by "+F.agent.name+(F.agent.version?" "+F.agent.version:""):"",E=Array.isArray(F.endpoints)?F.endpoints:[],n=F.endpointCount||E.length;
  return [esc([a,F.method].filter(Boolean).join(", ")),F.startedAt||F.endedAt?esc(pvWhen(F.endedAt||F.startedAt)):"",F.records!=null?nf(+F.records)+" records":"",E.length?"from "+E.slice(0,3).map(u=>pvLink(u,u)).join(", ")+(n>3?" and "+nf(n-3)+" more":""):"",F.note?esc(F.note):""].filter(Boolean).join(" · ")}
-// The data management page (merge.js --manage): CONFIG.manage, else the header link to manage.html or "#manage" (a copy inside the
-// page). A column's settings there are at #field-<name>, or #manage/field-<name> for the copy inside the page.
+// The data management page: CONFIG.manage, else the header link to manage.html or "#manage" (the copy build.js keeps in the page as
+// #hdt-manage). pvPage: this window can show it. A "#manage" link without that copy belongs to a page that shows its own, so links go there.
 const pvManage=(()=>{if(CONFIG.manage)return CONFIG.manage;const a=[...document.querySelectorAll(".hlinks a")].find(a=>/(^|[\/-])manage\.html$|^#manage$/.test(a.getAttribute("href")));return a?a.getAttribute("href"):""})();
-const pvTo=(id,t,label)=>pvManage?`<a class="pvset" href="${esc(id?pvManage+(pvManage.startsWith("#")?"/":"#")+id:pvManage)}"${label?` aria-label="${esc(t+": "+label)}"`:""}>${esc(t)}</a>`:"";  // id: a row or section there
+const pvCopy=document.getElementById("hdt-manage"),pvPage=!!pvd.showModal&&(!!pvCopy||!!pvManage&&!pvManage.startsWith("#"));
+const pvTo=(id,t,label)=>pvManage?`<a class="pvset" data-id="${esc(id)}" href="${esc(id?pvManage+(pvManage.startsWith("#")?"/":"#")+id:pvManage)}"${label?` aria-label="${esc(t+": "+label)}"`:""}>${esc(t)}</a>`:"";  // id: a row or section there
 const pvSettings=(c,t)=>pvTo("field-"+encodeURIComponent(c.k),t,c.l),pvFlow=(c,t)=>pvTo("flow-"+encodeURIComponent(c.k),t,c.l);  // the flow: a diagram of how the column is made
-// #provenance={col, kind, src} opens the viewer on those values (the data management page links here)
-function pvFromHash(hash){const m=hash.match(/^#provenance=(.*)$/);if(!m||!hasClaims||!pvd.showModal)return;let o;try{o=JSON.parse(decodeURIComponent(m[1]))}catch(e){return}if(!o||typeof o!=="object")return;
+// #provenance={col, kind, src} opens the Values tab on those values (the data management page links here), #manage/<id> a row or section
+// of the data management page
+function pvFromHash(hash){const g=hash.match(/^#manage(?:\/(.*))?$/);if(g&&pvPage){let id="";try{id=decodeURIComponent(g[1]||"")}catch(e){}openData("sources",id);syncHash();return}
+ const m=hash.match(/^#provenance=(.*)$/);if(!m||!hasClaims||!pvd.showModal)return;let o;try{o=JSON.parse(decodeURIComponent(m[1]))}catch(e){return}pvValues(o);syncHash()}
+function pvValues(o){if(!o||typeof o!=="object"||!hasClaims)return;
  Object.assign(pv,{tab:"values",q:typeof o.q==="string"?o.q:"",col:COLBY[o.col]?o.col:"",src:typeof o.src==="string"?o.src:"",kind:PV_KINDS.some(x=>x[0]===o.kind)?o.kind:"",only:false,k:null,c:null});openProv();
- if(pvHits[0])pvPick(rowKey(pvHits[0][0]),pvHits[0][1].k);syncHash()}
+ if(pvHits[0])pvPick(rowKey(pvHits[0][0]),pvHits[0][1].k)}
 window.addEventListener("hashchange",()=>pvFromHash(location.hash));
 function pvStats(){if(pvStat)return pvStat;
  const zero=()=>({given:0,preferred:0,normal:0,deprecated:0}),src=new Map(),col=new Map();let values=0,differ=0;
@@ -984,11 +992,10 @@ function pvFind(){const q=pv.q.trim().toLowerCase(),out=[],cols=pv.col?PVCOLS.fi
    out.push([d,c])}}
  return out}
 const pvNum=(n,o,lab)=>n?`<button type="button" class="pvn" data-go="${esc(JSON.stringify(o))}" aria-label="${nf(n)} ${esc(lab)}: list them">${nf(n)}</button>`:'<span style="color:var(--mute)">0</span>';
-function pvOverview(){const st=pvStats(),S=[...st.src],dep=S.some(([,s])=>s.deprecated),comp=[...st.col.values()].some(o=>o.computed),pc=(a,b)=>b?Math.round(100*a/b)+"%":"";
- return `<h3>Sources</h3><div class="dsub">${nf(st.values)} values with recorded provenance. ${st.differ?`Sources give different values for ${pvNum(st.differ,{kind:"differ"},"values where sources differ")} of them.`:S.length>1?"The sources never differ.":""}</div>
+function pvOverview(part){const st=pvStats(),S=[...st.src],dep=S.some(([,s])=>s.deprecated),comp=[...st.col.values()].some(o=>o.computed),pc=(a,b)=>b?Math.round(100*a/b)+"%":"";
+ return part==="sources"?`<h3>Sources</h3><div class="dsub">${nf(st.values)} values with recorded provenance. ${st.differ?`Sources give different values for ${pvNum(st.differ,{kind:"differ"},"values where sources differ")} of them.`:S.length>1?"The sources never differ.":""}</div>
  <div class="pvscroll"><table class="pvt"><thead><tr><th>Source</th><th>Fetched</th><th class="n">${esc((CONFIG.rowNoun||"rows").replace(/^./,x=>x.toUpperCase()))}</th><th class="n">Values given</th><th class="n">Shown</th><th class="n">Not shown</th>${dep?'<th class="n">Deprecated</th>':""}<th>How it was fetched</th></tr></thead><tbody>${S.map(([id,s])=>{const n=pvName(id);
-  return `<tr><th>${pvLink(pvInfo(id).url,n)}${pvManage?" · "+pvTo("source-"+encodeURIComponent(id),"settings",n):""}</th><td>${s.date?esc(dateText(s.date)):"—"}</td><td class="n">${nf(s.rows)}</td><td class="n">${pvNum(s.given,{src:id},"values from "+n)}</td><td class="n">${pvNum(s.preferred,{src:id,kind:"shown"},"shown values from "+n)} <span class="unit">${pc(s.preferred,s.given)}</span></td><td class="n">${pvNum(s.normal,{src:id,kind:"normal"},"values from "+n+" not shown")}</td>${dep?`<td class="n">${pvNum(s.deprecated,{src:id,kind:"deprecated"},"deprecated values from "+n)}</td>`:""}<td class="how">${pvHow(id)||'<span class="unit">not recorded</span>'}</td></tr>`}).join("")}</tbody></table></div>
- <h3>Columns</h3><div class="dsub">How many of each column's shown values each source supports. A stronger tint is a larger share; sources that agree both count. Click a number to list the values.</div>
+  return `<tr><th>${pvLink(pvInfo(id).url,n)}${pvManage?" · "+pvTo("source-"+encodeURIComponent(id),"settings",n):""}</th><td>${s.date?esc(dateText(s.date)):"—"}</td><td class="n">${nf(s.rows)}</td><td class="n">${pvNum(s.given,{src:id},"values from "+n)}</td><td class="n">${pvNum(s.preferred,{src:id,kind:"shown"},"shown values from "+n)} <span class="unit">${pc(s.preferred,s.given)}</span></td><td class="n">${pvNum(s.normal,{src:id,kind:"normal"},"values from "+n+" not shown")}</td>${dep?`<td class="n">${pvNum(s.deprecated,{src:id,kind:"deprecated"},"deprecated values from "+n)}</td>`:""}<td class="how">${pvHow(id)||'<span class="unit">not recorded</span>'}</td></tr>`}).join("")}</tbody></table></div>`:`<h3>Columns</h3><div class="dsub">How many of each column's shown values each source supports. A stronger tint is a larger share; sources that agree both count. Click a number to list the values.</div>
  <div class="pvscroll"><table class="pvt"><thead><tr><th>Column</th><th class="n">Values</th>${S.map(([id])=>`<th class="n">${esc(pvName(id))}</th>`).join("")}${comp?'<th class="n">Computed</th>':""}${S.length>1?'<th class="n">Sources differ</th>':""}</tr></thead><tbody>${PVCOLS.filter(c=>st.col.has(c.k)).map(c=>{const o=st.col.get(c.k);
   return `<tr><th>${esc(c.l)}${pvManage?" · "+pvSettings(c,"settings")+" · "+pvFlow(c,"flow"):""}</th><td class="n">${pvNum(o.values,{col:c.k},c.l+" values")}</td>${S.map(([id,s])=>{const m=s.cols[c.k];return m?`<td class="n" style="background:color-mix(in srgb,var(--good) ${Math.round(28*m.preferred/o.values)}%,transparent)">${pvNum(m.preferred,{col:c.k,src:id,kind:"shown"},"shown "+c.l+" values from "+pvName(id))}</td>`:'<td class="n unit">—</td>'}).join("")}${comp?`<td class="n">${pvNum(o.computed,{col:c.k,kind:"computed"},"computed "+c.l+" values")}</td>`:""}${S.length>1?`<td class="n">${pvNum(o.differ,{col:c.k,kind:"differ"},c.l+" values where sources differ")}</td>`:""}</tr>`}).join("")}</tbody></table></div>`}
 function pvList(){const L=pvHits.slice(0,pv.limit);
@@ -1011,18 +1018,53 @@ function pvTrace(){const d=BYKEY.get(pv.k),c=COLBY[pv.c],C=d&&c&&d.claims&&d.cla
 function pvPick(k,c){pv.k=k;pv.c=c;const r=document.getElementById("pvtrace");r.innerHTML=pvTrace();r.scrollTop=0;
  document.querySelectorAll("#pvitems .pvi").forEach(b=>{const[d,x]=pvHits[+b.dataset.i];b.setAttribute("aria-current",rowKey(d)===k&&x.k===c)})}
 function pvRun(){pv.limit=PV_PAGE;pvHits=pvFind();pvList();document.querySelector("#pvd .pvl").scrollTop=0}
-function pvDraw(){const st=pvStats(),opt=(v,t,on)=>`<option value="${esc(v)}"${v===on?" selected":""}>${esc(t)}</option>`,tab=(id,t)=>`<button type="button" class="pvb" data-tab="${id}" aria-pressed="${pv.tab===id}">${t}</button>`;
- pvd.innerHTML=`<div class="dhead"><div class="dtitle" id="pvt">Provenance</div><div class="pvtabs" role="group" aria-label="View">${tab("overview","Overview")}${tab("values","Values")}</div>${pvTo("","Data management")}<button type="button" data-a="x" aria-label="Close" title="Close (Esc)">×</button></div>`+(pv.tab==="overview"?`<div class="pvbody" tabindex="0" role="region" aria-label="Overview">${pvOverview()}</div>`:
+// the data management page's frame: loaded when one of its tabs is first shown, then kept, so edits and scrolling survive a tab change
+const pvBox=document.getElementById("pvframe"),pvFr=pvBox.querySelector("iframe"),pvMain=document.getElementById("pvmain"),pvF={state:"",want:null,edit:false};
+const pvFramed=()=>pvPage&&pvF.state!=="failed",pvTabs=()=>[["sources","Sources"],["columns","Columns"],["values","Values"],["problems","Problems"]].filter(([k])=>k==="values"?hasClaims:k==="problems"?pvFramed():hasClaims||pvFramed());
+function pvAsk(o){pvF.want={...pvF.want,...o};if(pvF.state==="ready"){const c=getComputedStyle(pvd),v=n=>c.getPropertyValue("--"+n).trim();
+  pvFr.contentWindow.postMessage({hdt:"show",...pvF.want,dark:c.colorScheme==="dark",colors:{bg:v("card"),fg:v("ink"),mute:v("mute"),line:v("line"),acc:v("acc"),head:v("head"),warn:v("warn"),bad:v("bad")}},"*");pvF.want=null}
+ else if(!pvF.state)pvLoad()}
+async function pvLoad(){pvF.state="loading";const fail=()=>{if(pvF.state==="loading"){pvF.state="failed";pvDraw()}};
+ // its scripts say "ready" before the load event; an error page or an older page never does
+ pvFr.addEventListener("load",()=>{if(pvFr.srcdoc||pvFr.getAttribute("src"))setTimeout(fail,1500)});setTimeout(fail,30000);
+ if(pvCopy){pvFr.srcdoc=JSON.parse(pvCopy.textContent);return}
+ // fetched, not framed by address: the claude.ai artifact viewer serves the page's files to fetch only. A file: page can't fetch its neighbor.
+ if(location.protocol!=="file:")try{const x=await fetch(pvManage);if(!x.ok){fail();return}pvFr.srcdoc=await x.text();return}catch(e){}
+ pvFr.src=pvManage}
+window.addEventListener("message",e=>{const m=e.data;if(!pvFr.contentWindow||e.source!==pvFr.contentWindow||!m||!pvF.state)return;
+ if(m.hdt==="ready"){const late=pvF.state==="failed";pvF.state="ready";pvBox.classList.add("on");if(late)pvDraw();else if(pvF.want)pvAsk({})}
+ else if(m.hdt==="tab"){if(pv.tab!=="values"&&pv.tab!==m.tab){pv.tab=m.tab;pvHead()}}
+ else if(m.hdt==="edit"){pvF.edit=!!m.on;pvHead()}
+ else if(m.hdt==="values")pvValues(m.q)
+ else if(m.hdt==="close")pvd.close();
+ else if(m.hdt==="save"&&typeof m.text==="string")saveFile(String(m.name),new Blob([m.text],{type:"application/json"}))});
+// the head is redrawn on every change; the focus stays on the same button
+function pvHead(){const hd=pvd.querySelector(".dhead"),a=document.activeElement,on=hd.contains(a)&&(a.dataset.tab?`[data-tab="${a.dataset.tab}"]`:a.dataset.a?`[data-a="${a.dataset.a}"]`:"");
+ hd.innerHTML=`<div class="dtitle" id="pvt">Data</div><div class="pvtabs" role="group" aria-label="View">${pvTabs().map(([id,t])=>`<button type="button" class="pvb" data-tab="${id}" aria-pressed="${pv.tab===id}">${t}</button>`).join("")}</div>${pvFramed()?`<button type="button" class="pvb pvedit" data-a="edit" aria-pressed="${pvF.edit}" title="Change sources, field mappings, tags and rules, then download the edited package">${pvF.edit?"Done editing":"Edit settings"}</button>`:""}<button type="button" data-a="x" aria-label="Close" title="Close (Esc)">×</button>`;
+ if(on){const b=hd.querySelector(on);if(b)b.focus()}}
+function pvDraw(){if(!pvTabs().some(t=>t[0]===pv.tab))pv.tab=(pvTabs()[0]||["sources"])[0];pvHead();const fr=pvFramed()&&pv.tab!=="values";pvBox.hidden=!fr;pvMain.hidden=fr;
+ if(fr){pvMain.innerHTML="";pvAsk({tab:pv.tab});return}
+ const st=pvStats(),opt=(v,t,on)=>`<option value="${esc(v)}"${v===on?" selected":""}>${esc(t)}</option>`,note=pvF.state==="failed"?`<p class="dsub">The settings and problems could not be loaded here. <a href="${esc(pvManage)}" target="_blank" rel="noopener">Open them on their own page</a></p>`:"";
+ pvMain.innerHTML=pv.tab!=="values"?`<div class="pvbody" tabindex="0" role="region" aria-label="${pv.tab==="columns"?"Columns":"Sources"}">${note}${hasClaims?pvOverview(pv.tab):""}</div>`:
  `<div class="pvbody pvval"><div class="pvl" tabindex="0" role="region" aria-label="Values"><div class="pvf"><input type="search" id="pvq" placeholder="Search values, names, record ids…" aria-label="Search values" value="${esc(pv.q)}">
  <select id="pvsrc" aria-label="Source">${opt("","All sources",pv.src)}${[...st.src.keys()].map(s=>opt(s,pvName(s),pv.src)).join("")}</select><select id="pvcol" aria-label="Column">${opt("","All columns",pv.col)}${PVCOLS.filter(c=>st.col.has(c.k)).map(c=>opt(c.k,c.l,pv.col)).join("")}</select><select id="pvkind" aria-label="Kind of value">${PV_KINDS.map(([k,t])=>opt(k,t,pv.kind)).join("")}</select>
- <label><input type="checkbox" id="pvonly"${pv.only?" checked":""}> Only rows in the table now</label><span class="count" id="pvcount" role="status"></span></div><div id="pvitems"></div></div><div class="pvr" id="pvtrace" tabindex="0" role="region" aria-label="Trace">${pvTrace()}</div></div>`);
+ <label><input type="checkbox" id="pvonly"${pv.only?" checked":""}> Only rows in the table now</label><span class="count" id="pvcount" role="status"></span></div><div id="pvitems"></div></div><div class="pvr" id="pvtrace" tabindex="0" role="region" aria-label="Trace">${pvTrace()}</div></div>`;
  if(pv.tab==="values")pvRun()}
+/** Open the window on a tab, or on the row or section `id` of the data management page. */
+function openData(tab,id,edit){if(!pvd.showModal||!hasClaims&&!pvPage)return;
+ pv.tab=id?/^(source-|rule)/.test(id)?"sources":"columns":tab;if(id&&pvFramed())pvF.want={...pvF.want,id};if(edit&&pvFramed())pvF.want={...pvF.want,edit};
+ pvDraw();pvOpen()}
+const pvOpen=()=>{if(pvd.open)return;pvd.showModal();const b=pvd.querySelector(`[data-tab="${pv.tab}"]`);if(b)b.focus()};  // focus on the tab shown, not the first one
 function openProv(k,c){if(!hasClaims||!pvd.showModal)return;
  if(k!=null){Object.assign(pv,{tab:"values",q:"",col:c||"",src:"",kind:"",only:false,k,c})}
- pvDraw();if(!pvd.open)pvd.showModal();if(k!=null)document.getElementById("pvtrace").focus()}
-pvd.addEventListener("click",e=>{const t=e.target,b=t.closest("button");if((t.closest("a.pvset")?.getAttribute("href")||"").startsWith("#"))pvd.close();  // the copy inside the page opens under a modal dialog
+ pvDraw();pvOpen();if(k!=null)document.getElementById("pvtrace").focus()}
+const pvPlain=e=>!(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey);
+pvd.addEventListener("click",e=>{const t=e.target,b=t.closest("button"),l=t.closest("a.pvset");
+ if(l&&pvFramed()&&pvPlain(e)){e.preventDefault();openData("sources",l.dataset.id);return}
+ if(l&&l.getAttribute("href").startsWith("#"))pvd.close();  // the page's own copy of the settings opens under a modal dialog
  if(t===pvd||b&&b.dataset.a==="x"){pvd.close();return}if(!b)return;const D=b.dataset;
- if(D.tab){pv.tab=D.tab;pvDraw();pvd.querySelector(`[data-tab="${D.tab}"]`).focus()}
+ if(D.tab){pv.tab=D.tab;pvDraw()}
+ else if(D.a==="edit"){const k=pv.tab==="values"&&(pv.c||pv.col);if(pv.tab!=="values")openData(pv.tab,"",true);else openData("columns",k?"field-"+k:"",!pvF.edit)}
  else if(D.go){Object.assign(pv,{tab:"values",q:"",col:"",src:"",kind:"",only:false,k:null,c:null},JSON.parse(D.go));pvDraw();if(pvHits[0])pvPick(rowKey(pvHits[0][0]),pvHits[0][1].k);document.getElementById("pvq").focus()}
  else if(D.i!==undefined){const[d,c]=pvHits[+D.i];pvPick(rowKey(d),c.k);if(innerWidth<=760)document.getElementById("pvtrace").scrollIntoView()}
  else if(D.in){pvPick(pv.k,D.in);document.getElementById("pvtrace").focus()}
@@ -1034,7 +1076,7 @@ pvd.addEventListener("change",e=>{const f={pvsrc:"src",pvcol:"col",pvkind:"kind"
 pvd.addEventListener("keydown",e=>{e.stopPropagation();if((e.key!=="ArrowDown"&&e.key!=="ArrowUp")||!e.target.classList.contains("pvi"))return;const n=e.target[e.key==="ArrowDown"?"nextElementSibling":"previousElementSibling"];if(n){e.preventDefault();n.focus()}});
 // ---- Keyboard shortcuts ----
 const keysBox=document.getElementById("keys");
-const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],...(hasClaims?[["p","Provenance viewer: where the values came from"]]:[]),["*","Star or unstar the focused row (your shortlist)"],["↑ / ↓","Previous / next row (row focused, or details panel open)"],["Enter","Open or close the focused row's details; on a header, sort (Shift+Enter adds it as the next sort key)"],["↓ (on a header)","Histogram or value breakdown for that column; ↑/↓ move between bars, Enter filters, Esc closes"],["Space","Pick the focused row for Compare"],["Home / End","First / last row"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
+const KEYS=[["/","Search all columns"],["c","Columns picker"],["v","Views menu (share or save)"],["e","Export menu"],["f","Freeze: cycle 0–4 columns"],["s","Summary row on/off"],["m","Compare the picked rows"],...(hasClaims||pvPage?[["p","Data window: sources, columns, and where values came from"]]:[]),["*","Star or unstar the focused row (your shortlist)"],["↑ / ↓","Previous / next row (row focused, or details panel open)"],["Enter","Open or close the focused row's details; on a header, sort (Shift+Enter adds it as the next sort key)"],["↓ (on a header)","Histogram or value breakdown for that column; ↑/↓ move between bars, Enter filters, Esc closes"],["Space","Pick the focused row for Compare"],["Home / End","First / last row"],["Esc","Close whatever is open; in a box, leave it"],["?","This list"]];
 keysBox.querySelector(".cbox").innerHTML=`<div class="dhead"><div class="dtitle">Keyboard shortcuts</div><button data-a="x" title="Close (Esc)">×</button></div><table class="dtab">${KEYS.map(([k,t])=>`<tr><th><kbd>${esc(k)}</kbd></th><td>${esc(t)}</td></tr>`).join("")}</table><div class="dnote" style="padding:8px 14px">Shortcuts are off while you type in a box (except Esc).</div>`;
 keysBox.addEventListener("click",e=>{if(e.target===keysBox||e.target.dataset.a==="x")keysBox.classList.remove("open")});
 document.getElementById("keysbtn").onclick=e=>{e.stopPropagation();keysBox.classList.add("open")};
@@ -1050,7 +1092,7 @@ document.addEventListener("keydown",e=>{
  else if(k==="f"){frz=(frz+1)%5;frzSel.value=String(frz);store.setItem(K("freeze"),frz);afterRender()}
  else if(k==="s"){smBox.checked=!smBox.checked;smBox.onchange()}
  else if(k==="m"){if(cmp.size){drawCmp();cmpModal.classList.add("open")}}
- else if(k==="p"){if(hasClaims){e.preventDefault();openProv()}}
+ else if(k==="p"){if(hasClaims||pvPage){e.preventDefault();openData("sources")}}
  else if(k==="?"){keysBox.classList.toggle("open")}});
 const _afterRender1=afterRender;afterRender=function(){_afterRender1();markDis()};
 // ---- Accessibility: keyboard rows (roving tabindex), sortable headers, aria-sort, dialogs with focus handling ----
@@ -1173,7 +1215,7 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
  const F=META.fetch;if(F&&typeof F==="object"){const ag=F.agent&&F.agent.name?F.agent.name+(F.agent.version?" "+F.agent.version:""):"";
   el.innerHTML+=` · <span class="fetchrec" title="${esc([F.method,(F.endpoints||[]).join(" "),F.startedAt&&("started "+F.startedAt),F.endedAt&&("ended "+F.endedAt),F.records!=null&&(F.records+" records"),F.note].filter(Boolean).join("\n"))}">fetched${ag?" by "+esc(ag):""}${F.method?" ("+esc(F.method)+")":""}</span>`}
  if(typeof META.provenance==="string"&&(/^https?:/i.test(META.provenance)||!/^[a-z][a-z0-9+.-]*:/i.test(META.provenance)))el.innerHTML+=` · <a class="provlink" href="${esc(META.provenance)}" target="_blank" rel="noopener" title="Where every value came from, as W3C PROV-O (JSON-LD)">Provenance (PROV-O)</a>`;
- if(hasClaims)el.insertAdjacentHTML("beforeend",' · <button type="button" id="pvbtn" aria-haspopup="dialog" title="Which source each value came from, and why it is the one shown (p)">Explore provenance</button>');
+ if(hasClaims)el.insertAdjacentHTML("beforeend",' · <button type="button" id="pvbtn" aria-haspopup="dialog" title="Sources, how each column is made, and where each value came from (p)">Explore data</button>');
  // the claude.ai artifact viewer serves the page's own files to the page only, so a new tab can't open the document: there the click fetches it and saves it (as .json, the viewer refuses .jsonld)
  const pl=el.querySelector("a.provlink");
  if(pl&&dlReady&&new URL(pl.href,location.href).origin===location.origin){let busy=false;const label=pl.textContent;
@@ -1182,7 +1224,8 @@ h.addEventListener("mousedown",cancelHist);document.addEventListener("keydown",e
    catch(err){console.warn("Provenance not loaded:",err);pl.textContent=label+": could not be loaded, click to retry"}
    busy=false});
   dlReady.then(()=>{if(!dlNs)pl.replaceWith(label+" (no download in this view)")})}
- {const b=document.getElementById("pvbtn");if(b)b.onclick=()=>openProv()}
+ {const b=document.getElementById("pvbtn");if(b)b.onclick=()=>openData("sources")}
+ if(pvPage)document.querySelectorAll(".hlinks a").forEach(a=>{if(a.getAttribute("href")===pvManage){a.setAttribute("aria-haspopup","dialog");a.addEventListener("click",e=>{if(pvPlain(e)){e.preventDefault();openData("sources")}})}});
  el.title="Last Checked (column, details panel) = the latest fetch date among the sources that row cites."})();
 // ---- Toolbar toggles (CONFIG.toggles): {label, tip, filter:{col, match | present}} and/or {tag | columns:[keys]} (only those columns; `preset` is the old name); optional id = legacy view-link key ----
 const TOGGLES=(CONFIG.toggles||[]).map(t=>t.tag==null&&t.preset!=null?Object.assign({},t,{tag:t.preset}):t).filter(t=>t.filter||t.columns&&t.columns.some(k=>COLBY[k])||SPEC_TAGS[t.tag]).map((t,i)=>{const o=Object.assign({},t,{i});
