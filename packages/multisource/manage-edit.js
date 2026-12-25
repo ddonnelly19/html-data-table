@@ -264,9 +264,12 @@ main.addEventListener('change',e=>{const t=/** @type {any} */ (e.target);if(!t.c
     if(t.dataset.a==='rules'){const L=t.value.split(/[,→>\s]+/).map((/** @type {string} */ x)=>x.trim()).filter(Boolean),bad=L.filter((/** @type {string} */ x)=>!RULES.includes(x));
       if(bad.length){er.textContent='Unknown rule: '+bad.join(', ');t.setAttribute('aria-invalid','true');return}er.textContent='';t.removeAttribute('aria-invalid');setRule(d.rf,'rules',L.length?L:null);save()}
     else{const x=t.value.trim(),n=Number(x);if(x!==''&&!(Number.isInteger(n)&&n>=0)){er.textContent='Stale after is a whole number of days';return}er.textContent='';setRule(d.rf,'maxAgeDays',x===''?null:n);save()}}
-  else if(t.dataset.a==='tag'){const n=t.closest('.tg').dataset.f,f=fieldsOf(pkg).find(x=>x.name===n),L=readTags([...tagsIn(f),t.value].join(','));
-    if(L.length>tagsIn(f).length){setTags(n,L);const at=document.activeElement===t;save();if(at)tagInput(n)}else t.value=''}
+  else if(t.dataset.a==='tag')addTag(t);
   else if(t.dataset.a==='to'&&um&&t.value){const d=um.dataset;setMap(d.src,t.value,d.u);save();t.title='Mapped to '+fTitle(t.value)}});
+function addTag(/** @type {any} */ t){const n=t.closest('.tg').dataset.f,was=tagsIn(fieldsOf(pkg).find(x=>x.name===n)),L=readTags([...was,t.value].join(',')),at=document.activeElement===t;t.value='';
+  if(L.length>was.length){setTags(n,L);save();if(at)tagInput(n)}}
+// Enter adds without waiting for the change event, which WebKit can leave out
+main.addEventListener('keydown',e=>{const t=/** @type {any} */ (e.target);if(e.key==='Enter'&&t.dataset.a==='tag'){e.preventDefault();addTag(t)}});
 const tagInput=(/** @type {string} */ n)=>{const i=/** @type {any} */ (document.querySelector(`.tg[data-f="${CSS.escape(n)}"] input`));if(i)i.focus()};
 main.addEventListener('click',e=>{const b=/** @type {any} */ (e.target).closest('[data-a="untag"]');if(!b)return;const n=b.closest('.tg').dataset.f;
   setTags(n,tagsIn(fieldsOf(pkg).find(x=>x.name===n)).filter(x=>x!==b.dataset.t));save();tagInput(n)});
