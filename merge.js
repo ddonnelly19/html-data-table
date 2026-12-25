@@ -30,7 +30,7 @@ const {merge}=require('./packages/multisource/merge.js');
   // data management page, linked both ways with the table page
   const rel=(/** @type {any} */ from,/** @type {any} */ to)=>path.relative(path.dirname(path.resolve(from)),path.resolve(to)).split(path.sep).join('/');
   if(manOut){fs.writeFileSync(manOut,require('./packages/multisource/manage.js').manage(res.package,res,{tableHref:out&&rel(manOut,out),pkgFile:path.basename(pkgFile),...(preview!=null?{preview:Number(preview)}:{})}));console.log('wrote '+manOut)
-    if(out)spec.links=[...(spec.links||[]),{href:rel(out,manOut),text:'Data management',tip:'Sources, survivorship rules, field mapping, conflicts and deprecated values'}]}
+    if(out)spec.links=[...(spec.links||[]),{href:rel(out,manOut),text:'Data',tip:'Sources, how each column is made, where values came from, and problems'}]}
   const feed=res.feed(odOut&&provFile?{provenance:path.relative(path.resolve(odOut),path.resolve(provFile)).split(path.sep).join('/')}:{});
   if(odOut){fs.mkdirSync(odOut,{recursive:true});
     for(const[n,t]of Object.entries(feed.files))fs.writeFileSync(path.join(odOut,n),t);console.log(`wrote ${odOut}/ (OData: $metadata, index.json and ${feed.sets.length} entity sets: ${feed.sets.join(', ')})`)}

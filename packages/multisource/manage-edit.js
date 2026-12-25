@@ -40,9 +40,13 @@ const allTags=()=>[...new Set([...Object.keys(((mergedOf(pkg)['x-table']||{}).co
 /** Tags from typed text: separated by commas, without repeats, spelled as a tag already in use. */
 const readTags=(/** @type {string} */ s)=>{const known=allTags(),out=/** @type {string[]} */ ([]);
   for(const x of s.split(',').map(x=>x.trim()).filter(Boolean)){const same=(/** @type {string} */ t)=>t.toLowerCase()===x.toLowerCase();if(!out.some(same))out.push(known.find(same)||x)}return out};
-function setTags(/** @type {string} */ n,/** @type {string[]} */ L){const f=fieldsOf(pkg).find(x=>x.name===n),o=fieldsOf(ORIG).find(x=>x.name===n);if(!f)return;
-  if(o&&JSON.stringify(tagsIn(o))===JSON.stringify(L)){if(o['x-table'])f['x-table']=clone(o['x-table']);else delete f['x-table'];return}
-  if(L.length)f['x-table']={...f['x-table'],tags:L};else if(f['x-table']){delete f['x-table'].tags;if(!Object.keys(f['x-table']).length)delete f['x-table']}}
+const setTags=(/** @type {string} */ n,/** @type {string[]} */ L)=>setTable(n,{tags:L.length?L:null});
+/** Set x-table flags of a field; null removes one. Flags that end up as they were built go back in the order they had. */
+function setTable(/** @type {string} */ n,/** @type {Record<string,any>} */ p){const f=fieldsOf(pkg).find(x=>x.name===n),o=fieldsOf(ORIG).find(x=>x.name===n);if(!f)return;
+  const x={...f['x-table']},same=(/** @type {any} */ a,/** @type {any} */ b)=>JSON.stringify(Object.entries(a||{}).sort((x,y)=>x[0]<y[0]?-1:1))===JSON.stringify(Object.entries(b||{}).sort((x,y)=>x[0]<y[0]?-1:1));
+  for(const k in p)if(p[k]==null)delete x[k];else x[k]=p[k];
+  if(o&&same(x,o['x-table'])){if(o['x-table'])f['x-table']=clone(o['x-table']);else delete f['x-table']}
+  else if(Object.keys(x).length)f['x-table']=x;else delete f['x-table']}
 const save=()=>{if(JSON.stringify(pkg)===JSON.stringify(ORIG))store.del();else store.set(JSON.stringify(pkg));drawChanges();drawMap();drawPreview()};
 // the preview section is manage-preview.js's (absent when the page was built without one), the column flow manage-flow.js's
 function drawPreview(){if(W.hdtPreview)W.hdtPreview(pkg,ORIG,on||changes().length>0);if(W.hdtFlow)W.hdtFlow(pkg)}
@@ -80,9 +84,10 @@ function changes(){const out=[],J=(/** @type {any} */ x)=>JSON.stringify(x);
     if(J(a.rules)!==J(b.rules))out.push({what:`Rules · ${who}`,from:(a.rules||[]).join(' → ')||'default',to:(b.rules||[]).join(' → ')||'default'});
     if(J(a.maxAgeDays)!==J(b.maxAgeDays))out.push({what:`Rules · ${who} · stale after (days)`,from:a.maxAgeDays??'—',to:b.maxAgeDays??'—'})}
   const F=new Set([...fieldsOf(ORIG),...fieldsOf(pkg)].map(f=>f.name));
-  const bare=(/** @type {any} */ f)=>{if(!f)return f;const{'x-table':x,...rest}=f,{tags,...y}=x||{};return Object.keys(y).length?{...rest,'x-table':y}:rest};
+  const bare=(/** @type {any} */ f)=>{if(!f)return f;const{'x-table':x,...rest}=f,y={...x};for(const k of ['tags',...SHOWN])delete y[k];return Object.keys(y).length?{...rest,'x-table':y}:rest};
   for(const n of F){const a=fieldsOf(ORIG).find(f=>f.name===n),b=fieldsOf(pkg).find(f=>f.name===n),ta=tagsIn(a),tb=tagsIn(b);
     if(b&&J(ta)!==J(tb))out.push({what:`Tags · ${fTitle(n)}`,from:ta.join(', ')||'none',to:tb.join(', ')||'none'});
+    if(a&&b&&W.displayText(a)!==W.displayText(b)&&SHOWN.some(k=>J((a['x-table']||{})[k])!==J((b['x-table']||{})[k])))out.push({what:`Display · ${fTitle(n)}`,from:W.displayText(a)||'default',to:W.displayText(b)||'default'});
     if(J(bare(a))===J(bare(b)))continue;
     const d=(/** @type {any} */ f)=>f?[f.title||f.name,f.type||'string',f.unit,f['x-formula']!=null&&'= '+f['x-formula']].filter(Boolean).join(' · '):'—';
     out.push({what:`Field · ${fTitle(n)}`,from:d(a),to:b?d(b):'removed'})}
@@ -118,26 +123,48 @@ function form(title,body,done,remove,onRemove){
   dlg.showModal();return fm}
 const after=()=>{save();drawCells();drawEditor();drawPreview()};
 
+// the x-table flags of the form's Display part (reference/columns.md)
+const SHOWN=['id','group','money','dec','agg','better','wide','dh'];
+function displayForm(/** @type {any} */ f){const x=f['x-table']||{},as=x.id?'id':x.money?'money':x.group===false?'plain':'';
+  const chk=(/** @type {string} */ n,/** @type {string} */ t)=>`<label class="ck"><input type="checkbox" name="${n}"${x[n]?' checked':''}> ${t}</label>`;
+  return`<fieldset><legend>Display in the table</legend><div id="mnum"><div class="row">${label('Show numbers as',`<select name="as">${[['','Number: 1,234'],['id','ID: 1234, never averaged'],['plain','Year: 1234'],['money','Currency']].map(([v,t])=>opt(v,t,as)).join('')}</select>`)}
+   <span id="mcur">${label('Currency',input('money',x.money===1||x.money===true||!x.money?'':x.money,'placeholder="$"'),'a code such as EUR, or a word after the number')}</span><span id="mdec">${label('Decimals',input('dec',x.dec??'','type="number" min="0" max="10" placeholder="1"'))}</span></div>
+   <div class="row" id="mfig">${label('Summary figure',`<select name="agg">${[['','Average (default)'],['sum','Sum'],['median','Median'],['min','Lowest'],['max','Highest']].map(([v,t])=>opt(v,t,Array.isArray(x.agg)?x.agg[0]:x.agg||'')).join('')}</select>`)}${label('Best value',`<select name="better">${[['','Default'],['high','Highest'],['low','Lowest'],['none','None']].map(([v,t])=>opt(v,t,x.better||'')).join('')}</select>`)}</div></div>
+   ${chk('dh','Hidden by default')} ${chk('wide','Wrap long text')}</fieldset>`}
+/** Which display choices fit the type and the way numbers are shown. */
+function displayFit(/** @type {HTMLFormElement} */ fm){const v=(/** @type {string} */ n)=>(/** @type {any} */ (fm.elements.namedItem(n))).value,on=(/** @type {string} */ id,/** @type {boolean} */ y)=>{/** @type {HTMLElement} */ (fm.querySelector(id)).hidden=!y};
+  const t=v('type'),num=t==='number'||t==='integer',as=v('as');on('#mnum',num);on('#mcur',as==='money');on('#mdec',t==='number'&&as==='');on('#mfig',as!=='id')}
+/** Only what differs from the field as it is now is written, so flags spelled another way (1 for true) stay as they are. */
+function readDisplay(/** @type {any} */ f,/** @type {(n:string)=>string} */ v,/** @type {HTMLFormElement} */ fm){const x=f['x-table']||{},p=/** @type {Record<string,any>} */ ({}),t=v('type');
+  const set=(/** @type {string} */ k,/** @type {any} */ val)=>{if((val??null)!==(x[k]??null)&&!(val===true&&x[k])&&!(val===1&&x[k]===true))p[k]=val??null};
+  if(t==='number'||t==='integer'){const as=v('as');set('id',as==='id'?true:null);set('group',as==='plain'?false:as==='id'&&x.group===false?false:null);set('money',as==='money'?v('money')||1:null);
+    if(t==='number'&&as==='')set('dec',v('dec')===''?null:Number(v('dec')));
+    if(as!=='id'){if(!Array.isArray(x.agg)||v('agg')!==x.agg[0])set('agg',v('agg')||null);set('better',v('better')||null)}}
+  for(const k of ['dh','wide'])set(k,(/** @type {any} */ (fm.elements.namedItem(k))).checked?true:null);
+  return p}
+
 function openField(/** @type {string} */ name){
   const f=name?field(name):{type:'string'},key=name===KEYF;
-  form(name?`Field ${fTitle(name)}`:'Add a field',
+  const fm=form(name?`Field ${fTitle(name)}`:'Add a field',
     (name?'':label('Name',input('name','','required'),'lower case, used in the data'))+label('Title',input('title',f.title||''))+
-    `<div class="row">${label('Type',`<select name="type"${key?' disabled':''}>${['string','number','integer','boolean','date','datetime','array'].map(t=>opt(t,t,f.type||'string')).join('')}</select>`)}${label('Unit',input('unit',f.unit||'','placeholder="UCUM code"'))}</div>`+
+    `<div class="row">${label('Type',`<select name="type">${(key?['string','number','integer']:['string','number','integer','boolean','date','datetime','array']).map(t=>opt(t,t,f.type||'string')).join('')}</select>`)}${label('Unit',input('unit',f.unit||'','placeholder="UCUM code"'))}</div>`+
     (key?'':label('Formula',input('formula',f['x-formula']??''),'optional, such as {weight} / {power}; numbers only'))+
-    label('Column tags',input('tags',tagsIn(f).join(', '),'list="mtags"'),'optional, separated by commas'),
+    label('Column tags',input('tags',tagsIn(f).join(', '),'list="mtags"'),'optional, separated by commas')+displayForm(f),
     (v,fm)=>{const E=[],n=name||v('name'),type=(/** @type {any} */ (fm.elements.namedItem('type'))).value,u=v('unit'),fx=key?'':v('formula');
       if(!name){if(!ID.test(n))E.push('A name is lower case letters, digits, - _ .');else if(field(n)&&fieldsOf(pkg).some(x=>x.name===n))E.push(`There is already a field ${n}`)}
       if(u&&!UNITS.has(u))E.push(`Unknown unit "${u}"`);
       if(fx){if(type!=='number'&&type!=='integer')E.push('A formula field is a number or integer');
         if(W.hdtFormula)try{const names=fieldsOf(pkg).map(x=>x.name),at=names.indexOf(n);for(const x of W.hdtFormula(fx).fields)if(!names.includes(x))E.push(`{${x}} is not a field`);else if(at>=0&&names.indexOf(x)>=at)E.push(`{${x}} comes after this field`)}catch(e){E.push('Formula: '+/** @type {Error} */ (e).message)}}
+      const dec=v('dec');if(type==='number'&&dec!==''&&!(Number.isInteger(Number(dec))&&Number(dec)>=0&&Number(dec)<=10))E.push('Decimals is a whole number from 0 to 10');
       if(E.length)return E;
       const L=mergedOf(pkg).schema.fields;let t=L.find((/** @type {any} */ x)=>x.name===n);if(!t)L.push(t={name:n});
       const set=(/** @type {string} */ k,/** @type {any} */ val)=>{if(val)t[k]=val;else delete t[k]};
-      set('title',v('title'));if(!key&&!(t.type===undefined&&type==='string'))t.type=type;set('unit',u);if(!key)set('x-formula',fx);
-      setTags(n,readTags(v('tags')));
+      set('title',v('title'));if(!(t.type===undefined&&type==='string'))t.type=type;set('unit',u);if(!key)set('x-formula',fx);
+      setTags(n,readTags(v('tags')));setTable(n,readDisplay(t,v,fm));
       if(fx)for(const s of from(pkg))setMap(s,n,null);
-      after()},
-    name&&!key?'Remove field':undefined,()=>{removeField(name);after()})}
+      after();const b=/** @type {any} */ (document.querySelector(`.fy[data-f="${CSS.escape(n)}"] button`));if(b)setTimeout(()=>b.focus(),0)},
+    name&&!key?'Remove field':undefined,()=>{removeField(name);after()});
+  displayFit(fm);fm.addEventListener('change',()=>displayFit(fm))}
 function removeField(/** @type {string} */ n){const T=mergedOf(pkg),X=T['x-merge'];
   T.schema.fields=fieldsOf(pkg).filter(f=>f.name!==n);for(const s of from(pkg)){const M=res(pkg,s)['x-map'];if(M&&M.fields)delete M.fields[n]}
   if(X.survivorship&&X.survivorship.fields)delete X.survivorship.fields[n];if(X.deprecated)X.deprecated=X.deprecated.filter((/** @type {any} */ d)=>d.field!==n)}
@@ -229,6 +256,7 @@ box.addEventListener('click',e=>{const t=/** @type {any} */ (e.target),msg=(/** 
   else if(t.id==='mdiscard'){pkg=clone(ORIG);keepSamples();after()}});
 // downloads go through the claude.ai artifact viewer's downloads capability when the page runs there (it blocks <a download>), else a link
 function saveFile(/** @type {string} */ name,/** @type {Blob} */ blob){
+  if(W.hdtSave){W.hdtSave(name,blob);return Promise.resolve()}  // in the table's Data window in the artifact viewer, where the table page saves it
   const link=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},0)};
   if(W.claude&&typeof W.claude.use==='function')return Promise.resolve(W.claude.use('downloads')).then((/** @type {any} */ d)=>d?d.save({filename:name,data:blob}):link(),link);
   link();return Promise.resolve()}
@@ -240,7 +268,11 @@ function drawTags(){tagList.innerHTML=allTags().map(t=>`<option value="${esc(t)}
     el.innerHTML=L.map(t=>on&&f?`<button type="button" class="tag" data-a="untag" data-t="${esc(t)}" aria-label="Remove tag ${esc(t)} from ${esc(fTitle(n))}">${esc(t)} <span aria-hidden="true">×</span></button>`:`<span class="tag">${esc(t)}</span>`).join(' ')+(ch&&!on?' <span class="tag edited">edited</span>':'')+
       (on&&f?` <input class="ed" data-a="tag" list="mtags" placeholder="Add tag" aria-label="Add a tag to ${esc(fTitle(n))}">`:'')})}
 // mapping cells only: redrawn after each save (the other controls keep their focus and what was typed)
-function drawMap(){drawTags();document.querySelectorAll('.mc').forEach(el=>{const d=/** @type {any} */ (el).dataset,m=getMap(pkg,d.src,d.f),was=getMap(ORIG,d.src,d.f),ch=JSON.stringify(m)!==JSON.stringify(was);
+// the type cell follows the edits, with a button that opens the field's form
+function drawTypes(){document.querySelectorAll('.fy').forEach(el=>{const n=/** @type {any} */ (el).dataset.f,text=(/** @type {any} */ f)=>[f.type||'string',f.unit,W.displayText(f)].filter(Boolean).join(' · ');
+    const f=fieldsOf(pkg).find(x=>x.name===n),o=fieldsOf(ORIG).find(x=>x.name===n);if(!f){el.innerHTML='<span class="mute">removed</span>';return}
+    el.innerHTML=esc(text(f))+(o&&text(o)!==text(f)?' <span class="tag edited">edited</span>':'')+(on?`<div><button type="button" class="ed" data-a="field" aria-label="Edit field ${esc(fTitle(n))}: type, unit and display">Edit field</button></div>`:'')})}
+function drawMap(){drawTags();drawTypes();document.querySelectorAll('.mc').forEach(el=>{const d=/** @type {any} */ (el).dataset,m=getMap(pkg,d.src,d.f),was=getMap(ORIG,d.src,d.f),ch=JSON.stringify(m)!==JSON.stringify(was);
     if(ch||!el.querySelector('.orig')){if(!el.querySelector('.orig')){const o=document.createElement('div');o.className='orig';while(el.firstChild)o.appendChild(el.firstChild);el.appendChild(o)}}
     const o=/** @type {HTMLElement} */ (el.querySelector('.orig'));o.hidden=ch;el.querySelectorAll('.now,.ed').forEach(x=>x.remove());
     if(ch)el.insertAdjacentHTML('beforeend',`<div class="now">${m==null?'<span class="mute">not mapped</span>':`<code>${esc(W.mapText(m))}</code>`} <span class="tag edited">edited</span></div>`);
@@ -273,6 +305,7 @@ main.addEventListener('keydown',e=>{const t=/** @type {any} */ (e.target);if(e.k
 const tagInput=(/** @type {string} */ n)=>{const i=/** @type {any} */ (document.querySelector(`.tg[data-f="${CSS.escape(n)}"] input`));if(i)i.focus()};
 main.addEventListener('click',e=>{const b=/** @type {any} */ (e.target).closest('[data-a="untag"]');if(!b)return;const n=b.closest('.tg').dataset.f;
   setTags(n,tagsIn(fieldsOf(pkg).find(x=>x.name===n)).filter(x=>x!==b.dataset.t));save();tagInput(n)});
+main.addEventListener('click',e=>{const t=/** @type {any} */ (e.target);if(t.dataset&&t.dataset.a==='field')openField(t.closest('.fy').dataset.f)});
 main.addEventListener('click',e=>{const t=/** @type {any} */ (e.target);if(t.dataset&&t.dataset.a==='map'){const d=t.closest('.mc').dataset;openEdit(d.src,d.f,t)}});
 
 function openEdit(/** @type {string} */ src,/** @type {string} */ f,/** @type {HTMLElement} */ back){
@@ -301,12 +334,12 @@ function openEdit(/** @type {string} */ src,/** @type {string} */ f,/** @type {H
 const css=document.createElement('style');css.textContent=`#editor{margin:16px 0;padding:4px 14px 10px;border:1px solid var(--line);border-radius:8px}#editor h2{margin-top:8px}#editor button,#editor select,#editbtn,#changes button,#medit button,.ed button{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--head);color:var(--fg);cursor:pointer}
 #editbtn[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}#changes{margin:16px 0;padding:4px 14px 10px;border:1px solid var(--acc);border-radius:8px}#changes h2{margin-top:8px}
 .chg{margin:8px 0;padding-left:20px}.chg code{background:var(--head);padding:0 3px;border-radius:3px}.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button.ed{margin-top:4px;font:inherit;font-size:12px;padding:1px 8px;border:1px solid var(--line);border-radius:5px;background:var(--head);color:var(--acc);cursor:pointer}
+button.ed{margin-top:4px;min-height:24px;font:inherit;font-size:12px;padding:1px 8px;border:1px solid var(--line);border-radius:5px;background:var(--head);color:var(--acc);cursor:pointer}
 .ed input,.ed select,input.ed,#medit input,#medit select,#medit textarea{font:inherit;font-size:13px;padding:3px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
 .tag.edited{color:var(--acc)}.tg{min-width:0}.editing .tg{display:flex;flex-wrap:wrap;gap:4px;min-width:130px}button.tag{font:inherit;font-size:12px;min-height:24px;background:var(--bg);color:var(--fg);cursor:pointer}.tg input.ed{width:90px;margin:0}.err{color:var(--bad);font-size:13px}[aria-invalid=true]{border-color:var(--bad)!important}
 #medit{max-width:640px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:16px 20px}#medit::backdrop{background:rgb(0 0 0/.35)}
 #medit h2{margin:0 0 10px}#medit .fl{display:flex;flex-direction:column;gap:3px;margin:0 0 10px;font-weight:600;font-size:13px}#medit .fl .mute{font-weight:400}
-#medit .row{display:flex;gap:10px;flex-wrap:wrap}.rl .ed{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}#medit .row .fl{flex:1 1 120px}#medit textarea{font-family:ui-monospace,monospace;font-size:12px}`;document.head.appendChild(css);
+#medit .row{display:flex;gap:10px;flex-wrap:wrap}#medit [hidden]{display:none}#medit fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:8px 12px 10px}#medit legend{font-weight:600;font-size:13px;padding:0 4px}#medit .ck{font-size:13px;margin-right:14px}#mcur,#mdec{flex:1 1 120px}.rl .ed{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}#medit .row .fl{flex:1 1 120px}#medit textarea{font-family:ui-monospace,monospace;font-size:12px}`;document.head.appendChild(css);
 drawCells();drawChanges();drawEditor();drawPreview();
 W.hdtEdit={get pkg(){return pkg},changes};  // for the self-test
 })();

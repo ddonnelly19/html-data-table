@@ -224,7 +224,7 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   const src=await txt('#t-sources'),map=await txt('#t-mapping'),un=await txt('#t-unmapped'),con=await txt('#conflicts'),dep=await txt('#t-deprecated');
   ok('manage: sources with priority, fetch info, records and matches',/network-a\s+Network A\s+10\b/.test(src)&&/station-export 1\.4\.0 · GET \/v1\/stations/.test(src)&&/network-b[\s\S]*not recorded/.test(src),src.slice(0,300));
   ok('manage: field mapping (fields × sources) with rows filled, and formulas',/\/elevation_ft · from \[ft_i\]\s+4 of 5 rows/.test(map)&&/Mean Wind[\s\S]*not mapped[\s\S]*3 of 5 rows/.test(map)&&/= round\(13\.12/.test(map),map.slice(0,400));
-  ok('manage: field mapping shows column tags',/Mean Wind\s+wind\s+Flow · Its rules · Values\s+number · km\/h\s+Weather/.test(map)&&/Kind\s+kind\s+Flow · Table rules · Values\s+string\s+Site/.test(map),map.slice(0,400));
+  ok('manage: field mapping shows column tags',/Mean Wind\s+wind\s+Flow · Its rules · Values\s+number · km\/h · 1 decimal\s+Weather/.test(map)&&/Kind\s+kind\s+Flow · Table rules · Values\s+string\s+Site/.test(map),map.slice(0,400));
   ok('manage: unmapped fields, conflicts with why, deprecated values with reason',/network-a\s+\/owner\s+4\s+Parks/.test(un)&&/1 value where sources disagree, in 1 row/.test(con)&&/Elevation\s+1\s+20%/.test(con)&&!await page.locator('#t-conflicts').count()&&/ST-004[\s\S]*Mean Temperature\s+Network B\s+16\.4\s+61\.5\s+Sensor sat in direct sun/.test(dep),con+' | '+dep);
   {const pv=(/** @type {string} */ q)=>'stations.html#provenance='+encodeURIComponent(q);
    ok('manage: a conflict count links to those values in the table',await page.locator('#t-byfield a').getAttribute('href')===pv('{"col":"elev","kind":"differ"}')&&await page.locator('#conflicts p a').getAttribute('href')===pv('{"kind":"differ"}'));
@@ -296,6 +296,23 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),ep,'--data',dp]);const er=JSON.parse(fs.readFileSync(dp,'utf8')).find((/** @type {any} */ r)=>r.id==='ST-001');fs.rmSync(ep);fs.rmSync(dp);
   ok('manage edit: kept over a reload; the downloaded package merges with the edits applied',kept===4&&dl.suggestedFilename()==='datapackage.json'&&edited.resources[0]['x-priority']===30&&er&&er.elev===1219,JSON.stringify({kept,f:dl.suggestedFilename(),elev:er&&er.elev}));
   await page.click('#mdiscard');ok('manage edit: Discard brings back the package as built',await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length===0&&!localStorage.length));
+  // a field's type and display: the key as an ID, decimals, currency; what does not fit the type is not offered
+  {await page.click('.fy[data-f="elev"] button');const seen=async()=>(await Promise.all(['#mnum','#mcur','#mdec','#mfig'].map(async s=>await page.isVisible('#medit '+s)?s:''))).filter(Boolean).join();
+   const a=await seen();await page.selectOption('#medit [name=as]','id');const b=await seen();await page.selectOption('#medit [name=type]','string');const c=await seen();await page.selectOption('#medit [name=type]','integer');await page.click('#msave');
+   ok('manage edit: display choices follow the type and how numbers are shown',a==='#mnum,#mfig'&&b==='#mnum'&&c==='',[a,b,c].join(' | '));
+   ok('manage edit: the mapping row shows the new display, and keeps the focus',/integer · m · ID\s*edited/.test(await page.innerText('.fy[data-f="elev"]'))&&await page.evaluate(()=>new Promise(r=>setTimeout(()=>r(!!document.activeElement&&!!document.activeElement.closest('.fy[data-f="elev"]')),50))),await page.innerText('.fy[data-f="elev"]'));
+   await page.selectOption('#flowcol','elev');ok('flow: an ID has no thousands separator',/1200 m$/.test((await page.innerText('#flowbox .flow')).trim()));
+   await page.click('.fy[data-f="wind"] button');await page.selectOption('#medit [name=type]','number');await page.selectOption('#medit [name=as]','');await page.fill('#medit [name=dec]','2.5');await page.click('#msave');const e=await page.textContent('#merr');
+   await page.fill('#medit [name=dec]','2');await page.selectOption('#medit [name=better]','low');await page.check('#medit [name=dh]');await page.click('#msave');
+   await page.click('.fy[data-f="temp"] button');await page.selectOption('#medit [name=as]','money');await page.fill('#medit [name=money]','EUR');await page.click('#msave');
+   const g=await page.evaluate(()=>{const E=/** @type {any} */ (window).hdtEdit;return{ch:E.changes().map((/** @type {any} */ c)=>c.what+': '+c.to),x:Object.fromEntries(E.pkg.resources.find((/** @type {any} */ r)=>r['x-merge']).schema.fields.map((/** @type {any} */ f)=>[f.name,f['x-table']]))}});
+   ok('manage edit: display flags written to x-table, and listed as changes',/Decimals is a whole number/.test(e||'')&&g.x.elev.id===true&&g.x.wind.dec===2&&g.x.wind.better==='low'&&g.x.wind.dh===true&&g.x.temp.money==='EUR'&&g.ch.length===3&&g.ch.includes('Display · Elevation: ID')&&g.ch.some((/** @type {string} */ x)=>/^Display · Mean Wind: 2 decimals, lower is better, hidden by default$/.test(x)),JSON.stringify(g));
+   await page.click('.fy[data-f="elev"] button');await page.selectOption('#medit [name=as]','');await page.click('#msave');
+   ok('manage edit: setting it back leaves no change',await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length)===2);
+   await page.click('.fy[data-f="id"] button');const kt=await page.locator('#medit [name=type] option').allInnerTexts();await page.click('#msave');
+   ok('manage edit: the key field\'s type can change to another text or number type; saving without a change adds none',kt.join()==='string,number,integer'&&await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length)===2);
+   if(axeSrc){await page.click('.fy[data-f="elev"] button');await page.addScriptTag({content:axeSrc});const v=await page.evaluate(async()=>(await /** @type {any} */ (window).axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag22aa']})).violations.map((/** @type {any} */ x)=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target}`));ok('manage edit: accessibility of the field form',!v.length,v.join('; '));await page.keyboard.press('Escape')}
+   await page.click('#mdiscard')}
   // #204: the preview, and adding fields, deprecated values and sources
   {const pr2='.ev[data-src="network-a"][data-p="x-priority"] input',result=()=>page.evaluate(()=>/** @type {any} */ (window).hdtPreviewResult()),J=JSON.stringify;
    ok('manage preview: shown while editing',await page.locator('#preview').isVisible());
@@ -351,35 +368,30 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
    await page.evaluate(()=>localStorage.clear());fs.rmSync(fd,{recursive:true})}
   fs.mkdirSync(path.join(path.dirname(file),'m'),{recursive:true});
   const cli=cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),path.join(dir,'datapackage.json'),path.join(path.dirname(file),'cli.html'),'--manage',path.join(path.dirname(file),'m','cli-manage.html')]).toString();
-  ok('merge.js --manage writes the page and links the table to it',/wrote .*cli-manage\.html/.test(cli)&&/<nav class="hlinks"[^>]*><a href="m\/cli-manage\.html" title="[^"]+">Data management<\/a>/.test(fs.readFileSync(path.join(path.dirname(file),'cli.html'),'utf8'))&&/href="\.\.\/cli\.html"/.test(fs.readFileSync(path.join(path.dirname(file),'m','cli-manage.html'),'utf8')))
-  // there and back: a count opens the viewer on those values; a column's settings open its row on the management page
+  ok('merge.js --manage writes the page and links the table to it',/wrote .*cli-manage\.html/.test(cli)&&/<nav class="hlinks"[^>]*><a href="m\/cli-manage\.html" title="[^"]+">Data<\/a>/.test(fs.readFileSync(path.join(path.dirname(file),'cli.html'),'utf8'))&&/href="\.\.\/cli\.html"/.test(fs.readFileSync(path.join(path.dirname(file),'m','cli-manage.html'),'utf8')))
+  // there and back: a count opens the table's Data window on those values; its settings and flow links open this page in the window
   const at=url.pathToFileURL(path.join(path.dirname(file),'cli.html')).href;
   await page.goto(url.pathToFileURL(path.join(path.dirname(file),'m','cli-manage.html')).href);
   await page.click('#t-byfield a');await page.waitForSelector('#pvd[open]');
   ok('manage → table: the viewer opens on the column\'s differing values, the first traced',await page.inputValue('#pvcol')==='elev'&&await page.inputValue('#pvkind')==='differ'&&await page.locator('.pvi').count()===1&&/1,219/.test(await page.locator('#pvtrace').innerText())&&!page.url().includes('#provenance='),page.url());
-  await page.click('#pvtrace .pvf a.pvset >> nth=0');await page.waitForSelector('#field-elev');
-  ok('table → manage: Column settings lands on the field\'s mapping row, which links its rules',page.url().endsWith('m/cli-manage.html#field-elev')&&await page.locator('#field-elev:target').count()===1&&await page.locator('#field-elev a[href="#rule-elev"]').count()===1&&await page.locator('#rule-elev').count()===1,page.url());
-  await page.goto('about:blank');await page.goto(at);await page.click('#pvbtn');await page.click('#pvd a.pvset[href$="#flow-elev"]');await page.waitForSelector('#flowcol');
-  ok('viewer → a column\'s flow on the management page',page.url().endsWith('m/cli-manage.html#flow-elev')&&await page.inputValue('#flowcol')==='elev',page.url());
-  // the other links: source settings and rules from the viewer; matched, mapping and deprecated counts from the management page
+  const win=page.frameLocator('#pvframe iframe'),mhref=/** @type {string} */ (await page.getAttribute('#pvtrace .pvf a.pvset >> nth=0','href'));
+  await page.click('#pvtrace .pvf a.pvset >> nth=0');await win.locator('#field-elev.target').waitFor();
+  ok('table → manage: Column settings opens the field\'s mapping row in the window; its address works on its own too',mhref==='m/cli-manage.html#field-elev'&&await win.locator('#field-elev a[href="#rule-elev"]').count()===1&&page.url().startsWith(at),mhref);
   const mpg=url.pathToFileURL(path.join(path.dirname(file),'m','cli-manage.html')).href;
-  await page.goto('about:blank');await page.goto(at);await page.click('#pvbtn');
-  await page.locator('#pvd .pvt').first().locator('a.pvset').first().click();await page.waitForSelector('#source-network-a:target');
-  ok('viewer → a source\'s row on the management page',page.url().endsWith('#source-network-a'),page.url());
+  await page.goto('about:blank');await page.goto(mpg+'#flow-elev');ok('manage page on its own: whole, and #flow-<name> opens the column',await page.inputValue('#flowcol')==='elev'&&await page.isVisible('#sources')&&await page.isVisible('#problems')&&await page.isVisible('h1'));
+  // the other links: matched, mapping and deprecated counts from the management page
   for(const[sel,col,src,kind,n]of /** @type {[string,string,string,string,number][]} */ ([['#source-network-b a.pv','','network-b','',0],['#field-elev [data-src="network-b"] a.pv','elev','network-b','',0],['#field-temp a.pv >> nth=0','temp','','',0],['#t-deprecated a.pv','temp','network-b','deprecated',1]])){
    await page.goto('about:blank');await page.goto(mpg);await page.click(sel);await page.waitForSelector('#pvd[open]');
    const got=[await page.inputValue('#pvcol'),await page.inputValue('#pvsrc'),await page.inputValue('#pvkind'),await page.locator('.pvi').count()];
    ok(`management page → viewer: ${sel}`,got[0]===col&&got[1]===src&&got[2]===kind&&(n?got[3]===n:Number(got[3])>0),JSON.stringify(got))}
   await page.goto('about:blank');await page.goto(at);await page.click('#t tbody tr[data-k="ST-001"] td:nth-child(2)');await page.click('#detail [data-a="pv"]');
   ok('row details → Trace values lists that row',(await page.locator('.pvi').allInnerTexts()).every((/** @type {string} */ x)=>x.startsWith('ST-001'))&&await page.locator('.pvi').count()>1);
-  await page.click('#pvtrace .pvdn a');await page.waitForSelector('#rules:target');
-  ok('viewer → the merge rules',page.url().endsWith('#rules'),page.url());
-  await page.goto('about:blank');await page.goto(at);await page.click('#pvbtn');
-  ok('overview: every column links to its settings and its flow',await page.locator('#pvd .pvt >> nth=1').locator('a.pvset').count()===2*await page.locator('#pvd .pvt >> nth=1').locator('tbody tr').count());
+  await page.click('#pvtrace .pvdn a');await win.locator('#t-rules').waitFor();
+  ok('a trace → the merge rules, on Sources',await page.getAttribute('#pvd [data-tab="sources"]','aria-pressed')==='true');
   await page.goto('about:blank');await page.goto(at+'#provenance=%7Bbad');await page.waitForSelector('#t tbody tr');ok('a bad #provenance= address is ignored',!await page.evaluate(()=>/** @type {any} */ (document.getElementById('pvd')).open)&&!errors.length,errors.join('; '));
   await page.goto('about:blank');await page.goto(at);
   const hb=await page.locator('header .hlinks a').boundingBox();
-  ok('the Data management button sits in the header beside the title',hb&&hb.y<80&&await page.locator('header .hlinks a').innerText()==='Data management',JSON.stringify(hb))}
+  ok('the Data button sits in the header beside the title',hb&&hb.y<80&&await page.locator('header .hlinks a').innerText()==='Data',JSON.stringify(hb))}
  await browser.close();
  console.log(fails?fails+' FAILED':'ALL PASSED');process.exit(fails?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});

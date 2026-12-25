@@ -14,7 +14,8 @@ Each entry of `cols` is `{k, l, ...flags}`. `node packages/table/build.js --init
 
 ## Numbers
 - `n` number; `int` whole number; `dec` decimals (default 1).
-- `group: false` whole numbers without a thousands separator (years, ids).
+- `group: false` whole numbers without a thousands separator (years).
+- `id: true` a number that names something (an id, a part number): no thousands separator, no average or range in the summary row (it counts the distinct values), no best value in Compare and no heat tint.
 - `money`: `1` for "$1,234"; an ISO 4217 code such as `"EUR"` for that currency in the table's locale ("€1,234", "1.234 €"); or a unit string shown after the number, e.g. `"CR"` for "51,750 CR".
 - `heat` tint scale max (`heat: 10` or `heat: 1000`): cells are tinted by value band. No bars in cells.
 

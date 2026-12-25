@@ -338,7 +338,7 @@ function toSpec(pkg,T,X,asOf){
     meta:{asOf,sources:Object.fromEntries(src.map((/** @type {Obj} */ s)=>[s.title||s.name,s['x-retrieved']])),sourceIds:Object.fromEntries(src.map((/** @type {Obj} */ s)=>[s.name,s.title||s.name])),
       sourceInfo:Object.fromEntries(src.map((/** @type {Obj} */ s)=>[s.name,sourceInfo(s)]))}};
 }
-// What the page's provenance viewer says about a source beyond its name and date: its address and how it was fetched (x-fetch).
+// What the table's Data window says about a source beyond its name and date: its address and how it was fetched (x-fetch).
 // A crawl can have hundreds of endpoints, so the page gets the first three and their number; PROV-O has them all.
 /** @param {Obj} s @returns {Obj} */
 function sourceInfo(s){

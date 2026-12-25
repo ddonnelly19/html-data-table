@@ -138,7 +138,7 @@ flowchart LR
 - **Fully static (the default):** leave `config.source` out. Everything the page shows is in the file.
 - **From the cache, offline:** `fetch.js --offline` builds each snapshot from `.cache/` with no network, then `merge.js` writes the page from the snapshots.
 - **With run-time data:** set `config.source` and the page also fetches when it opens. The embedded rows are still there as the snapshot shown if the fetch fails, so the file never opens empty. Fetched rows carry `claims` like merged rows (one preferred statement per shown value: source = the feed host or `config.source.name`, the record id, the source field pointer, the original text and the fetch date), so the details panel, compare view, Source values view and JSON export show where each value came from. After a failed fetch the saved rows get statements whose source is "Saved copy in this page", dated with the page's `asOf`. A fetched row replaces the saved one; the two never compete under survivorship, and the page writes no PROV-O (that stays a `merge.js --prov` output).
-- **Data management page:** `--manage manage.html` writes a second self-contained file, linked both ways with the table page. It is a read-only report: to change a source, edit its resource in `datapackage.json` and rebuild.
+- **Data management page:** `--manage manage.html` writes a second self-contained file, which the table page shows in its Data window. Edits made there change a copy of the package in the browser: download it over `datapackage.json` and rebuild.
 
 ## In the browser
 

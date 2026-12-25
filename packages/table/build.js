@@ -41,7 +41,9 @@ function columnar(rows){
     return v});
   return{n:rows.length,k:keys,c};
 }
-function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__dirname,'template.html'),/** @type {{scripts?:string[]}} */ opts={}){
+// manage (build option): the data management page (packages/multisource/manage.js) as HTML, kept inside this page for its Data window, so
+// one file holds both. A link to #manage opens the window; one is added when the spec has none.
+function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__dirname,'template.html'),/** @type {{scripts?:string[],manage?:string}} */ opts={}){
   const v=require('./validate.js').validate(spec,rows);
   const src=spec.config&&spec.config.source;
   if(src&&src.transform&&!(opts.scripts||[]).some(t=>t.includes(src.transform)))console.warn(`warning: config.source.transform "${src.transform}" is not in any --script; the page will fall back to its saved rows`);
@@ -70,15 +72,18 @@ function build(/** @type {any} */ spec,/** @type {any} */ rows,tpl=path.join(__d
   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZoneName:'short'}).formatToParts(at).map(p=>[p.type,p.value]));
   const when=`${parts.year}-${parts.month}-${parts.day} ${parts.hour==='24'?'00':parts.hour}:${parts.minute} ${parts.timeZoneName}`;
   const ver=require('./package.json').version;
+  const links=[...(spec.links||[]),...(opts.manage&&!(spec.links||[]).some((/** @type {any} */ l)=>l.href==='#manage')?[{href:'#manage',text:'Data',tip:'Sources, how each column is made, where values came from, and problems'}]:[])];
   /** @type {Record<string,any>} */
   const sub={__BUILT__:`<div class="built" id="built">Built with html-data-table ${esc(ver)} · generated <time datetime="${at.toISOString()}">${esc(when)}</time></div>`,__CONFIG__:json(spec.config),__COLS__:json(cols),__META__:json(meta),__DATA__:json(columnar(rows)),
     __TITLE__:esc(spec.title),__SUBTITLE__:(spec.subtitle||'').replaceAll('{count}',()=>src?`<span class="hdt-count">${rows.length}</span>`:String(rows.length)),__NOTES__:spec.notes||'',
-    __LINKS__:(spec.links||[]).length?`<nav class="hlinks" aria-label="Related pages">${spec.links.map((/** @type {any} */ l)=>`<a href="${esc(l.href)}"${l.tip?` title="${esc(l.tip)}"`:''}${l.newTab?' target="_blank" rel="noopener"':''}>${esc(l.text)}</a>`).join('')}</nav>`:''};
+    __LINKS__:links.length?`<nav class="hlinks" aria-label="Related pages">${links.map((/** @type {any} */ l)=>`<a href="${esc(l.href)}"${l.tip?` title="${esc(l.tip)}"`:''}${l.newTab?' target="_blank" rel="noopener"':''}>${esc(l.text)}</a>`).join('')}</nav>`:''};
   let s=fs.readFileSync(tpl,'utf8').replace(/\r\n/g,'\n');
   if(spec.config.source)s=withLoader(s,{source:spec.config.source,cols,idCols:ids,keyCol:spec.config.keyCol,snapshot:rows.length},opts.scripts);
   for(const k in sub)if(!s.includes(k)&&(k!=='__LINKS__'||sub[k])&&k!=='__BUILT__')die('template is missing '+k);  // __LINKS__ and __BUILT__ are optional for older templates
   // One pass over the template, so placeholder text or "$" inside a value is left alone.
-  return s.replace(new RegExp(Object.keys(sub).join('|'),'g'),k=>sub[k]);
+  s=s.replace(new RegExp(Object.keys(sub).join('|'),'g'),k=>sub[k]);
+  if(opts.manage){const at=s.lastIndexOf('<dialog id="pvd"');if(at<0)die('template: the Data window was not found');s=s.slice(0,at)+'<script type="application/json" id="hdt-manage">'+json(opts.manage)+'</script>\n'+s.slice(at)}
+  return s;
 }
 module.exports={build,columnar};
 

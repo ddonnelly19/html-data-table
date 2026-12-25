@@ -57,6 +57,10 @@ ok('only the template closes the script',html.split('</script>').length===2);
  const cells=await page.locator('#t tbody tr:first-child td').allInnerTexts();
  ok('group:false shows whole numbers without a separator',cells.includes('2016')&&!cells.includes('2,016')&&cells.includes('12,345'),cells.join(' | '));
  await page.click('#t tbody tr:first-child td:first-child');
+ // id: a number that names something
+ {const f3=path.join(path.dirname(file),'id.html'),p3=await browser.newPage();fs.writeFileSync(f3,build({title:'Ids',notes:'',config:{key:'ids',idCols:['no']},cols:[{k:'no',l:'No',n:1,int:1,id:true},{k:'n',l:'Count',n:1,int:1}]},[{no:2016,n:12345},{no:4354,n:9},{no:4355,n:7}]));
+  await p3.goto('file://'+f3);const c3=await p3.evaluate(()=>{return[[...document.querySelectorAll('#t tbody td')].map((/** @type {any} */ x)=>x.innerText.trim()).join('|'),!!document.querySelector('#t tfoot select[data-k="no"]'),!!document.querySelector('#t tfoot select[data-k="n"]')]});
+  ok('id: no separator, and no average in the summary',/2016/.test(String(c3[0]))&&!/2,016|4,354/.test(String(c3[0]))&&!c3[1]&&c3[2]===true,JSON.stringify(c3));await p3.close()}
  ok('group:false in the details panel',(await page.locator('#detail').innerText()).includes('2016'));
  // presets (deprecated) are read as tags: a picker tag of the same name, merged with column tags; toggles may name a preset or a tag
  const f3=path.join(path.dirname(file),'presets.html');

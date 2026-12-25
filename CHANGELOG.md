@@ -2,6 +2,22 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.27.0 (2026-12-25)
+
+### Changed
+- The data management page and the provenance viewer are one **Data** window in the table, with tabs **Sources**, **Columns**, **Values** and **Problems**, and **Edit settings** across them. The button beside the title, **Explore data** and `p` all open it, and links between settings, flows and values stay in it.
+- The window loads `manage.html` when it is first needed. That file still works on its own and is still where the settings live; if it cannot be loaded, Sources and Columns show the counts from the table's own statements.
+- `merge.js` names the button **Data** (it was Data management).
+
+### Added
+- `build(spec, rows, undefined, {manage: html})` keeps the data management page inside the table page, so one file holds both. `#manage` and `#manage/<id>` in the address open it. Pages that embed it with their own script keep working as before.
+- **Edit settings** changes how a field is shown: as a number, an ID, a year or a currency, its decimals, summary figure and best value, hidden by default, or wrapped. **Edit field** in the field mapping opens the form, which also has the type; the key field's type can be changed too.
+- `id: true` for a column whose numbers name something: no thousands separator, average, range, best value or heat tint.
+- The data management page shows how many values each source gave and how many are shown, per source and per column.
+
+### Fixed
+- Column flow and conflict lists write years and ids without a thousands separator (`group: false`), as the table does.
+
 ## 1.26.0 (2026-12-25)
 
 ### Added
