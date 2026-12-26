@@ -9,6 +9,9 @@ When the template or skill changes in a release, raise the version in `package.j
 - A pointer that no record of the source has gives a warning in the form, with the closest field, and a mark in the field mapping. It can still be saved.
 - The merge report has `fields` for each source: every field its records have, with the count, first sample and type.
 
+### Fixed
+- The self-test passes on a table whose first columns include a picture: it searched for the picture's address and clicked the picture to open the row (#213).
+
 ## 1.28.0 (2026-12-26)
 
 ### Added

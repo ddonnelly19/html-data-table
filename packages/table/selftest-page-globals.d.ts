@@ -2,6 +2,7 @@
 // page.evaluate callbacks, which run in the browser; Node never sees these names.
 declare var DATA: any[];
 declare var TYPE_WAIT: number;
+declare var STATUS: string | undefined;
 declare var COLS: any[];
 declare var SPEC_TAGS: Record<string, string[]>;
 declare var TOGGLES: any[];
