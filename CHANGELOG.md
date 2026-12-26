@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.28.1 (2026-12-26)
+
+### Fixed
+- A list cell's "+N more" in a selected row now has enough contrast in the light theme (it was the muted text color on the row's accent tint, under 4.5:1).
+
 ## 1.28.0 (2026-12-26)
 
 ### Added
