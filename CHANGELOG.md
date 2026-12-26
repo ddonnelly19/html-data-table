@@ -12,6 +12,11 @@ When the template or skill changes in a release, raise the version in `package.j
 ### Fixed
 - The self-test passes on a table whose first columns include a picture: it searched for the picture's address and clicked the picture to open the row (#213).
 
+## 1.28.1 (2026-12-26)
+
+### Fixed
+- A list cell's "+N more" in a selected row now has enough contrast in the light theme (it was the muted text color on the row's accent tint, under 4.5:1).
+
 ## 1.28.0 (2026-12-26)
 
 ### Added
