@@ -83,7 +83,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  // Typing in the search box or a column filter waits TYPE_WAIT ms on big tables (150 over 2,000 rows); let it pass before checking
  const typeWait=await p.evaluate(()=>TYPE_WAIT+100);const settle=()=>p.waitForTimeout(typeWait);
  // search filter
- const term=await p.evaluate(()=>{const c=COLS.find(c=>!c.n&&!c.src);return String(DATA.find(d=>d[c.k]&&d[c.k]!=="—")[c.k]).slice(0,6)});
+ const term=await p.evaluate(()=>{const c=COLS.find(c=>!c.n&&!c.src&&!c.img);return String(DATA.find(d=>d[c.k]&&d[c.k]!=="—")[c.k]).slice(0,6)});
  await p.fill('#q',term);await settle();const nf=await p.evaluate(()=>document.querySelectorAll('#t tbody tr').length);ok('search filters',nf>0&&nf<=n.total,`"${term}" -> ${nf}`);
  // sort by first number column
  const ni=await p.evaluate(()=>COLS.findIndex(c=>c.n&&!hidden.has(c.k)));
@@ -247,7 +247,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  await m2.close();
  await p.evaluate(()=>localStorage.clear());await p.reload();
  // details panel
- await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);
+ await p.click('#t tbody tr:first-child td:not(:first-child):not(.im)');await p.waitForTimeout(250);
  ok('details panel',await p.evaluate(()=>detail.classList.contains('open')&&detail.querySelectorAll('.dtab tr').length===COLS.length));
  await p.keyboard.press('ArrowDown');ok('details steps',await p.evaluate(()=>/^2 of/.test(detail.querySelector('.dnav span').textContent)));
  if(shots)await p.screenshot({path:path.join(shots,'details.png')});
@@ -409,7 +409,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
   const exp=/** @type {Record<string,number>} */ ({'-200--100':4,'-200..-100':4,'..-150':3,'>-70':4,'-100-0':1});
   ok('number filters: negative ranges and unreadable text (#178)',Object.entries(exp).every(([e,n])=>res[e][0]===n&&!res[e][1])&&res.abc[0]===9&&res.abc[1]&&res.abc[2],JSON.stringify(res))}}
  // #177: a text cell that starts with = + - @ is written with a leading ' so a spreadsheet does not run it; numbers keep their minus sign
- {const k0=await p.evaluate(()=>{const c=COLS.find(c=>!c.n&&!c.src&&!c.img&&!c.list&&!ID.includes(c.k)&&!hidden.has(c.k));const d=window._shown[0];window._csvX=[d,c.k,d[c.k]];d[c.k]='=HYPERLINK("http://x.invalid","y")';render();return c.l});
+ {const k0=await p.evaluate(()=>{const c=COLS.find(c=>!c.n&&!c.src&&!c.img&&!c.list&&c.k!==STATUS&&!ID.includes(c.k)&&!hidden.has(c.k));const d=window._shown[0];window._csvX=[d,c.k,d[c.k]];d[c.k]='=HYPERLINK("http://x.invalid","y")';render();return c.l});
   await p.click('#exp summary');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#csv')]);const txt=require('fs').readFileSync(/** @type {string} */ (await dl.path()),'utf8');
   await p.evaluate(()=>{const [d,k,v]=window._csvX;d[k]=v;render()});
   ok('CSV export: formula-like text gets a leading quote',txt.includes(`"'=HYPERLINK(""http://x.invalid"",""y"")"`)&&!/,=HYPERLINK/.test(txt),k0)}
@@ -447,7 +447,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  {const u=p.url().split('#')[0].split('?')[0];const nb=await ctx.newPage();const nbErr=/** @type {string[]} */([]);nb.on('pageerror',e=>nbErr.push(e.message));
   await nb.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError')}})});await nb.goto(u);await nb.waitForTimeout(150);
   const r=await nb.evaluate(()=>({rows:document.querySelectorAll('#t tbody tr').length,note:!(/** @type {any} */(document.getElementById('vnostore'))).hidden}));
-  await nb.click('#t thead tr.h th:nth-child(2)');const sorted=await nb.evaluate(()=>sortL.length===1);
+  await nb.click('#t thead tr.h th[tabindex="0"] >> nth=1');const sorted=await nb.evaluate(()=>sortL.length===1);
   ok('storage blocked: rows show, sorting works, Views says settings are not kept',r.rows>0&&r.note&&sorted&&!nbErr.length,JSON.stringify(r)+' '+nbErr.join(' | '));await nb.close()}
  // #175: a stored setting that is not valid JSON, or a view link with fields of the wrong type, falls back to the default instead of blanking the page
  {const u=p.url().split('#')[0].split('?')[0];const bad=/** @type {[string,string|null,string][]} */([['hidden','{bad',''],['order','{bad',''],['views','{"x":1}',''],['freeze','"x"',''],
@@ -462,7 +462,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
  if(!axeSrc)console.log('SKIP accessibility audit (npm i -D axe-core)');
  else{const audit=async(/** @type {string} */ name)=>{await p.addScriptTag({content:axeSrc});const v=await p.evaluate(async()=>(await axe.run(document,{runOnly:['wcag2a','wcag2aa']})).violations.map((/** @type {any} */ x)=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target.join(' ')}`));ok('accessibility '+name,v.length===0,v.slice(0,3).join(' | '))};
   for(const scheme of /** @type {('light'|'dark')[]} */(['light','dark'])){await p.emulateMedia({colorScheme:scheme});
-   await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);await audit(scheme+': table + details');await p.keyboard.press('Escape');
+   await p.click('#t tbody tr:first-child td:not(:first-child):not(.im)');await p.waitForTimeout(250);await audit(scheme+': table + details');await p.keyboard.press('Escape');
    for(const i of [1,2])await p.click(`#t tbody tr:nth-child(${i}) .cmpb`);await p.click('#cmpgo');await audit(scheme+': compare');await p.keyboard.press('Escape');await p.click('#cmpclr');
    await p.click('#colpick summary');await audit(scheme+': columns');
    // an active column tag tints its button: its column count must stay readable
@@ -474,7 +474,7 @@ const toPdf=async(p,o)=>{if(ENGINE==='chromium')return p.pdf(o);await p.evaluate
    const bg=await p.evaluate(()=>getComputedStyle(document.body).backgroundColor);
    ok(`forced ${th} on a ${sys} system: the page really is ${th}`,bg===(th==='dark'?'rgb(20, 20, 24)':'rgb(247, 247, 248)'),bg);
    const name=`forced ${th} on ${sys}`;
-   await p.click('#t tbody tr:first-child td:nth-child(2)');await p.waitForTimeout(250);await audit(name+': table + details');await p.keyboard.press('Escape');
+   await p.click('#t tbody tr:first-child td:not(:first-child):not(.im)');await p.waitForTimeout(250);await audit(name+': table + details');await p.keyboard.press('Escape');
    for(const i of [1,2])await p.click(`#t tbody tr:nth-child(${i}) .cmpb`);await p.click('#cmpgo');await audit(name+': compare');await p.keyboard.press('Escape');await p.click('#cmpclr');
    await p.click('#colpick summary');await audit(name+': columns');await p.keyboard.press('Escape');
    await p.evaluate(()=>{document.getElementById('disp').open=true});await audit(name+': display menu');await p.evaluate(()=>{document.getElementById('disp').open=false})}
