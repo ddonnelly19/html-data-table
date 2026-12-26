@@ -30,7 +30,7 @@ function preview(/** @type {any} */ result,/** @type {number} */ total,/** @type
   return safe(`window.HDT_PREVIEW=${json({data:s.data,lookups:result.lookups,rows:s.rows,total,feeds,schema})};
 (function(){const M={fs:{},path:{},'./feed-sources.js':{resolveFeeds:pkg=>({pkg,data:{}})}};
 const __hdtModule=(name,f)=>{const module={exports:{}};f(module,module.exports,n=>M[n]);M[name]=module.exports};
-${mod('../feed/mapping.js','../feed/mapping.js')}M['./constraints.js']=window.hdtRules;${mod('./merge.js','merge.js')}window.hdtMerge=M['./merge.js'].merge;window.hdtFormula=M['./merge.js'].parseFormula;window.hdtMapping=M['../feed/mapping.js']})();
+${mod('../feed/mapping.js','../feed/mapping.js')}M['./constraints.js']=window.hdtRules;${mod('./merge.js','merge.js')}window.hdtMerge=M['./merge.js'].merge;window.hdtSourceFields=M['./merge.js'].sourceFields;window.hdtFormula=M['./merge.js'].parseFormula;window.hdtMapping=M['../feed/mapping.js']})();
 ${read('manage-preview.js')}`)+'\n';
 }
 
@@ -78,6 +78,13 @@ function editable(/** @type {any} */ pkg,/** @type {any} */ result){
     const f=result.package.resources.find((/** @type {any} */ x)=>x.name===r.name);if(f&&f['x-map'])r['x-map']={...f['x-map'],...r['x-map']}}
   return out;
 }
+
+// the fields of each source for the Map form (manage-fields.js), at most MAX_FIELDS each; no sample values when records are to stay out of the page
+const MAX_FIELDS=1000;
+function sourceFields(/** @type {any[]} */ src,/** @type {any} */ report,/** @type {boolean} */ samples){
+  return Object.fromEntries(src.filter(s=>report.sources[s.name]&&report.sources[s.name].fields).map(s=>{const r=report.sources[s.name];
+    return[s.name,{n:r.records,...(r.fields.length>MAX_FIELDS?{more:true}:{}),list:r.fields.slice(0,MAX_FIELDS).map((/** @type {any} */ f)=>{const{sample,...x}=f,t=String(sample);
+      return samples&&sample!=null?{...x,sample:t.length>60?t.slice(0,59)+'…':t}:x})}]}))}
 
 function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tableHref?:string,maxRows?:number,pkgFile?:string,preview?:number,previewBytes?:number}} */ opts={}){
   const{rows,report}=result,R=new Map(pkg.resources.map((/** @type {any} */ r)=>[r.name,r]));
@@ -210,13 +217,14 @@ document.getElementById('q').addEventListener('input',e=>{const q=e.target.value
 </script>
 <script>
 // Edit settings (manage-edit.js): the package as built, the units and rules it accepts
-window.HDT_EDIT=${json({pkg:editable(pkg,result),units:[...Object.keys(M.UNITS),...Object.keys(M.ALIAS||{})],rules:RULES,file:opts.pkgFile||'datapackage.json'})};
+window.HDT_EDIT=${json({pkg:editable(pkg,result),units:[...Object.keys(M.UNITS),...Object.keys(M.ALIAS||{})],rules:RULES,file:opts.pkgFile||'datapackage.json',fields:sourceFields(src,report,opts.preview!==0)})};
 window.HDT_FLOW=${json({filled,matched:Object.fromEntries(src.map((/** @type {any} */ s)=>[s.name,(report.sources[s.name]||{}).matched||0])),rows:rows.length,why:WHY,sym:Object.fromEntries([...Object.keys(M.UNITS),...Object.keys(M.ALIAS)].map(u=>[u,M.symbol(u)]))})};
 window.mapText=${safe(mapText.toString())};window.displayText=${safe(displayText.toString())};
 window.hdtRules=(function(){const module={exports:{}};
 ${safe(fs.readFileSync(path.join(__dirname,'constraints.js'),'utf8'))}
 return module.exports})();
 ${preview(result,rows.length,opts)}${safe(fs.readFileSync(path.join(__dirname,'manage-flow.js'),'utf8'))}
+${safe(fs.readFileSync(path.join(__dirname,'manage-fields.js'),'utf8'))}
 ${safe(fs.readFileSync(path.join(__dirname,'manage-edit.js'),'utf8'))}
 ${safe(fs.readFileSync(path.join(__dirname,'manage-window.js'),'utf8'))}
 </script></body></html>

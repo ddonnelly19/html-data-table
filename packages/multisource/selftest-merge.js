@@ -113,6 +113,8 @@ ok('per-field priority overrides the source priority',by['ST-001'].claims.wind[0
 ok('status: verified, disagree, single source',by['ST-002'].status==='Verified (2 sources)'&&by['ST-001'].status==='Sources disagree'&&by['ST-003'].status==='Single source'&&/Elevation/.test(by['ST-001'].note));
 ok('blank values: null for numbers, no statements',by['ST-003'].wind===null&&!by['ST-003'].claims.wind);
 ok('row sources and Last Checked',by['ST-001'].src.map((/** @type {any} */ s)=>s.id).join()==='network-a,network-b'&&by['ST-001'].chk==='2026-12-03'&&by['ST-003'].chk==='2026-12-01');
+{const F=require('./merge.js').sourceFields([{v:{a:null,b:'',o:null,l:[]}},{v:{a:1,b:'',o:{x:'y'},l:[1,2]}}],['']);
+ ok('source fields: count, first sample and type; always blank ones count 0, an object that is null is not one',JSON.stringify(F)==='[{"field":"/a","count":1,"sample":1,"type":"number"},{"field":"/b","count":0,"sample":null},{"field":"/l","count":1,"sample":"[2 items]","type":"array"},{"field":"/o/x","count":1,"sample":"y","type":"string"}]',JSON.stringify(F));}
 ok('unmapped source fields are reported, ignored ones are not',report.sources['network-a'].unmapped.map((/** @type {any} */ u)=>u.field).join()==='/owner'&&!report.sources['network-b'].unmapped.length);
 ok('spec: columns from the schema, status and sources added, source ids in meta',spec.cols.map((/** @type {any} */ c)=>c.k).join()==='id,name,status,kind,elev,temp,wind,chill,src'&&spec.cols[4].int===1&&spec.meta.sources['Network B']==='2026-12-03'&&spec.meta.sourceIds['network-b']==='Network B');
 ok('units: UCUM codes shown as symbols, a title that already has the unit is left alone',spec.cols.find((/** @type {any} */ c)=>c.k==='elev').unit==='m'&&spec.cols.find((/** @type {any} */ c)=>c.k==='temp').unit==='°C'&&spec.cols.find((/** @type {any} */ c)=>c.k==='wind').unit==='km/h'&&
@@ -317,6 +319,24 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
   cp.execFileSync(process.execPath,[path.join(__dirname,'..','..','merge.js'),ep,'--data',dp]);const er=JSON.parse(fs.readFileSync(dp,'utf8')).find((/** @type {any} */ r)=>r.id==='ST-001');fs.rmSync(ep);fs.rmSync(dp);
   ok('manage edit: kept over a reload; the downloaded package merges with the edits applied',kept===4&&dl.suggestedFilename()==='datapackage.json'&&edited.resources[0]['x-priority']===30&&er&&er.elev===1219,JSON.stringify({kept,f:dl.suggestedFilename(),elev:er&&er.elev}));
   await page.click('#mdiscard');ok('manage edit: Discard brings back the package as built',await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length===0&&!localStorage.length));
+  // #212: the Map form lists the source's fields; a pointer the source does not have is warned about
+  {const E=()=>page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().map((/** @type {any} */ c)=>c.what+': '+c.from+' -> '+c.to)),list=()=>page.locator('#medit .pf').evaluateAll(L=>L.map(x=>x.getAttribute('data-p')));
+   const open=()=>page.click('.mc[data-src="network-a"][data-f="name"] .ed'),from='#medit input[name=from]';
+   await open();const n=await list(),first=await page.innerText('#medit .pf >> nth=0'),own=await page.innerText('#medit .pf[data-p="/owner"]');
+   ok('manage fields: every field of the source, the one named like the column first, with sample, type, count and use',n[0]==='/name'&&n.includes('/owner')&&/string · \d+ of \d+ records · used by Name/.test(first.replace(/\s+/g,' '))&&/Parks/.test(own)&&!/used by/.test(own)&&await page.getAttribute('#medit .pf[data-p="/name"]','aria-pressed')==='true',JSON.stringify({n,first,own}));
+   await page.fill(from,'own');const fl=await list();await page.fill(from,'/ownr');const warn=await page.innerText('#mwarn'),close=await list();
+   ok('manage fields: typing filters; an unknown pointer warns and shows the closest',fl.join()==='/owner'&&/has no field \/ownr\. Did you mean \/owner\? You can still save it/.test(warn)&&close[0]==='/owner',JSON.stringify({fl,warn,close}));
+   await page.click('#msave');const cell=await page.innerText('.mc[data-src="network-a"][data-f="name"]');
+   ok('manage fields: it can be saved, and the mapping row says so',/has no such field/.test(cell)&&(await E()).some((/** @type {string} */ c)=>/\/name -> \/ownr/.test(c)),cell);
+   await open();await page.fill(from,'/name | ');await page.press(from,'ArrowDown');await page.keyboard.press('End');await page.keyboard.press('Home');await page.click('#medit .pf[data-p="/owner"]');
+   ok('manage fields: picking fills in the pointer being typed, after a |, and clears the warning',await page.inputValue(from)==='/name | /owner'&&await page.innerText('#mwarn')===''&&await page.evaluate(()=>/** @type {any} */ (document.activeElement).name)==='from',await page.inputValue(from));
+   await page.fill(from,'');await page.press(from,'ArrowDown');await page.keyboard.press('ArrowDown');const second=(await list())[1];await page.keyboard.press('Enter');
+   ok('manage fields: arrow keys and Enter pick a field',await page.inputValue(from)===second,await page.inputValue(from)+' '+second);
+   await page.keyboard.press('Escape');await page.click('#mdiscard');
+   const miss=await page.evaluate(()=>{const W=/** @type {any} */ (window),G=W.HDT_EDIT.fields;G.t={n:2,list:[{field:'/a/b',count:2,type:'string'},{field:'/tags',count:1,type:'array'},{field:'/empty',count:0},{field:'/s',count:2,type:'string'}]};
+    const r=W.hdtFields.missing('t',['/a/b','/a','/a/*','/*/b','/tags/0','/tags/*/x','/empty','@key','/a/c','/s/x','/none',...W.hdtFields.pointers({template:'{/s} {/gone}'})]);
+    G.t.more=true;const cut=W.hdtFields.missing('t',['/none']);delete G.t;return[r.join(),cut.length,W.hdtFields.missing('unknown',['/x']).length]});
+   ok('manage fields: objects, *, lists and empty fields are not warned about; nor is a cut or unknown list',JSON.stringify(miss)==='["/a/c,/s/x,/none,/gone",0,0]',JSON.stringify(miss))}
   // a field's type and display: the key as an ID, decimals, currency; what does not fit the type is not offered
   {await page.click('.fy[data-f="elev"] button');const seen=async()=>(await Promise.all(['#mnum','#mcur','#mdec','#mfig'].map(async s=>await page.isVisible('#medit '+s)?s:''))).filter(Boolean).join();
    const a=await seen();await page.selectOption('#medit [name=as]','id');const b=await seen();await page.selectOption('#medit [name=type]','string');const c=await seen();await page.selectOption('#medit [name=type]','integer');await page.click('#msave');
@@ -370,6 +390,8 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
    const csv=path.join(dir,'network-c.csv');fs.writeFileSync(csv,'station,elevation,temp\nST-001,1300,7\nST-009,50,9\n');
    await page.click('#editor [data-e="source"]');await page.setInputFiles('#medit [name=file]',csv);await page.waitForFunction(()=>/** @type {any} */ (document.querySelector('#medit [name=name]')).value==='network-c');
    await page.fill('#medit [name=priority]','1');await page.click('#msave');r=await result();
+   await page.click('#editor .mc[data-src="network-c"][data-f="wind"] button');const cf=await page.locator('#medit .pf').evaluateAll(L=>L.map(x=>x.getAttribute('data-p')).sort().join());await page.fill('#medit input[name=from]','/elevatoin');const cw=await page.innerText('#mwarn');await page.keyboard.press('Escape');
+   ok('manage fields: an added source lists the fields of its file',cf==='/elevation,/station,/temp'&&/no field \/elevatoin in the records kept here\. Did you mean \/elevation\?/.test(cw),cf+' '+cw);
    ok('manage edit: a source added from a file is mapped by name and previewed',J(r.added)==='["ST-009"]'&&r.cells.some((/** @type {string[]} */ c)=>c[0]==='ST-001'&&c[2]==='1200'&&c[3]==='1300'),J(r));
    if(axeSrc){await page.addScriptTag({content:axeSrc});const v=await page.evaluate(async()=>(await /** @type {any} */ (window).axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag22aa']})).violations.map((/** @type {any} */ x)=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target}`));
     ok('manage preview: accessibility with the editor and preview open',!v.length,v.join('; '))}
@@ -385,6 +407,7 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
    ok('manage edit: removing a field another formula uses says so in the preview',/chill|wind/i.test(await page.innerText('#preview [role=alert]')),await page.innerText('#preview'));
    await page.click('#mdiscard');ok('manage edit: Discard hides nothing but the changes',await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length===0&&!localStorage.length));
    ok('manage: preview 0 leaves the merge code and Add source out',!/hdtMerge|HDT_PREVIEW=/.test(manage(pkg,res,{preview:0})));
+   ok('manage: preview 0 keeps the sample values out of the field list',/"field":"\/owner","count":4,"type":"string"\}/.test(manage(pkg,res,{preview:0}))&&/"field":"\/owner","count":4,"type":"string","sample":/.test(manage(pkg,res)));
    ok('manage preview: no script errors',!errors.length,errors.join('; '))}
   // the package as written (not merge()'s copy of it) with a feed source that takes its date, key and units from the feed, and a
   // table whose first identifying column is not the join key

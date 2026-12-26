@@ -302,6 +302,7 @@ function drawMap(){drawTags();drawTypes();document.querySelectorAll('.mc').forEa
     if(ch||!el.querySelector('.orig')){if(!el.querySelector('.orig')){const o=document.createElement('div');o.className='orig';while(el.firstChild)o.appendChild(el.firstChild);el.appendChild(o)}}
     const o=/** @type {HTMLElement} */ (el.querySelector('.orig'));o.hidden=ch;el.querySelectorAll('.now,.ed').forEach(x=>x.remove());
     if(ch)el.insertAdjacentHTML('beforeend',`<div class="now">${m==null?'<span class="mute">not mapped</span>':`<code>${esc(W.mapText(m))}</code>`} <span class="tag edited">edited</span></div>`);
+    if(on||ch){const P=W.hdtFields.pointers(m);if(P.length&&W.hdtFields.missing(d.src,P).length===P.length)el.insertAdjacentHTML('beforeend',`<div class="now warn">${esc(sTitle(d.src))} has no such field</div>`)}
     if(on)el.insertAdjacentHTML('beforeend',`<button type="button" class="ed" data-a="map" aria-label="${m==null?'Map':'Edit'} ${esc(fTitle(d.f))} from ${esc(sTitle(d.src))}">${m==null?'Map':'Edit'}</button>`)})}
 function drawCells(){drawMap();
   document.querySelectorAll('.ev').forEach(el=>{const d=/** @type {any} */ (el).dataset,v=res(pkg,d.src)[d.p],was=res(ORIG,d.src)[d.p];
@@ -340,6 +341,7 @@ function openEdit(/** @type {string} */ src,/** @type {string} */ f,/** @type {H
   const val=(/** @type {any} */ x)=>x==null?'':esc(x),fld=(/** @type {string} */ n,/** @type {string} */ l,/** @type {string} */ inner,/** @type {string} */ help)=>`<label class="fl">${l}${help?` <span class="mute">${help}</span>`:''}${inner}</label>`;
   dlg.innerHTML=`<form method="dialog" novalidate><h2 id="medit-t">${esc(fTitle(f))} from ${esc(sTitle(src))}</h2>
    ${fld('from','Pointer',`<input name="from" value="${val([].concat(m.from??[]).join(' | '))}" placeholder="/field" spellcheck="false">`,'JSON Pointer into the record; several with | (the first with a value wins)')}
+   <div id="mfields"></div><div class="warn" role="status" id="mwarn"></div>
    <div class="row">${fld('unit','Unit',`<input name="unit" value="${val(m.unit)}" list="munits" placeholder="UCUM code" spellcheck="false">`,'')}${fld('scale','Scale',`<input name="scale" value="${val(m.scale)}" inputmode="decimal">`,'')}${fld('offset','Offset',`<input name="offset" value="${val(m.offset)}" inputmode="decimal">`,'')}${fld('round','Round to',`<input name="round" value="${val(m.round)}" inputmode="numeric">`,'decimals')}</div>
    <div class="row">${fld('case','Case',`<select name="case"><option value="">as given</option><option value="upper"${m.case==='upper'?' selected':''}>UPPER</option><option value="lower"${m.case==='lower'?' selected':''}>lower</option></select>`,'')}${fld('match','Match',`<input name="match" value="${val(m.match)}" placeholder="regular expression" spellcheck="false">`,'the first group is the value')}</div>
    ${fld('map','Value map',`<textarea name="map" rows="2" spellcheck="false" placeholder='{"AWS": "Automatic"}'>${m.map?esc(JSON.stringify(m.map)):''}</textarea>`,'JSON: source value → shown value')}
@@ -349,13 +351,20 @@ function openEdit(/** @type {string} */ src,/** @type {string} */ f,/** @type {H
    <p class="acts"><button value="save" id="msave">Save</button> ${m0!=null?'<button value="remove" id="mremove" formnovalidate>Remove mapping</button> ':''}<button value="cancel" formnovalidate>Cancel</button></p>
    <datalist id="munits">${[...UNITS].map(u=>`<option value="${esc(u)}">`).join('')}</datalist></form>`;
   const fm=/** @type {HTMLFormElement} */ (dlg.querySelector('form')),err=/** @type {HTMLElement} */ (dlg.querySelector('#merr'));
-  const check=()=>{const r=readForm(fm);err.innerHTML=r.errors.map(esc).join('<br>');return r};
+  const FL=W.hdtFields,warn=/** @type {HTMLElement} */ (dlg.querySelector('#mwarn'));
+  const check=()=>{const r=readForm(fm);err.innerHTML=r.errors.map(esc).join('<br>');warn.innerHTML=FL.warnings(src,sTitle(src),FL.pointers(r.m)).map(esc).join('<br>');return r};
   fm.addEventListener('input',()=>{check()});
   fm.addEventListener('submit',e=>{const sub=/** @type {any} */ (e).submitter,a=sub&&sub.value;
     if(a==='save'){const r=check();if(r.errors.length){e.preventDefault();return}setMap(src,f,r.m);save()}
     else if(a==='remove'){setMap(src,f,null);save()}});
   dlg.addEventListener('close',()=>{if(back&&back.isConnected)back.focus();else{const n=document.querySelector(`.mc[data-src="${CSS.escape(src)}"][data-f="${CSS.escape(f)}"] .ed`);if(n)/** @type {HTMLElement} */ (n).focus()}},{once:true});
+  FL.picker(dlg.querySelector('#mfields'),fm.elements.namedItem('from'),{src,title:sTitle(src),names:[f,fTitle(f)],used:usedBy(src)});if(m0!=null)check();
   dlg.showModal();/** @type {HTMLElement} */ (fm.elements.namedItem('from')).focus()}
+/** The columns that read a pointer of a source, by title. */
+function usedBy(/** @type {string} */ src){const by=/** @type {Map<string,string[]>} */ (new Map()),M=res(pkg,src)['x-map']||{};
+  const add=(/** @type {any} */ m,/** @type {string} */ t)=>{for(const p of W.hdtFields.pointers(m))by.set(p,[...(by.get(p)||[]),t])};
+  add(M.key,fTitle(KEYF));for(const k in M.fields||{})add(M.fields[k],fTitle(k));add(M.recordId,'the record id');add(M.link,'the link');
+  return(/** @type {string} */ p)=>by.get(p)||[]}
 
 const css=document.createElement('style');css.textContent=`#editor{margin:16px 0;padding:4px 14px 10px;border:1px solid var(--line);border-radius:8px}#editor h2{margin-top:8px}#editor button,#editor select,#editbtn,#changes button,#medit button,.ed button{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--head);color:var(--fg);cursor:pointer}
 #editbtn[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}#changes{margin:16px 0;padding:4px 14px 10px;border:1px solid var(--acc);border-radius:8px}#changes h2{margin-top:8px}

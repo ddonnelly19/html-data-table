@@ -2,6 +2,13 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.29.0 (2026-12-26)
+
+### Added
+- The **Map** form in **Edit settings** lists the source's fields, with a sample value, the type, how many records have a value and which columns already use the field. Fields named like the column come first, then unused ones; typing filters the list, and picking a field fills in the pointer (#212).
+- A pointer that no record of the source has gives a warning in the form, with the closest field, and a mark in the field mapping. It can still be saved.
+- The merge report has `fields` for each source: every field its records have, with the count, first sample and type.
+
 ## 1.28.0 (2026-12-26)
 
 ### Added

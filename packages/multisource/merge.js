@@ -203,11 +203,11 @@ function merge(pkg,opts={}){
   const inputs=/** @type {Record<string,{key:any, rec:{key?:any, v:any}}[]>} */ ({}),ents=/** @type {Map<string,Obj>} */ (new Map()),report=/** @type {Obj} */ ({sources:{},disagreements:{},deprecated:0,issues:{}});
   for(const n of order){
     const s=SRC[n],M=s['x-map'],ctx={lookups,missing:pkgMissing.concat(s['x-missingValues']||[])};
-    /** @type {Obj} */ const Rp=report.sources[n]={title:title(n),records:0,matched:0,unmatchedCount:0,unmatched:[],issues:{},unmapped:[]};
+    /** @type {Obj} */ const Rp=report.sources[n]={title:title(n),records:0,matched:0,unmatchedCount:0,unmatched:[],issues:{},unmapped:[],fields:[]};
     const recs=records(load(s),s['x-records']),maps=/** @type {[string,Obj][]} */ (Object.entries(M.fields||{}).map(([k,m])=>[k,norm(m)]));
     const keyMap=norm(M.key),linkMap=M.link&&norm(M.link),ridMap=M.recordId&&norm(M.recordId);
     const used=/** @type {Set<string>} */ (new Set());for(const m of[...maps.map(x=>x[1]),keyMap,linkMap,ridMap].filter(Boolean)){/** @type {string[]} */ ([]).concat(m.from||[]).forEach(p=>used.add(p));(m.template||'').replace(/\{([^}]*)\}/g,(/** @type {string} */ _,/** @type {string} */ p)=>{used.add(p);return ''})}
-    const ign=(M.ignore||[]).map(glob),leaves=/** @type {Map<string,{count:number,sample:any}>} */ (new Map()),seen=/** @type {Set<any>} */ (new Set());
+    const ign=(M.ignore||[]).map(glob),leaves=/** @type {Map<string,{count:number,sample:any,type?:string}>} */ (new Map()),seen=/** @type {Set<any>} */ (new Set());
     const issue=(/** @type {string} */ k,/** @type {string} */ why,/** @type {any} */ raw)=>{const x=Rp.issues[k+': '+why]||(Rp.issues[k+': '+why]={count:0,samples:[]});x.count++;if(x.samples.length<3)x.samples.push(raw)};
     const link=s.sources&&s.sources[0]&&s.sources[0].path||(/^https?:/.test(String(s.path))?s.path:'');
     for(const rec of recs){
@@ -238,7 +238,8 @@ function merge(pkg,opts={}){
         (e.refs[k]=e.refs[k]||[]).push({source:n,record,field:r.f,original:r.raw,v:/** @type {Obj} */ (F.get(k)).type==='array'?items(m,r.v):r.v})}
       (e.refs[K]=e.refs[K]||[]).push({source:n,record,field:km.f,original:km.raw,v:key});
     }
-    for(const[p,x]of leaves)if(!used.has(p)&&!ign.some((/** @type {RegExp} */ g)=>g.test(p))&&![...used].some(u=>u.startsWith(p+'/')))Rp.unmapped.push({field:p,count:x.count,sample:x.sample});
+    Rp.fields=listFields(leaves);
+    for(const[p,x]of leaves)if(x.count&&!used.has(p)&&!ign.some((/** @type {RegExp} */ g)=>g.test(p))&&![...used].some(u=>u.startsWith(p+'/')))Rp.unmapped.push({field:p,count:x.count,sample:x.sample});
     Rp.unmapped.sort((/** @type {Obj} */ a,/** @type {Obj} */ b)=>b.count-a.count||a.field.localeCompare(b.field));
   }
   const asOf=/** @type {string} */ (X.asOf||order.map(at).sort().pop());
@@ -325,11 +326,19 @@ function merge(pkg,opts={}){
   return{spec,rows,report,inputs,lookups,package:pkg,prov:()=>toProv(pkg,T,X,rows,run),view:toView(pkg,T,X,asOf),
     feed:(/** @type {{provenance?:string}} */ o={})=>require('./odata.js').toOData(pkg,{rows,spec},o)};
 }
-/** @param {any} o @param {string[]} p @param {Map<string,{count:number,sample:any}>} leaves @param {string[]} missing */
+/** Every field the records have, in the order met; count 0 when it is always blank (an object that is sometimes null is not a field). @param {Map<string,{count:number,sample:any,type?:string}>} leaves */
+function listFields(leaves){
+  const parents=new Set();for(const p of leaves.keys())for(let i=p.lastIndexOf('/');i>0;i=p.lastIndexOf('/',i-1))parents.add(p.slice(0,i));
+  return[...leaves].filter(([p,x])=>x.count||!parents.has(p)).map(([field,x])=>({field,count:x.count,sample:x.sample,...(x.type?{type:x.type}:{})}));
+}
+/** The same for records on their own, for a source added on the data management page. @param {{v:any}[]} recs @param {string[]} missing */
+function sourceFields(recs,missing){const leaves=new Map();for(const r of recs)walk(r.v,[],leaves,missing);return listFields(leaves)}
+/** @param {any} o @param {string[]} p @param {Map<string,{count:number,sample:any,type?:string}>} leaves @param {string[]} missing */
 function walk(o,p,leaves,missing){
   if(o&&typeof o==='object'&&!Array.isArray(o)){for(const k in o)walk(o[k],p.concat(k),leaves,missing);return}
+  const k=ptr(p);let x=leaves.get(k);if(!x)leaves.set(k,x={count:0,sample:null,...(Array.isArray(o)?{type:'array'}:{})});
   if(isBlank(o,missing)||(Array.isArray(o)&&!o.length))return;
-  const k=ptr(p),x=leaves.get(k);if(x)x.count++;else leaves.set(k,{count:1,sample:Array.isArray(o)?'['+o.length+' items]':o});
+  if(!x.count++){x.sample=Array.isArray(o)?'['+o.length+' items]':o;x.type=Array.isArray(o)?'array':typeof o}
 }
 
 // Merged resource -> build.js spec (columns from the schema fields and their x-table flags)
@@ -433,4 +442,4 @@ function toProv(pkg,T,X,rows,run){
     hdt:'https://github.com/ddonnelly19/html-data-table/ns#'},'@graph':g};
 }
 
-module.exports={merge,convert,unit,symbol,parseCSV,checkPackage,parseFormula,evalFormula,UNITS};
+module.exports={sourceFields,merge,convert,unit,symbol,parseCSV,checkPackage,parseFormula,evalFormula,UNITS};
