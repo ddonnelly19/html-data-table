@@ -42,11 +42,19 @@
      "properties": {"subtitle": {"type": "string"}, "notes": {"type": "string"}, "config": {"type": "object"}, "srcTags": {"type": "array"}}},
     "schema": {"type": "object", "properties": {"fields": {"type": "array", "items": {"type": "object", "properties": {
      "unit": {"type": "string", "description": "UCUM code, e.g. kg, [lb_av], km/h, Cel"},
+     "constraints": {"$ref": "#/$defs/constraints"},
      "x-formula": {"type": "string", "description": "Computed after the merge from earlier fields: numbers, {field}, + - * / ^, ( ), min, max, round(x, d), abs, sqrt"},
      "x-table": {"type": "object", "description": "Column flags for build.js; column: false leaves the field out of the table"}}}}}}
    }}}
  },
  "$defs": {
+  "constraints": {"type": "object", "description": "Value rules of a merged field, as in Frictionless Table Schema: values that break one are reported and still used. Limits are in the field's unit", "properties": {
+   "required": {"type": "boolean"}, "unique": {"type": "boolean"},
+   "minimum": {"type": ["number", "string"]}, "maximum": {"type": ["number", "string"]},
+   "exclusiveMinimum": {"type": ["number", "string"]}, "exclusiveMaximum": {"type": ["number", "string"]},
+   "minLength": {"type": "integer", "minimum": 0}, "maxLength": {"type": "integer", "minimum": 0},
+   "pattern": {"type": "string", "description": "Regular expression for the whole value"},
+   "enum": {"type": "array", "minItems": 1}}},
   "pointer": {"type": "string", "pattern": "^(/.*|@key|)$"},
   "mapping": {"oneOf": [
    {"$ref": "#/$defs/pointer"},

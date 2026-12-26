@@ -52,11 +52,11 @@
    "path": "stations.json",
    "schema": {
     "fields": [
-     {"name": "id", "title": "Station", "type": "string"},
-     {"name": "name", "title": "Name", "type": "string"},
+     {"name": "id", "title": "Station", "type": "string", "constraints": {"pattern": "ST-[0-9]{3}"}},
+     {"name": "name", "title": "Name", "type": "string", "constraints": {"required": true}},
      {"name": "kind", "title": "Kind", "type": "string", "x-table": {"sel": 1, "tags": ["Site"]}},
-     {"name": "elev", "title": "Elevation", "type": "integer", "unit": "m", "x-table": {"tags": ["Site"]}},
-     {"name": "temp", "title": "Mean Temperature", "type": "number", "unit": "Cel", "x-table": {"dec": 1, "tags": ["Weather"]}},
+     {"name": "elev", "title": "Elevation", "type": "integer", "unit": "m", "constraints": {"minimum": -430, "maximum": 8850}, "x-table": {"tags": ["Site"]}},
+     {"name": "temp", "title": "Mean Temperature", "type": "number", "unit": "Cel", "constraints": {"minimum": -60, "maximum": 60}, "x-table": {"dec": 1, "tags": ["Weather"]}},
      {"name": "wind", "title": "Mean Wind", "type": "number", "unit": "km/h", "x-table": {"dec": 1, "tags": ["Weather"]}},
      {"name": "chill", "title": "Wind Chill", "type": "number", "unit": "Cel", "x-table": {"dec": 1, "tags": ["Weather"]},
       "description": "Environment Canada wind chill index from the mean temperature and wind",

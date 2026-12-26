@@ -41,9 +41,9 @@ function compare(/** @type {any} */ a,/** @type {any} */ b,/** @type {any} */ pk
     for(const n of names){const was=text(n,x[n]),now=text(n,y[n]);if(was!==now)cells.push([k,title(n),was,now])}}
   const sum=(/** @type {any} */ r)=>({
     disagreements:Object.values(r.report.disagreements).reduce((/** @type {number} */ s,/** @type {any} */ n)=>s+n,0),
-    problems:Object.values(r.report.sources).reduce((/** @type {number} */ s,/** @type {any} */ x)=>s+Object.values(x.issues).reduce((/** @type {number} */ t,/** @type {any} */ i)=>t+i.count,0),0),
+    problems:[...Object.values(r.report.sources),r.report].reduce((/** @type {number} */ s,/** @type {any} */ x)=>s+Object.values(x.issues).reduce((/** @type {number} */ t,/** @type {any} */ i)=>t+i.count,0),0),
     unmatched:Object.values(r.report.sources).reduce((/** @type {number} */ s,/** @type {any} */ x)=>s+x.unmatchedCount,0)});
-  const issues=Object.values(b.report.sources).flatMap((/** @type {any} */ s)=>Object.entries(s.issues).map(([k,i])=>`${s.title}: ${k} (${/** @type {any} */ (i).count}×)`));
+  const issues=[...Object.values(b.report.sources),{title:'Merged table',issues:b.report.issues}].flatMap((/** @type {any} */ s)=>Object.entries(s.issues).map(([k,i])=>`${s.title}: ${k} (${/** @type {any} */ (i).count}×)`));
   return{cells,added,gone,was:sum(a),now:sum(b),rows:[a.rows.length,b.rows.length],issues};
 }
 

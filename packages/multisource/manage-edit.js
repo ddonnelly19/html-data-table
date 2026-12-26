@@ -84,12 +84,13 @@ function changes(){const out=[],J=(/** @type {any} */ x)=>JSON.stringify(x);
     if(J(a.rules)!==J(b.rules))out.push({what:`Rules · ${who}`,from:(a.rules||[]).join(' → ')||'default',to:(b.rules||[]).join(' → ')||'default'});
     if(J(a.maxAgeDays)!==J(b.maxAgeDays))out.push({what:`Rules · ${who} · stale after (days)`,from:a.maxAgeDays??'—',to:b.maxAgeDays??'—'})}
   const F=new Set([...fieldsOf(ORIG),...fieldsOf(pkg)].map(f=>f.name));
-  const bare=(/** @type {any} */ f)=>{if(!f)return f;const{'x-table':x,...rest}=f,y={...x};for(const k of ['tags',...SHOWN])delete y[k];return Object.keys(y).length?{...rest,'x-table':y}:rest};
+  const bare=(/** @type {any} */ f)=>{if(!f)return f;const{'x-table':x,constraints,...rest}=f,y={...x};for(const k of ['tags',...SHOWN])delete y[k];return Object.keys(y).length?{...rest,'x-table':y}:rest};
   for(const n of F){const a=fieldsOf(ORIG).find(f=>f.name===n),b=fieldsOf(pkg).find(f=>f.name===n),ta=tagsIn(a),tb=tagsIn(b);
     if(b&&J(ta)!==J(tb))out.push({what:`Tags · ${fTitle(n)}`,from:ta.join(', ')||'none',to:tb.join(', ')||'none'});
     if(a&&b&&W.displayText(a)!==W.displayText(b)&&SHOWN.some(k=>J((a['x-table']||{})[k])!==J((b['x-table']||{})[k])))out.push({what:`Display · ${fTitle(n)}`,from:W.displayText(a)||'default',to:W.displayText(b)||'default'});
+    if(a&&b&&J(a.constraints)!==J(b.constraints))out.push({what:`Value rules · ${fTitle(n)}`,from:W.hdtRules.text(a)||'none',to:W.hdtRules.text(b)||'none'});
     if(J(bare(a))===J(bare(b)))continue;
-    const d=(/** @type {any} */ f)=>f?[f.title||f.name,f.type||'string',f.unit,f['x-formula']!=null&&'= '+f['x-formula']].filter(Boolean).join(' · '):'—';
+    const d=(/** @type {any} */ f)=>f?[f.title||f.name,f.type||'string',f.unit,f['x-formula']!=null&&'= '+f['x-formula'],!(a&&b)&&W.hdtRules.text(f)].filter(Boolean).join(' · '):'—';
     out.push({what:`Field · ${fTitle(n)}`,from:d(a),to:b?d(b):'removed'})}
   const dep=(/** @type {any} */ p)=>/** @type {any[]} */ (mergedOf(p)['x-merge'].deprecated||[]),A=new Set(dep(ORIG).map(J)),B=new Set(dep(pkg).map(J));
   for(const d of dep(pkg))if(!A.has(J(d)))out.push({what:`Deprecated · ${depText(d)}`,from:'used',to:'deprecated: '+d.reason});
@@ -133,7 +134,8 @@ function displayForm(/** @type {any} */ f){const x=f['x-table']||{},as=x.id?'id'
    ${chk('dh','Hidden by default')} ${chk('wide','Wrap long text')}</fieldset>`}
 /** Which display choices fit the type and the way numbers are shown. */
 function displayFit(/** @type {HTMLFormElement} */ fm){const v=(/** @type {string} */ n)=>(/** @type {any} */ (fm.elements.namedItem(n))).value,on=(/** @type {string} */ id,/** @type {boolean} */ y)=>{/** @type {HTMLElement} */ (fm.querySelector(id)).hidden=!y};
-  const t=v('type'),num=t==='number'||t==='integer',as=v('as');on('#mnum',num);on('#mcur',as==='money');on('#mdec',t==='number'&&as==='');on('#mfig',as!=='id')}
+  const t=v('type'),num=t==='number'||t==='integer',as=v('as');on('#mnum',num);on('#mcur',as==='money');on('#mdec',t==='number'&&as==='');on('#mfig',as!=='id');
+  const ok=W.hdtRules.allowed(t);on('#mlim',ok.includes('minimum'));on('#msize',ok.includes('minLength'));on('#mpat',ok.includes('pattern'));on('#menum',RULE_TYPES.includes(t))}
 /** Only what differs from the field as it is now is written, so flags spelled another way (1 for true) stay as they are. */
 function readDisplay(/** @type {any} */ f,/** @type {(n:string)=>string} */ v,/** @type {HTMLFormElement} */ fm){const x=f['x-table']||{},p=/** @type {Record<string,any>} */ ({}),t=v('type');
   const set=(/** @type {string} */ k,/** @type {any} */ val)=>{if((val??null)!==(x[k]??null)&&!(val===true&&x[k])&&!(val===1&&x[k]===true))p[k]=val??null};
@@ -143,23 +145,47 @@ function readDisplay(/** @type {any} */ f,/** @type {(n:string)=>string} */ v,/*
   for(const k of ['dh','wide'])set(k,(/** @type {any} */ (fm.elements.namedItem(k))).checked?true:null);
   return p}
 
+// the form's Value rules part: a field's constraints (constraints.js). One input per rule; those that do not fit the type are hidden
+const LIMITS=[['minimum','At least'],['maximum','At most'],['exclusiveMinimum','More than'],['exclusiveMaximum','Less than']],SIZES=[['minLength','Shortest'],['maxLength','Longest']];
+const RULE_TYPES=['number','integer','date','datetime','string'];
+function rulesForm(/** @type {any} */ f){const C=f.constraints||{},row=(/** @type {string} */ id,/** @type {string[][]} */ L,/** @type {string} */ more)=>`<div class="row" id="${id}">${L.map(([k,t])=>label(t,input('c-'+k,C[k]??'',more))).join('')}</div>`;
+  const chk=(/** @type {string} */ n,/** @type {string} */ t)=>`<label class="ck"><input type="checkbox" name="c-${n}"${C[n]?' checked':''}> ${t}</label>`;
+  return`<fieldset><legend>Value rules</legend><p class="mute">Values that break a rule are listed under Problems. They are still used.</p>${row('mlim',LIMITS,'')}${row('msize',SIZES,'type="number" min="0"')}
+   <div id="mpat">${label('Pattern',input('c-pattern',C.pattern??'','placeholder="[A-Z]{2}-[0-9]+"'),'a regular expression for the whole value')}</div>
+   <div id="menum">${label('Allowed values',`<textarea name="c-enum" rows="2" spellcheck="false">${esc((C.enum||[]).join('\n'))}</textarea>`,'one per line; empty for any')}</div>
+   ${chk('required','Every row needs a value')} ${chk('unique','No two rows the same')}</fieldset>`}
+/** The rules as typed, in the order the field had them. Rules the form does not show for this type (allowed values of a list) stay. */
+function readRules(/** @type {any} */ f,/** @type {string} */ type,/** @type {(n:string)=>string} */ v,/** @type {HTMLFormElement} */ fm){
+  const was=f.constraints||{},C=/** @type {Record<string,any>} */ ({...was}),ok=W.hdtRules.allowed(type),num=type==='number'||type==='integer';
+  const value=(/** @type {string} */ s)=>num&&isFinite(Number(s))?Number(s):s;
+  const set=(/** @type {string} */ k,/** @type {any} */ x)=>{if(x==null||x==='')delete C[k];else C[k]=x};
+  for(const k of Object.keys(C))if(!ok.includes(k))delete C[k];
+  for(const k of ok){if(k==='required'||k==='unique'){const on=(/** @type {any} */ (fm.elements.namedItem('c-'+k))).checked;if(on!==!!C[k])set(k,on||null)}
+    else if(k==='enum'){if(RULE_TYPES.includes(type)&&(v('c-enum')!==(was.enum||[]).join('\n').trim()||type!==(f.type||'string'))){const L=v('c-enum').split('\n').map(x=>x.trim()).filter(Boolean).map(value);set(k,L.length?L:null)}}
+    else{const s=v('c-'+k);if(s!==String(C[k]??''))set(k,s===''?null:k==='minLength'||k==='maxLength'?Number(s):BOUND.has(k)?value(s):s)}}
+  return Object.keys(C).length?C:null}
+// the checks' wording, with the form's names for the rules
+const ruleError=(/** @type {string} */ p)=>{const n=/** @type {Record<string,string>} */ (Object.fromEntries([...LIMITS,...SIZES,['pattern','Pattern'],['enum','Allowed values']]));return p.replace(/^constraints\.(\w+)/,(m,k)=>n[k]||m)};
+const BOUND=new Set(LIMITS.map(x=>x[0]));
+
 function openField(/** @type {string} */ name){
   const f=name?field(name):{type:'string'},key=name===KEYF;
   const fm=form(name?`Field ${fTitle(name)}`:'Add a field',
     (name?'':label('Name',input('name','','required'),'lower case, used in the data'))+label('Title',input('title',f.title||''))+
     `<div class="row">${label('Type',`<select name="type">${(key?['string','number','integer']:['string','number','integer','boolean','date','datetime','array']).map(t=>opt(t,t,f.type||'string')).join('')}</select>`)}${label('Unit',input('unit',f.unit||'','placeholder="UCUM code"'))}</div>`+
     (key?'':label('Formula',input('formula',f['x-formula']??''),'optional, such as {weight} / {power}; numbers only'))+
-    label('Column tags',input('tags',tagsIn(f).join(', '),'list="mtags"'),'optional, separated by commas')+displayForm(f),
+    label('Column tags',input('tags',tagsIn(f).join(', '),'list="mtags"'),'optional, separated by commas')+rulesForm(f)+displayForm(f),
     (v,fm)=>{const E=[],n=name||v('name'),type=(/** @type {any} */ (fm.elements.namedItem('type'))).value,u=v('unit'),fx=key?'':v('formula');
       if(!name){if(!ID.test(n))E.push('A name is lower case letters, digits, - _ .');else if(field(n)&&fieldsOf(pkg).some(x=>x.name===n))E.push(`There is already a field ${n}`)}
       if(u&&!UNITS.has(u))E.push(`Unknown unit "${u}"`);
       if(fx){if(type!=='number'&&type!=='integer')E.push('A formula field is a number or integer');
         if(W.hdtFormula)try{const names=fieldsOf(pkg).map(x=>x.name),at=names.indexOf(n);for(const x of W.hdtFormula(fx).fields)if(!names.includes(x))E.push(`{${x}} is not a field`);else if(at>=0&&names.indexOf(x)>=at)E.push(`{${x}} comes after this field`)}catch(e){E.push('Formula: '+/** @type {Error} */ (e).message)}}
       const dec=v('dec');if(type==='number'&&dec!==''&&!(Number.isInteger(Number(dec))&&Number(dec)>=0&&Number(dec)<=10))E.push('Decimals is a whole number from 0 to 10');
+      const C=readRules(f,type,v,fm);for(const p of W.hdtRules.problems({type,constraints:C}))E.push(ruleError(p));
       if(E.length)return E;
       const L=mergedOf(pkg).schema.fields;let t=L.find((/** @type {any} */ x)=>x.name===n);if(!t)L.push(t={name:n});
       const set=(/** @type {string} */ k,/** @type {any} */ val)=>{if(val)t[k]=val;else delete t[k]};
-      set('title',v('title'));if(!(t.type===undefined&&type==='string'))t.type=type;set('unit',u);if(!key)set('x-formula',fx);
+      set('title',v('title'));if(!(t.type===undefined&&type==='string'))t.type=type;set('unit',u);if(!key)set('x-formula',fx);if(JSON.stringify(C)!==JSON.stringify(t.constraints??null))set('constraints',C);
       setTags(n,readTags(v('tags')));setTable(n,readDisplay(t,v,fm));
       if(fx)for(const s of from(pkg))setMap(s,n,null);
       after();const b=/** @type {any} */ (document.querySelector(`.fy[data-f="${CSS.escape(n)}"] button`));if(b)setTimeout(()=>b.focus(),0)},
@@ -269,9 +295,9 @@ function drawTags(){tagList.innerHTML=allTags().map(t=>`<option value="${esc(t)}
       (on&&f?` <input class="ed" data-a="tag" list="mtags" placeholder="Add tag" aria-label="Add a tag to ${esc(fTitle(n))}">`:'')})}
 // mapping cells only: redrawn after each save (the other controls keep their focus and what was typed)
 // the type cell follows the edits, with a button that opens the field's form
-function drawTypes(){document.querySelectorAll('.fy').forEach(el=>{const n=/** @type {any} */ (el).dataset.f,text=(/** @type {any} */ f)=>[f.type||'string',f.unit,W.displayText(f)].filter(Boolean).join(' · ');
+function drawTypes(){document.querySelectorAll('.fy').forEach(el=>{const n=/** @type {any} */ (el).dataset.f,text=(/** @type {any} */ f)=>[f.type||'string',f.unit,W.displayText(f)].filter(Boolean).join(' · '),rt=W.hdtRules.text;
     const f=fieldsOf(pkg).find(x=>x.name===n),o=fieldsOf(ORIG).find(x=>x.name===n);if(!f){el.innerHTML='<span class="mute">removed</span>';return}
-    el.innerHTML=esc(text(f))+(o&&text(o)!==text(f)?' <span class="tag edited">edited</span>':'')+(on?`<div><button type="button" class="ed" data-a="field" aria-label="Edit field ${esc(fTitle(n))}: type, unit and display">Edit field</button></div>`:'')})}
+    el.innerHTML=esc(text(f))+(o&&(text(o)!==text(f)||rt(o)!==rt(f))?' <span class="tag edited">edited</span>':'')+(rt(f)?`<div class="mute">${esc(rt(f))}</div>`:'')+(on?`<div><button type="button" class="ed" data-a="field" aria-label="Edit field ${esc(fTitle(n))}: type, unit, value rules and display">Edit field</button></div>`:'')})}
 function drawMap(){drawTags();drawTypes();document.querySelectorAll('.mc').forEach(el=>{const d=/** @type {any} */ (el).dataset,m=getMap(pkg,d.src,d.f),was=getMap(ORIG,d.src,d.f),ch=JSON.stringify(m)!==JSON.stringify(was);
     if(ch||!el.querySelector('.orig')){if(!el.querySelector('.orig')){const o=document.createElement('div');o.className='orig';while(el.firstChild)o.appendChild(el.firstChild);el.appendChild(o)}}
     const o=/** @type {HTMLElement} */ (el.querySelector('.orig'));o.hidden=ch;el.querySelectorAll('.now,.ed').forEach(x=>x.remove());
@@ -339,7 +365,7 @@ button.ed{margin-top:4px;min-height:24px;font:inherit;font-size:12px;padding:1px
 .tag.edited{color:var(--acc)}.tg{min-width:0}.editing .tg{display:flex;flex-wrap:wrap;gap:4px;min-width:130px}button.tag{font:inherit;font-size:12px;min-height:24px;background:var(--bg);color:var(--fg);cursor:pointer}.tg input.ed{width:90px;margin:0}.err{color:var(--bad);font-size:13px}[aria-invalid=true]{border-color:var(--bad)!important}
 #medit{max-width:640px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:16px 20px}#medit::backdrop{background:rgb(0 0 0/.35)}
 #medit h2{margin:0 0 10px}#medit .fl{display:flex;flex-direction:column;gap:3px;margin:0 0 10px;font-weight:600;font-size:13px}#medit .fl .mute{font-weight:400}
-#medit .row{display:flex;gap:10px;flex-wrap:wrap}#medit [hidden]{display:none}#medit fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:8px 12px 10px}#medit legend{font-weight:600;font-size:13px;padding:0 4px}#medit .ck{font-size:13px;margin-right:14px}#mcur,#mdec{flex:1 1 120px}.rl .ed{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}#medit .row .fl{flex:1 1 120px}#medit textarea{font-family:ui-monospace,monospace;font-size:12px}`;document.head.appendChild(css);
+#medit .row{display:flex;gap:10px;flex-wrap:wrap}#medit [hidden]{display:none}#medit fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:8px 12px 10px}#medit legend{font-weight:600;font-size:13px;padding:0 4px}#medit fieldset p{margin:0 0 8px;font-size:13px}#medit .ck{font-size:13px;margin-right:14px}#mcur,#mdec{flex:1 1 120px}.rl .ed{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px}#medit .row .fl{flex:1 1 120px}#medit textarea{font-family:ui-monospace,monospace;font-size:12px}`;document.head.appendChild(css);
 drawCells();drawChanges();drawEditor();drawPreview();
 W.hdtEdit={get pkg(){return pkg},changes};  // for the self-test
 })();

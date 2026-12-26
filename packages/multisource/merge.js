@@ -13,6 +13,7 @@
 const fs=require('fs'),path=require('path');
 
 const {UNITS,unit,symbol,convert,seg,ptr,get,getAll,glob,parseCSV,parseText,records,isBlank,num,norm,mapValue}=/** @type {any} */ (require('../feed/mapping.js'));
+const rules=require('./constraints.js');
 
 /** @typedef {Record<string,any>} Obj */
 
@@ -58,6 +59,7 @@ function checkPackage(pkg){
     if(F.has(f.name))e.push(`${T.name}: duplicate field "${f.name}"`);F.set(f.name,f);
     if(f.type&&!['string','number','integer','boolean','date','datetime','array'].includes(f.type))e.push(`field ${f.name}: unknown type "${f.type}"`);
     if(f.unit&&!unit(f.unit))e.push(`field ${f.name}: unknown unit "${f.unit}" (use a UCUM code such as kg, [lb_av], km/h, Cel)`);
+    for(const p of rules.problems(f))e.push(`field ${f.name}: ${p}`);
   }
   const pk=/** @type {string[]} */ ([]).concat(schema.primaryKey||[]);
   if(pk.length!==1||!F.has(pk[0]))e.push(`${T.name}: schema.primaryKey must name one field (the key that joins the sources)`);
@@ -198,7 +200,7 @@ function merge(pkg,opts={}){
     for(const x of records(load(r),l.records)){const k=get(x,l.key),v=get(x,l.value);if(k!=null&&v!=null)out[String(k)]=v}}
   const order=X.from,SRC=/** @type {Record<string,Obj>} */ (Object.fromEntries(order.map((/** @type {string} */ n)=>[n,R.get(n)])));
   const at=(/** @type {string} */ n)=>SRC[n]['x-retrieved'],title=(/** @type {string} */ n)=>SRC[n].title||n;
-  const inputs=/** @type {Record<string,{key:any, rec:{key?:any, v:any}}[]>} */ ({}),ents=/** @type {Map<string,Obj>} */ (new Map()),report=/** @type {Obj} */ ({sources:{},disagreements:{},deprecated:0});
+  const inputs=/** @type {Record<string,{key:any, rec:{key?:any, v:any}}[]>} */ ({}),ents=/** @type {Map<string,Obj>} */ (new Map()),report=/** @type {Obj} */ ({sources:{},disagreements:{},deprecated:0,issues:{}});
   for(const n of order){
     const s=SRC[n],M=s['x-map'],ctx={lookups,missing:pkgMissing.concat(s['x-missingValues']||[])};
     /** @type {Obj} */ const Rp=report.sources[n]={title:title(n),records:0,matched:0,unmatchedCount:0,unmatched:[],issues:{},unmapped:[]};
@@ -244,18 +246,26 @@ function merge(pkg,opts={}){
   const srcRank=(/** @type {string} */ n)=>SRC[n]['x-priority']??1e6+order.indexOf(n);
   const FORM=/** @type {Obj} */ (Object.fromEntries(T.schema.fields.filter((/** @type {Obj} */ f)=>f['x-formula']!=null).map((/** @type {Obj} */ f)=>[f.name,parseFormula(f['x-formula'])])));
   const CL=S.classes,CLF=CL&&CL.field;
+  // Value rules (a field's constraints, constraints.js). A source's value that breaks one is reported with that source; a
+  // computed or combined value, a missing required value and a repeated unique one with the merged table (report.issues).
+  // Each sample is the value and the key of its row (keys, in the same order). Nothing is dropped.
+  const CHECK=/** @type {Record<string,((v:any)=>string[])|null>} */ (Object.fromEntries(T.schema.fields.map((/** @type {Obj} */ f)=>[f.name,rules.checker(f)])));
+  const broke=(/** @type {Obj} */ issues,/** @type {string} */ field,/** @type {string} */ why,/** @type {any} */ sample,/** @type {any} */ key)=>{
+    const k=field+': '+why,x=issues[k]=issues[k]||{count:0,samples:[],field,keys:[]};x.count++;if(x.samples.length<3){x.samples.push(sample);x.keys.push(key)}};
+  const given=(/** @type {Obj} */ r)=>rules.plain(r.v)===rules.plain(r.original)||String(r.v)===String(r.original)?r.v:`${Array.isArray(r.v)?r.v.map(itemKey).join('; '):typeof r.v==='number'?+r.v.toPrecision(12):r.v} (given as ${typeof r.original==='object'?JSON.stringify(r.original):r.original})`;
   for(const e of ents.values()){
     const row=/** @type {Obj} */ ({}),claims=/** @type {Obj} */ ({}),dis=/** @type {Obj} */ ({}),shown=/** @type {Obj} */ ({});
     // the class field (survivorship.classes.field) is resolved first, with the table-wide rules, so its value can pick the rules
     for(const f of CLF?[F.get(CLF),...T.schema.fields.filter((/** @type {Obj} */ x)=>x.name!==CLF)]:T.schema.fields){
       if(f['x-formula']!=null){const{ast,fields}=FORM[f.name];let v=/** @type {number|null} */ (evalFormula(ast,row));
         v=Number.isFinite(v)?(f.type==='integer'?Math.round(/** @type {number} */ (v)):v):null;row[f.name]=v;
-        if(v!=null)claims[f.name]=[{value:v,rank:'preferred',why:'formula',refs:[],formula:String(f['x-formula']),inputs:fields}];continue}
+        if(v!=null)claims[f.name]=[{value:v,rank:'preferred',why:'formula',refs:[],formula:String(f['x-formula']),inputs:fields}];
+        const chk=CHECK[f.name];if(chk)for(const why of chk(v))broke(report.issues,f.name,why,v,e.key);continue}
       const refs=e.refs[f.name]||[];
       if(!refs.length){row[f.name]=blankOf(f);continue}
       // Rules, most specific last: table-wide, then the row's class, then the field, then the field within the class
       const cls=CLF&&f.name!==CLF&&CL.values&&CL.values[String(row[CLF])]||{};
-      const base={...S,...cls},fr={...((S.fields||{})[f.name]||{}),...((cls.fields||{})[f.name]||{})},rule={...base,...fr},same=sameFn(f,rule);
+      const base={...S,...cls},fr={...((S.fields||{})[f.name]||{}),...((cls.fields||{})[f.name]||{})},rule={...base,...fr},same=sameFn(f,rule),chk=CHECK[f.name],combined=rule.combine==='union'&&f.type==='array';
       // Survivorship (MDM) / IRE reconciliation. Priority: the field's map, else the class's or package-wide map, else each
       // source's x-priority (lower wins); sources left out of a map rank after those in it. Stale: older than maxAgeDays or x-staleDays.
       const pr=(/** @type {string} */ n)=>fr.priority?(n in fr.priority?fr.priority[n]:1e9+srcRank(n)):base.priority?(n in base.priority?base.priority[n]:1e9+srcRank(n)):srcRank(n);
@@ -271,6 +281,7 @@ function merge(pkg,opts={}){
       for(const r of refs.slice().sort(refCmp)){
         const d=dep.find((/** @type {Obj} */ d)=>d.source===r.source&&d.field===f.name&&(d.key===undefined||String(d.key)===String(e.key))&&(d.value===undefined||String(d.value)===String(r.v)||String(d.value)===String(r.original)));
         if(d){C.push({value:r.v,rank:'deprecated',refs:[r],reason:d.reason});report.deprecated++;continue}
+        if(chk&&!combined)for(const why of chk(r.v))broke(report.sources[r.source].issues,f.name,why,given(r),e.key);
         const c=C.find((/** @type {Obj} */ c)=>c.rank!=='deprecated'&&same(c.value,r.v));if(c)c.refs.push(r);else C.push({value:r.v,rank:'normal',refs:[r]});
       }
       const live=C.filter((/** @type {Obj} */ c)=>c.rank!=='deprecated'),rules=rule.rules||['fresh','priority','recency'];
@@ -281,8 +292,9 @@ function merge(pkg,opts={}){
       // combine: "union" (array fields): the shown value is every distinct item of the live statements, best-ranked first; all of them are preferred
       // combineFrom: only those sources are combined; when none of them has a value, the usual rules pick one of the others
       const inU=(/** @type {Obj} */ c)=>!rule.combineFrom||c.refs.some((/** @type {Obj} */ r)=>rule.combineFrom.includes(r.source)),U=live.filter(inU);
-      const union=rule.combine==='union'&&f.type==='array'&&U.length>0;
-      if(union){const out=[],have=new Set();for(const c of U){c.rank='preferred';c.why='union';for(const x of c.value)if(!have.has(itemKey(x))){have.add(itemKey(x));out.push(x)}}row[f.name]=out}
+      const union=combined&&U.length>0;
+      if(union){const out=[],have=new Set();for(const c of U){c.rank='preferred';c.why='union';for(const x of c.value)if(!have.has(itemKey(x))){have.add(itemKey(x));out.push(x)}}row[f.name]=out;
+        if(chk)for(const why of chk(out))broke(report.issues,f.name,why,out.map(itemKey).join('; '),e.key)}
       else if(live.length){live[0].rank='preferred';row[f.name]=live[0].value}else row[f.name]=blankOf(f);
       // why the preferred statement won: the first rule that separates it from the runner-up ('order' when none does:
       // the first source in x-merge.from), or 'agree' / 'single' when there was nothing to choose between
@@ -303,6 +315,10 @@ function merge(pkg,opts={}){
       row.note=df.length?'Disagree on: '+df.join(', '):srcs.length>1?'All values agree across '+srcs.map(title).join(', '):'Values from '+title(srcs[0])+' only'}
     rows.push(row);
   }
+  for(const f of T.schema.fields){const C=f.constraints||{},seen=/** @type {Set<string>} */ (new Set());
+    if(C.required||C.unique)for(const row of rows){const v=row[f.name];
+      if(rules.blank(v)){if(C.required)broke(report.issues,f.name,'required, but the row has no value','—',row[K]);continue}
+      if(C.unique){const k=rules.plain(v);if(seen.has(k))broke(report.issues,f.name,'repeated, but values must be unique',v,row[K]);else seen.add(k)}}}
   report.entities=rows.length;
   const run={asOf,at:opts.now||new Date().toISOString()};
   const spec=toSpec(pkg,T,X,asOf);

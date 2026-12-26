@@ -2,6 +2,16 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.28.0 (2026-12-26)
+
+### Added
+- Value rules: `merge.js` checks the Table Schema `constraints` of the merged table's fields (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minLength`, `maxLength`, `pattern`, `enum`, `required`, `unique`). Every source's value is checked after unit conversion, and what breaks a rule is reported with its source, row and original text. Values are not changed or dropped.
+- The data management page shows each field's rules, lists what breaks them under **Value and key problems** with a link to the row, and changes them in **Edit field**; the preview counts what a new rule would catch.
+- The merge report has `issues` for the merged table (computed and combined values, `required`, `unique`), beside each source's.
+
+### Changed
+- `constraints` were ignored before. One that does not fit its field's type, or that the merge does not check (`jsonSchema`), now stops the merge with a message.
+
 ## 1.27.0 (2026-12-25)
 
 ### Changed

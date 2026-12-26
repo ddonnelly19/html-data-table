@@ -8,7 +8,7 @@
 // The table page shows it in its Data window, one tab at a time (manage-window.js); it also works on its own.
 //   manage(pkg, result, {tableHref})  ->  HTML string     (result = merge(pkg, ...))
 
-const fs=require('fs'),path=require('path'),M=require('../feed/mapping.js');
+const fs=require('fs'),path=require('path'),M=require('../feed/mapping.js'),ruleText=require('./constraints.js').text;
 const RULES=['fresh','priority','recency','majority','completeness','trust'];  // survivorship rules merge.js knows (its RULES)
 // JSON and script text that cannot close the <script> element
 const BS=String.fromCharCode(92),json=(/** @type {any} */ v)=>JSON.stringify(v).replace(/</g,BS+'u003c'),safe=(/** @type {string} */ t)=>t.replace(/<\/script/gi,BS+'u003c/script');
@@ -30,7 +30,7 @@ function preview(/** @type {any} */ result,/** @type {number} */ total,/** @type
   return safe(`window.HDT_PREVIEW=${json({data:s.data,lookups:result.lookups,rows:s.rows,total,feeds,schema})};
 (function(){const M={fs:{},path:{},'./feed-sources.js':{resolveFeeds:pkg=>({pkg,data:{}})}};
 const __hdtModule=(name,f)=>{const module={exports:{}};f(module,module.exports,n=>M[n]);M[name]=module.exports};
-${mod('../feed/mapping.js','../feed/mapping.js')}${mod('./merge.js','merge.js')}window.hdtMerge=M['./merge.js'].merge;window.hdtFormula=M['./merge.js'].parseFormula;window.hdtMapping=M['../feed/mapping.js']})();
+${mod('../feed/mapping.js','../feed/mapping.js')}M['./constraints.js']=window.hdtRules;${mod('./merge.js','merge.js')}window.hdtMerge=M['./merge.js'].merge;window.hdtFormula=M['./merge.js'].parseFormula;window.hdtMapping=M['../feed/mapping.js']})();
 ${read('manage-preview.js')}`)+'\n';
 }
 
@@ -114,21 +114,21 @@ function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tab
       {html:(r.unmapped||[]).length?`<a href="#unmapped">${r.unmapped.length}</a>`:'0',cls:'n'},{html:probs?`<a href="#problems" class="warn">${probs}</a>`:'0',cls:'n'}],{id:'source-'+s.name})});
 
   // rules
-  const ruleText=(/** @type {any} */ r)=>[r.rules&&'rules: '+r.rules.join(' → '),r.priority&&'priority: '+Object.entries(r.priority).map(([k,v])=>k+' '+v).join(', '),
+  const survText=(/** @type {any} */ r)=>[r.rules&&'rules: '+r.rules.join(' → '),r.priority&&'priority: '+Object.entries(r.priority).map(([k,v])=>k+' '+v).join(', '),
     r.trust&&'trust: '+Object.entries(r.trust).map(([k,v])=>k+' '+v).join(', '),r.decay&&`decay: half-life ${r.decay.halfLifeDays} d${r.decay.min!=null?', min '+r.decay.min:''}`,
     r.maxAgeDays!=null&&`stale after ${r.maxAgeDays} d`,r.tolerance!=null&&'tolerance '+r.tolerance,r.compare&&'compare '+r.compare,r.flag===false&&'never flagged'].filter(Boolean).join(' · ');
   const rl=(/** @type {string} */ rf,/** @type {string} */ t)=>h(`<span class="rl" data-rf="${esc(rf)}">${esc(t)}</span>`);  // marked for Edit settings (manage-edit.js)
-  const ruleRows=[['Whole table',rl('',ruleText({...S,rules:S.rules||['fresh','priority','recency']})||'—')]];
-  for(const[k,r]of Object.entries(S.fields||{}))ruleRows.push(Object.assign([h(`<a href="#field-${encodeURIComponent(k)}">${esc(fieldTitle(k))}</a>`),rl(k,ruleText(r)||'—')],{id:'rule-'+k}));
-  if(S.classes)for(const[v,c]of Object.entries(S.classes.values||{})){ruleRows.push([`${fieldTitle(S.classes.field)} = ${v}`,ruleText(c)||'—']);
-    for(const[k,r]of Object.entries(c.fields||{}))ruleRows.push([`${fieldTitle(S.classes.field)} = ${v}: ${fieldTitle(k)}`,ruleText(r)||'—'])}
+  const ruleRows=[['Whole table',rl('',survText({...S,rules:S.rules||['fresh','priority','recency']})||'—')]];
+  for(const[k,r]of Object.entries(S.fields||{}))ruleRows.push(Object.assign([h(`<a href="#field-${encodeURIComponent(k)}">${esc(fieldTitle(k))}</a>`),rl(k,survText(r)||'—')],{id:'rule-'+k}));
+  if(S.classes)for(const[v,c]of Object.entries(S.classes.values||{})){ruleRows.push([`${fieldTitle(S.classes.field)} = ${v}`,survText(c)||'—']);
+    for(const[k,r]of Object.entries(c.fields||{}))ruleRows.push([`${fieldTitle(S.classes.field)} = ${v}: ${fieldTitle(k)}`,survText(r)||'—'])}
 
   // field mapping, with how many rows each source fills (from the statements)
   const filled=/** @type {Record<string,any>} */ ({});for(const r of rows)for(const[k,C]of Object.entries(r.claims||{}))for(const c of C)for(const ref of c.refs||[]){const x=filled[k]=filled[k]||{};x[ref.source]=(x[ref.source]||0)+1}
   const mapRows=F.map((/** @type {any} */ f)=>{const n=f.name,fx=f['x-formula'];
     const x=f['x-table']||{},lab=x.l||f.title||n,col=x.column===false?'not a column':'';
     const own=(S.fields||{})[n],first=h(`<b>${esc(lab)}</b><div class="mute">${esc(n)}${col?' · '+col:''}</div><div><a href="#flow-${encodeURIComponent(n)}" aria-label="${esc('Flow of '+lab)}">Flow</a> · <a href="#${own?'rule-'+encodeURIComponent(n):'rules'}">${own?'Its rules':'Table rules'}</a>${link&&n!==K&&isCol(n)?' · '+viewer({col:n},'Values',`Values of ${lab} in the table`).html:''}</div>`);
-    return Object.assign([first,h(`<div class="fy" data-f="${esc(n)}">${esc([f.type||'string',f.unit,displayText(f)].filter(Boolean).join(' · '))}</div>`),
+    return Object.assign([first,h(`<div class="fy" data-f="${esc(n)}">${esc([f.type||'string',f.unit,displayText(f)].filter(Boolean).join(' · '))}${ruleText(f)?`<div class="mute">${esc(ruleText(f))}</div>`:''}</div>`),
       h(`<div class="tg" data-f="${esc(n)}">${(x.tags||[]).map((/** @type {any} */ t)=>`<span class="tag">${esc(t)}</span>`).join(' ')}</div>`),
       ...src.map((/** @type {any} */ s)=>{const M=s['x-map']||{},m=n===K?M.key:(M.fields||{})[n];if(fx!=null)return h('<span class="mute">—</span>');
         const at=`class="mc" data-src="${esc(s.name)}" data-f="${esc(n)}"`;
@@ -139,10 +139,13 @@ function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tab
 
   // unmapped fields and problems
   const unRows=src.flatMap((/** @type {any} */ s)=>((report.sources[s.name]||{}).unmapped||[]).map((/** @type {any} */ u)=>[s.name,h(`<code class="um" data-src="${esc(s.name)}" data-u="${esc(u.field)}">${esc(u.field)}</code>`),u.count,u.sample]));
+  // a value that breaks a rule comes with its row, which opens that value in the table's Values tab
+  const samples=(/** @type {any} */ x,/** @type {string} */ src='')=>x.keys?h(x.samples.map((/** @type {any} */ v,/** @type {number} */ i)=>{const key=String(x.keys[i]);
+    return(isCol(x.field)&&x.field!==K&&v!=='—'?viewer({col:x.field,...(src?{src}:{}),q:key},key,`${key}: ${fieldTitle(x.field)} in the table`).html:esc(key))+' '+esc(typeof v==='string'?v:fmt(x.field,v))}).join(', ')):x.samples.map(show).join(', ');
   const probRows=src.flatMap((/** @type {any} */ s)=>{const r=report.sources[s.name]||{};return[
-    ...Object.entries(r.issues||{}).map(([k,x])=>[s.name,k,x.count,x.samples.map(show).join(', ')]),
+    ...Object.entries(r.issues||{}).map(([k,x])=>[s.name,k,x.count,samples(x,s.name)]),
     ...(r.unmatchedCount?[[s.name,'record without a key',r.unmatchedCount,(r.unmatched||[]).map(show).join(', ')]]:[]),
-    ...(r.duplicates?[[s.name,'duplicate key (later records skipped)',r.duplicates.length,r.duplicates.slice(0,10).map(show).join(', ')]]:[])]});
+    ...(r.duplicates?[[s.name,'duplicate key (later records skipped)',r.duplicates.length,r.duplicates.slice(0,10).map(show).join(', ')]]:[])]}).concat(Object.entries(report.issues||{}).map(([k,x])=>['merged table',k,x.count,samples(x)]));
 
   // conflicts and deprecated values, from the statements
   const conflicts=[],deprecated=[];
@@ -163,9 +166,9 @@ function manage(/** @type {any} */ pkg,/** @type {any} */ result,/** @type {{tab
     ['flow','Column flow','How a column is made: where each source’s value is read, what changes it on the way, and how the shown value is picked.','<div id="flowbox"></div>'],
     ['rules','Survivorship rules','Most specific wins: whole table, class, field, field within the class.',table('t-rules',['Applies to','Rules'],ruleRows,'')],
     ['mapping','Field mapping','Each field of the merged table and where every source takes it from, with how many rows it fills.',
-      table('t-mapping',['Field','Type · unit · display','Tags',...src.map((/** @type {any} */ s)=>s.title||s.name),'Formula'],mapRows,'')],
+      table('t-mapping',['Field','Type · unit · display · value rules','Tags',...src.map((/** @type {any} */ s)=>s.title||s.name),'Formula'],mapRows,'')],
     ['unmapped','Unmapped source fields','Source fields that no mapping reads (leave them out with x-map.ignore).',table('t-unmapped',['Source','Field','Records','Sample'],unRows,'Every source field is mapped or ignored.')],
-    ['problems','Value and key problems','Values that could not be read, values missing from a map or lookup, and records that could not be joined.',table('t-problems',['Source','Problem','Count','Samples'],probRows,'No problems.')],
+    ['problems','Value and key problems','Values that could not be read, values missing from a map or lookup, values that break a rule of their field (they are still used), and records that could not be joined.',table('t-problems',['Source','Problem','Count','Samples'],probRows,'No problems.')],
     ['conflicts','Conflicts',`${plural(conflicts.length,'value')} where sources disagree, in ${plural(new Set(conflicts.map(c=>c[0].html)).size,'row')}.`,
       (link&&conflicts.length>listed.length?`<p>${viewer({kind:'differ'},'See the conflicting values in the table').html}: each value, every source's version and why the shown one won.</p>`:'')+table('t-byfield',['Field','Rows','Share of rows'],byField,'No conflicts.')+(listed.length?table('t-conflicts',['Row','Field','Values (✓ shown)','Why the shown value won'],cap(listed),'')+more(listed):'')],
     ['deprecated','Deprecated values','Values marked known-wrong in x-merge.deprecated: kept, never shown.',table('t-deprecated',['Row','Field','Source','Value','As given','Reason'],cap(deprecated),'No deprecated values.')+more(deprecated)],
@@ -210,6 +213,9 @@ document.getElementById('q').addEventListener('input',e=>{const q=e.target.value
 window.HDT_EDIT=${json({pkg:editable(pkg,result),units:[...Object.keys(M.UNITS),...Object.keys(M.ALIAS||{})],rules:RULES,file:opts.pkgFile||'datapackage.json'})};
 window.HDT_FLOW=${json({filled,matched:Object.fromEntries(src.map((/** @type {any} */ s)=>[s.name,(report.sources[s.name]||{}).matched||0])),rows:rows.length,why:WHY,sym:Object.fromEntries([...Object.keys(M.UNITS),...Object.keys(M.ALIAS)].map(u=>[u,M.symbol(u)]))})};
 window.mapText=${safe(mapText.toString())};window.displayText=${safe(displayText.toString())};
+window.hdtRules=(function(){const module={exports:{}};
+${safe(fs.readFileSync(path.join(__dirname,'constraints.js'),'utf8'))}
+return module.exports})();
 ${preview(result,rows.length,opts)}${safe(fs.readFileSync(path.join(__dirname,'manage-flow.js'),'utf8'))}
 ${safe(fs.readFileSync(path.join(__dirname,'manage-edit.js'),'utf8'))}
 ${safe(fs.readFileSync(path.join(__dirname,'manage-window.js'),'utf8'))}

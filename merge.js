@@ -20,11 +20,14 @@ const {merge}=require('./packages/multisource/merge.js');
   // PROV-O: where --prov says, and always beside an --odata feed, which links to it
   const provFile=provOut||(odOut&&path.join(odOut,'prov.jsonld'));
   if(provFile){fs.mkdirSync(path.dirname(path.resolve(provFile)),{recursive:true});fs.writeFileSync(provFile,JSON.stringify(res.prov())+'\n')}
+  // a value rule's samples say which row they are in
+  const problems=(/** @type {any} */ I)=>{for(const[k,x]of Object.entries(I))console.log(`  ${x.count}× ${k} (e.g. ${x.samples.map((/** @type {any} */ s,/** @type {number} */ i)=>(x.keys?x.keys[i]+' ':'')+(x.keys&&typeof s==='string'?s:JSON.stringify(s))).join(', ')})`)};
   for(const[n,r]of Object.entries(report.sources)){
     console.log(`${r.title} [${n}]: ${r.records} records, ${r.matched} matched, ${r.unmatchedCount} without a key${r.duplicates?', '+r.duplicates.length+' duplicate keys':''}${r.combined?', '+r.combined+' combined into earlier records':''}`);
-    for(const[k,x]of Object.entries(r.issues))console.log(`  ${x.count}× ${k} (e.g. ${x.samples.map((/** @type {any} */ s)=>JSON.stringify(s)).join(', ')})`);
+    problems(r.issues);
     if(r.unmapped.length)console.log(`  ${r.unmapped.length} unmapped fields: `+r.unmapped.slice(0,8).map((/** @type {any} */ u)=>`${u.field} (${u.count})`).join(', ')+(r.unmapped.length>8?', …':''));
   }
+  if(Object.keys(report.issues).length){console.log('Merged table:');problems(report.issues)}
   const d=Object.entries(report.disagreements);
   console.log(`${report.entities} rows; disagreements: `+(d.length?d.map(([k,n])=>k+' '+n).join(', '):'none')+(report.deprecated?`; ${report.deprecated} deprecated values`:''));
   // data management page, linked both ways with the table page
