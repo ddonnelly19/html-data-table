@@ -18,6 +18,27 @@ let fails=0;const ok=(/** @type {string} */ name,/** @type {any} */ cond,info=''
 const near=(/** @type {any} */ a,/** @type {any} */ b,e=1e-6)=>Math.abs(a-b)<=e;
 const throws=(/** @type {any} */ f,/** @type {any} */ re)=>{try{f();return false}catch(e){return re.test(/** @type {Error} */ (e).message)}};
 
+// value rules (a field's constraints)
+{const C=require('./constraints.js'),on=(/** @type {string} */ type,/** @type {any} */ constraints,/** @type {any[]} */ vals)=>{const f=/** @type {any} */ (C.checker({type,constraints}));return vals.map(v=>f(v).length).join('')};
+ok('rules: limits, with unit rounding noise allowed',on('number',{minimum:0,maximum:914.4},[-1,0,914.4000000000001,914.5,null])==='10010'&&on('integer',{exclusiveMinimum:0,exclusiveMaximum:3},[0,1,3])==='101');
+ok('rules: dates and date-times',on('date',{minimum:'2026-01-01'},['2025-12-31','2026-01-01'])==='10'&&on('datetime',{maximum:'2026-01-01T12:00:00'},['2026-01-01T12:00:00Z','2026-01-01T12:00:01'])==='01');
+ok('rules: length, whole-value pattern and allowed values',on('string',{minLength:2,maxLength:3},['a','é😀','abcd'])==='101'&&on('string',{pattern:'a|ab'},['ab','abc','xab'])==='011'&&on('string',{pattern:'.{2}'},['é😀'])==='0'&&on('string',{enum:['x','y']},['x','z','—'])==='010'&&on('number',{enum:[1,2]},[1,3])==='01'&&on('array',{maxLength:1},[['a'],['a',{v:'b'}],[]])==='010');
+const P=(/** @type {any} */ type,/** @type {any} */ constraints)=>C.problems({type,constraints}).join('; ');
+ok('rules: what is wrong with them is said',/does not apply to a string field/.test(P('string',{minimum:1}))&&/not a rule the merge checks/.test(P('array',{jsonSchema:{}}))&&/must be a number/.test(P('number',{maximum:'big'}))&&/not a valid regular/.test(P('string',{pattern:'('}))&&/whole number/.test(P('string',{minLength:-1}))&&!P('string',{pattern:'\\-',required:true}));
+const pkg=()=>({resources:[{name:'a',title:'A',data:[{id:'1',h:3000,k:['x'],n:'N'},{id:'2',h:9000,k:['x','y'],n:'N'},{id:'3',k:['x']}],'x-retrieved':'2026-01-01','x-map':{key:'/id',fields:{h:{from:'/h',unit:'[ft_i]'},k:'/k',n:'/n'}}},
+  {name:'b',title:'B',data:[{id:'1',h:-1,k:['z']},{id:'2',h:-2}],'x-retrieved':'2026-01-01','x-map':{key:'/id',fields:{h:'/h',k:'/k'}}},
+  {name:'t',path:'t.json',schema:{primaryKey:'id',fields:[{name:'id'},{name:'h',type:'number',unit:'m',constraints:{minimum:0,maximum:914.4}},{name:'k',type:'array',constraints:{maxLength:1}},{name:'n',constraints:{required:true,unique:true}},{name:'half',type:'number','x-formula':'{h} / 2',constraints:{maximum:1000}}]},
+   'x-merge':{from:['a','b'],survivorship:{fields:{k:{combine:'union'}}},deprecated:[{source:'b',field:'h',key:'2',reason:'typo'}]}}]});
+const r=merge(pkg()),J=JSON.stringify;
+ok('rules: a source value is checked after conversion and reported with its source, row and original',J(r.report.sources.a.issues)===J({'h: above the maximum 914.4':{count:1,samples:['2743.2 (given as 9000)'],field:'h',keys:['2']}}),J(r.report.sources.a.issues));
+ok('rules: a deprecated value is not reported again',J(r.report.sources.b.issues)===J({'h: below the minimum 0':{count:1,samples:[-1],field:'h',keys:['1']}}),J(r.report.sources.b.issues));
+const m=r.report.issues;
+ok('rules: computed, combined, required and unique are reported with the merged table',Object.keys(m).join('|')==='k: more than 1 item|half: above the maximum 1000|n: repeated, but values must be unique|n: required, but the row has no value'&&m['k: more than 1 item'].count===2&&m['half: above the maximum 1000'].keys[0]==='2'&&m['n: repeated, but values must be unique'].keys.join()==='2',J(m));
+const bare=pkg();for(const f of/** @type {any[]} */ (/** @type {any} */ (bare.resources[2]).schema.fields))delete f.constraints;const q=merge(bare);
+ok('rules: they change no value',J(q.rows)===J(r.rows)&&!Object.keys(q.report.issues).length);
+const bad=pkg();/** @type {any} */ (bad.resources[2]).schema.fields[0].constraints={minimum:1};
+ok('rules: a wrong rule stops the merge with its field',throws(()=>merge(bad),/field id: constraints\.minimum does not apply to a string field/))}
+
 // the output drops into a Data Package that merge.js accepts
 {const sf=require('../feed/schema-from.js').schemaFrom,sd=path.join(__dirname,'..','..','examples','schema-from');
 for(const[r,label]of/** @type {[any,string][]} */ ([[sf(fs.readFileSync(path.join(sd,'stations.xml'),'utf8')),'CSDL'],[sf(fs.readFileSync(path.join(sd,'stations.cds'),'utf8')),'CDS']])){let err='';
@@ -311,6 +332,19 @@ ok('validation checks toggle filters and columns',vt.errors.some(e=>/toggles\[1\
    ok('manage edit: setting it back leaves no change',await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length)===2);
    await page.click('.fy[data-f="id"] button');const kt=await page.locator('#medit [name=type] option').allInnerTexts();await page.click('#msave');
    ok('manage edit: the key field\'s type can change to another text or number type; saving without a change adds none',kt.join()==='string,number,integer'&&await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length)===2);
+   // value rules: shown, checked, previewed, listed as a change
+   {const vis=async()=>(await Promise.all(['#mlim','#msize','#mpat','#menum'].map(async s=>await page.isVisible('#medit '+s)?s:''))).filter(Boolean).join(),before=await page.evaluate(()=>/** @type {any} */ (window).hdtEdit.changes().length);
+    await page.click('.fy[data-f="elev"] button');const lim=await vis(),was=await page.inputValue('#medit [name=c-maximum]');
+    await page.selectOption('#medit [name=type]','array');const li=await vis();await page.selectOption('#medit [name=type]','string');const st=await vis();await page.selectOption('#medit [name=type]','integer');
+    await page.fill('#medit [name=c-maximum]','high');await page.click('#msave');const err=await page.textContent('#merr');
+    await page.fill('#medit [name=c-maximum]','1200');await page.fill('#medit [name=c-exclusiveMinimum]','95');await page.fill('#medit [name=c-minimum]','');await page.click('#msave');
+    await page.click('.fy[data-f="kind"] button');await page.fill('#medit [name=c-enum]','Automatic\nSemi, manual');await page.check('#medit [name=c-required]');await page.click('#msave');
+    const g=await page.evaluate(()=>{const E=/** @type {any} */ (window).hdtEdit,F=E.pkg.resources.find((/** @type {any} */ r)=>r['x-merge']).schema.fields;return{ch:E.changes().map((/** @type {any} */ c)=>c.what+': '+c.from+' -> '+c.to),elev:F.find((/** @type {any} */ f)=>f.name==='elev').constraints,kind:F.find((/** @type {any} */ f)=>f.name==='kind').constraints,r:/** @type {any} */ (window).hdtPreviewResult()}});
+    ok('manage edit: the value rules that fit the type are offered, and checked',lim==='#mlim,#menum'&&was==='8850'&&li==='#msize'&&st==='#msize,#mpat,#menum'&&/At most must be a number/.test(err||''),[lim,was,li,st,err].join(' | '));
+    ok('manage edit: value rules are saved, listed and shown',JSON.stringify(g.elev)==='{"maximum":1200,"exclusiveMinimum":95}'&&JSON.stringify(g.kind)==='{"required":true,"enum":["Automatic","Semi, manual"]}'&&g.ch.includes('Value rules · Elevation: at least -430, at most 8850 -> more than 95, at most 1200')&&g.ch.length===before+2&&/more than 95, at most 1200/.test(await page.innerText('.fy[data-f="elev"]')),JSON.stringify(g));
+    ok('manage preview: what breaks a new rule is counted',g.r.was.problems===0&&g.r.now.problems===5&&g.r.issues.includes('Network B: elev: above the maximum 1200 (1×)'),JSON.stringify([g.r.was,g.r.now,g.r.issues]));
+    await page.click('.fy[data-f="elev"] button');await page.fill('#medit [name=c-maximum]','8850');await page.fill('#medit [name=c-exclusiveMinimum]','');await page.fill('#medit [name=c-minimum]','-430');await page.click('#msave');
+    await page.click('.fy[data-f="kind"] button');await page.fill('#medit [name=c-enum]','');await page.uncheck('#medit [name=c-required]');await page.click('#msave');}
    if(axeSrc){await page.click('.fy[data-f="elev"] button');await page.addScriptTag({content:axeSrc});const v=await page.evaluate(async()=>(await /** @type {any} */ (window).axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag22aa']})).violations.map((/** @type {any} */ x)=>`${x.id} (${x.nodes.length}): ${x.nodes[0].target}`));ok('manage edit: accessibility of the field form',!v.length,v.join('; '));await page.keyboard.press('Escape')}
    await page.click('#mdiscard')}
   // #204: the preview, and adding fields, deprecated values and sources

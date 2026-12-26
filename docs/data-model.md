@@ -8,6 +8,7 @@ Design note for issue #66. Status: prototype (`merge.js`, `validate.js`, `exampl
 |---|---|---|
 | The sources and the merged table | [Frictionless Data Package v2](https://datapackage.org/standard/data-package/): one resource per source (its `name` is the source's unique id) and one for the merged table | `datapackage.json` |
 | Fields of the merged table | [Table Schema](https://datapackage.org/standard/table-schema/) (`fields`, `primaryKey`, `missingValues`) | the merged resource's `schema` |
+| Value rules | Table Schema [field constraints](https://datapackage.org/standard/table-schema/#field-constraints) | field `constraints` |
 | Units | [UCUM](https://ucum.org/) codes (`kg`, `[lb_av]`, `km/h`, `[mi_i]/h`, `Cel`, `[HP]`), common spellings accepted | field `unit`, mapping `unit` |
 | Per-value provenance | [Wikidata statement model](https://www.wikidata.org/wiki/Help:Statements): each value is a statement with a rank (preferred, normal, deprecated) and references | row `claims` |
 | Provenance export | [W3C PROV-O](https://www.w3.org/TR/prov-o/) as JSON-LD | `merge.js --prov` |
@@ -112,6 +113,29 @@ A field's UCUM `unit` becomes the column's `unit`, shown as a symbol (`[lb_av]` 
 ### Formula fields
 A field of the merged table with `x-formula` is computed after survivorship from the shown values of fields listed before it, for example `"x-formula": "round({weight} / {powerHp}, 2)"`. The expression has numbers, `{field}`, `+ - * / ^` and parentheses, and the functions `min`, `max`, `round(x, decimals)`, `abs` and `sqrt`; nothing else runs. A blank input, or a result that isn't a finite number, gives a blank; an `integer` field is rounded. The cell's statement has the `formula` and its `inputs` instead of references, the details panel shows "computed: …" with column labels, the header tooltip shows the formula, and in PROV-O the cell is derived from its input cells. `checkPackage` reports syntax errors, unknown or later fields, and a formula field that a source also maps.
 
+### Value rules
+A field of the merged table can say what its values must be, with the `constraints` that Table Schema defines:
+
+```json
+{"name": "elev", "type": "integer", "unit": "m", "constraints": {"minimum": -430, "maximum": 8850}}
+```
+
+| Rule | Fields | A value breaks it when |
+|---|---|---|
+| `minimum`, `maximum` | number, integer, date, datetime | it is below or above the limit |
+| `exclusiveMinimum`, `exclusiveMaximum` | number, integer, date, datetime | it is at the limit, or past it |
+| `minLength`, `maxLength` | string, array | it has too few or too many characters or items |
+| `pattern` | string | the whole text does not match the regular expression |
+| `enum` | all | it is not in the list |
+| `required` | all | the row has no value |
+| `unique` | all | an earlier row has the same value |
+
+Every source's value is checked after mapping and unit conversion, so limits are in the field's unit, and a break is reported with the source that gave it, whether or not its value is the one shown. Computed values, lists combined from several sources, `required` and `unique` are checked on the merged row. Deprecated values are skipped: they are already known to be wrong. A blank value breaks only `required`.
+
+A rule changes nothing in the table: the value is still used, and `merge.js`, its report and the data management page's **Value and key problems** list what broke the rule, how often, and up to three rows with the value and what the source gave (`2743.2 (given as 9000)`). To stop using a wrong value, deprecate it. A rule that does not fit the field's type, or that the merge does not check (`jsonSchema`), stops the merge with a message.
+
+The rules are the standard's own, so other Table Schema tools read them too. Checked against the Python `frictionless` 5.21 validator on 2,796 values (2026-12-26): the same values break the same rules, apart from patterns with a top-level `|`, where `frictionless` ties the start and end of the text to the outer choices only and `a|ab` accepts `abc`.
+
 ### Statements (`claims`)
 For each field of each row, every source value becomes part of a statement:
 
@@ -187,20 +211,20 @@ The page keeps the compact `claims` form; full PROV-O for every cell would make 
 - **Survivorship rules**: the whole table's, then per field, per class and per field within a class.
 - **Column flow**: a diagram of how one column is made. Pick a column (or open `#flow-<name>`): each source has a lane with the field it is read from and each step of its mapping in the order the merge applies them, the lanes meet at the survivorship rules, and the result is the column. A formula column shows its input columns instead. An example row, taken from the preview sample, shows its value after every step, which source's value is shown and why; with `--preview 0` there is no example. The diagram follows edits made in **Edit settings**.
 - **Field mapping**: fields × sources, each field with its column label (`x-table.l`, else `title`), tags and whether it is hidden by default or not a column; each cell the mapping in short (pointer, then map, lookup, unit, …) how many rows that source fills and in how many its value is shown; formula fields with their formula.
-- **Unmapped source fields**, **Value and key problems** (from the report), **Conflicts** (per field, then every conflicting value with the sources behind it and why the shown one won) and **Deprecated values** with the value as given and the reason.
+- **Unmapped source fields**, **Value and key problems** (from the report, with values that break a [value rule](#value-rules) and a link to each one's row), **Conflicts** (per field, then every conflicting value with the sources behind it and why the shown one won) and **Deprecated values** with the value as given and the reason.
 
 ![The flow of an elevation column from two sources](screenshots/flow.png)
 
 Click a header to sort; the box at the top filters every table. Long lists stop at 1,000 rows.
 
-**Edit settings** (beside the section links) makes the page an editor for the package it was built from: an Edit button on every field mapping cell opens a form (pointer or pointers, unit, scale, offset, rounding, case, match, value map, missing values, and any other mapping option as JSON) that checks pointers, UCUM units, numbers, patterns and JSON as you type; sources take a new priority, trust or staleness limit; the whole table and each field with its own rules take a new rule order and staleness limit; a column's tags (`x-table.tags`) can be added and removed in the **Tags** column; **Edit field** in a field's row changes its title, type, unit and how the table shows it (`x-table` flags: as a number, an ID, a year or a currency, decimals, summary figure, best value, hidden by default, wrapped); and an unmapped source field can be mapped to a field from a list. **Your changes** lists every difference from the built package, kept in the browser until you download or discard them. **Download datapackage.json** saves the edited package (through the artifact viewer's `downloads` capability when the page runs there) and **Copy JSON** copies it; save it over the package and run `merge.js` again to apply it. The counts at the top of the page change after that run.
+**Edit settings** (beside the section links) makes the page an editor for the package it was built from: an Edit button on every field mapping cell opens a form (pointer or pointers, unit, scale, offset, rounding, case, match, value map, missing values, and any other mapping option as JSON) that checks pointers, UCUM units, numbers, patterns and JSON as you type; sources take a new priority, trust or staleness limit; the whole table and each field with its own rules take a new rule order and staleness limit; a column's tags (`x-table.tags`) can be added and removed in the **Tags** column; **Edit field** in a field's row changes its title, type, unit, [value rules](#value-rules) and how the table shows it (`x-table` flags: as a number, an ID, a year or a currency, decimals, summary figure, best value, hidden by default, wrapped); and an unmapped source field can be mapped to a field from a list. **Your changes** lists every difference from the built package, kept in the browser until you download or discard them. **Download datapackage.json** saves the edited package (through the artifact viewer's `downloads` capability when the page runs there) and **Copy JSON** copies it; save it over the package and run `merge.js` again to apply it. The counts at the top of the page change after that run.
 
 While editing, an **Add and edit** panel adds a merged field (with an optional formula), edits or removes a field, deprecates a source's value with a reason, and adds a source from a JSON, CSV, TSV or NDJSON file. The new source's fields are mapped where the names match and the rest are mapped in the panel. The download names the file by its file name only, so save it beside `datapackage.json`. A source's records are not otherwise changed or fetched: fetch scripts still run outside the page.
 
 **Preview** merges the edited package in the page and lists the rows, values, disagreements and problems that change. The page embeds the merge code and a sample of the records, at most 50 rows (rows that differ between sources first) and about 1 MB; an added source keeps up to 100 of its records in the browser. `--preview 200` takes more rows and `--preview 0` leaves the preview and Add source out, for a smaller page or to keep records out of it. The sample is real source data, so share the page only with people who may see it.
 
 ### Report
-Per source: records read and matched, records whose key could not be mapped, duplicate keys, value problems (`not a number`, `value not in map`, `not in lookup`, with samples) and every unmapped source field, with counts and a sample. Plus disagreements per field and the number of deprecated values.
+Per source: records read and matched, records whose key could not be mapped, duplicate keys, value problems (`not a number`, `value not in map`, `not in lookup`, and values that break a [value rule](#value-rules), with samples) and every unmapped source field, with counts and a sample. Plus, for the merged table, `issues` (value rules broken by computed or combined values, `required` and `unique`), disagreements per field and the number of deprecated values.
 
 ## Check against ServiceNow CMDB 360 (Multisource CMDB)
 
