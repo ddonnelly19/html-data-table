@@ -264,6 +264,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <label>Theme <select id="themesel"><option value="auto">Auto (system)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
 <label>Layout <select id="layoutsel"><option value="auto">Auto (cards on narrow screens)</option><option value="table">Table</option><option value="cards">Cards</option></select></label>
 <label>Row density <select id="densesel"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+<label id="linktolbl" hidden><span id="linktotxt"></span> <select id="linktosel"></select></label>
 <label title="Show each column's tags under its header (and in the card labels)"><input type="checkbox" id="ctagbox"> Show column tags</label></div></details>
 <label title="Keep the first visible columns in place while you scroll sideways">Freeze <select id="frz"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option></select> columns</label>
 <label title="Average and range of each number column for the rows shown"><input type="checkbox" id="smry"> Summary row</label>
@@ -283,7 +284,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
 <dialog id="pvd" aria-labelledby="pvt"><div class="dhead"></div><div id="pvmain"></div><div id="pvframe" hidden><p class="dsub" role="status">Loading…</p><iframe title="Data management" allow="clipboard-write"></iframe></div></dialog>
 <div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>, <b>-20..-5</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
-<div class="built" id="built">Built with html-data-table 1.32.0 · generated <time datetime="2027-01-01T17:17:25.398Z">2027-01-01 17:17 UTC</time></div>
+<div class="built" id="built">Built with html-data-table 1.33.0 · generated <time datetime="2027-01-01T21:30:01.047Z">2027-01-01 21:30 UTC</time></div>
 </main>
 <script>
 // Generic data table template. build.js fills the placeholders listed in the README.
@@ -378,7 +379,10 @@ const sortVal=(c,d)=>{if(c&&c.date)return isDate(d[c.k])?d[c.k]:null;const L=lis
 const listJson=L=>L.map(x=>x.url||x.note?Object.assign({name:x.v},x.url?{url:x.url}:{},x.note?{note:x.note}:{}):x.v);
 const itemsTip=(c,d)=>{const L=listOf(c,d);return L&&L.length?L.length+(L.length===1?" item: ":" items: ")+cellText(c,d):""};
 // an item with an http(s) url is its own link (new tab, rel=noopener); other addresses show as plain text
-const itemHtml=x=>/^https?:\/\//i.test(x.url||"")?`<a class="ref" href="${esc(x.url)}" target="_blank" rel="noopener"${x.note?` title="${esc(x.note)}"`:""}>${esc(x.v)}</a>`:esc(x.v);
+// CONFIG.linkTo {label, match:[regex], options:[{name,url}]}: the reader picks where item links that hold a position open. A pattern is tried on the link's address, then its text; its groups fill $1, $2 in the chosen url. A link with no match keeps its own address.
+const LT=CONFIG.linkTo&&Array.isArray(CONFIG.linkTo.options)?CONFIG.linkTo:null,LTRE=LT?(LT.match||[]).map(r=>new RegExp(r)):[];let linkTo="";
+const routed=x=>{const o=linkTo&&LT.options.find(o=>o.name===linkTo);if(!o)return null;for(const t of [x.url,x.v])for(const r of LTRE){const m=r.exec(t||"");if(m)return o.url.replace(/\$([1-9])/g,(_,i)=>encodeURIComponent(m[i]??""))}return null};
+const itemHtml=x=>/^https?:\/\//i.test(x.url||"")?(r=>`<a class="ref" href="${esc(r||x.url)}" target="_blank" rel="noopener"${r||x.note?` title="${esc([x.note,r?"Opens in "+linkTo:""].filter(Boolean).join(" · "))}"`:""}>${esc(x.v)}</a>`)(routed(x)):esc(x.v);
 const WRAP=' style="white-space:normal;min-width:260px"';const SRC_WRAP=' style="white-space:normal;min-width:420px"';  /* wider, so a row's source links take 2 or 3 lines, not 8 */  /* wide text and list cells, and the Sources cell: wrap instead of widening the table */
 function listHtml(c,d,all,inline){const L=listOf(c,d)||[];if(!L.length)return '<span style="color:var(--mute)">—</span>';const n=all?L.length:listMax(c);
  if(inline)return L.slice(0,n).map(itemHtml).join(", ")+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"");  // virtual rows: one line
@@ -704,6 +708,9 @@ const rootEl=document.documentElement,layoutSel=document.getElementById("layouts
 let theme="auto",density="comfortable";
 function setTheme(v){theme=v==="light"||v==="dark"?v:"auto";if(theme==="auto")rootEl.removeAttribute("data-theme");else rootEl.dataset.theme=theme;themeSel.value=theme;store.setItem(K("theme"),theme)}
 function setDensity(v){density=v==="compact"?"compact":"comfortable";if(density==="compact")rootEl.dataset.density="compact";else rootEl.removeAttribute("data-density");denseSel.value=density;store.setItem(K("density"),density)}
+const linkSel=document.getElementById("linktosel");
+function setLinkTo(v){const was=linkTo;linkTo=LT&&LT.options.some(o=>o.name===v)?v:"";linkSel.value=linkTo;store.setItem(K("linkto"),linkTo);if(was!==linkTo&&typeof render==="function"&&window._shown){render();if(detKey)openDetail(detKey)}}
+if(LT){document.getElementById("linktolbl").hidden=false;document.getElementById("linktotxt").textContent=LT.label||"Open positions in";linkSel.innerHTML=[["",LT.own||"Each link's own site"],...LT.options.map(o=>[o.name,o.name])].map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join("");linkTo=LT.options.some(o=>o.name===store.getItem(K("linkto")))?store.getItem(K("linkto")):"";linkSel.value=linkTo}
 function setLayout(v){layout=v==="table"||v==="cards"?v:"auto";layoutSel.value=layout;store.setItem(K("layout"),layout);if(applyLayout()&&typeof render==="function"&&window._shown)render()}
 setLayout(store.getItem(K("layout"))||CONFIG.layout);
 document.getElementById("pbtn").classList.toggle("has",COLS.some(isProv)||DATA.some(d=>d.dis));setProv(store.getItem(K("prov"))!=="0");setTheme(store.getItem(K("theme")));setDensity(store.getItem(K("density")));
@@ -767,7 +774,7 @@ const DEF_FRZ=CONFIG.freeze??3;
 function getState(){const st={};const q=document.getElementById("q").value;if(q)st.q=q;
  const f={};for(const k in filt){const v=filt[k];if(Array.isArray(v)?v.length:v)f[k]=v}if(Object.keys(f).length)st.f=f;
  if(sortL.length)st.s=sortL.length===1?sortL[0].slice():sortL.map(x=>x.slice());if(hidden.size)st.h=[...hidden];const o=COLS.map(c=>c.k);if(o.join()!==DEFAULT_ORDER.join())st.o=o;
- if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(grpK!==DEF_GRP)st.gb=grpK;if(grpK&&grpBin!==DEF_BIN)st.gn=grpBin;if(grpK&&grpClosed.size){const gs=window._groups||[];st.gc=gs.length&&gs.every(g=>grpClosed.has(g.l))?"all":[...grpClosed]}if(ctagsOn!==DEF_CT)st.ct=ctagsOn?1:0;if(Object.keys(aggSel).length)st.ag={...aggSel};if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
+ if(frz!==DEF_FRZ)st.z=frz;if(!smOn)st.sm=0;if(grpK!==DEF_GRP)st.gb=grpK;if(grpK&&grpBin!==DEF_BIN)st.gn=grpBin;if(grpK&&grpClosed.size){const gs=window._groups||[];st.gc=gs.length&&gs.every(g=>grpClosed.has(g.l))?"all":[...grpClosed]}if(ctagsOn!==DEF_CT)st.ct=ctagsOn?1:0;if(Object.keys(aggSel).length)st.ag={...aggSel};if(layout!=='auto')st.ly=layout;if(theme!=='auto')st.th=theme;if(density!=='comfortable')st.dn=density;if(linkTo)st.lk=linkTo;if(Object.keys(utags).length)st.t=utags;if(Object.keys(tover).length)st.to=tover;if(thide.size)st.tx=[...thide];if(tgOn.size)st.g=[...tgOn];if(stars.size)st.st=[...stars];if(starOnly)st.so=1;if(PCOL){if(treeOpen!==DEF_TREE)st.xo=treeOpen?1:0;if(treeFlip.size)st.xf=[...treeFlip]}return st}
 // A view state from a link, a saved view or CONFIG.defaultView, with every field of the wrong type dropped, so a hand-edited or cut-off link cannot stop the page
 const isObj=o=>!!o&&typeof o==="object"&&!Array.isArray(o),strs=a=>Array.isArray(a)?a.filter(x=>typeof x==="string"||typeof x==="number").map(String):undefined;
 function cleanState(st){if(!isObj(st))return {};const o={};
@@ -776,7 +783,7 @@ function cleanState(st){if(!isObj(st))return {};const o={};
  if(Array.isArray(st.s))o.s=Array.isArray(st.s[0])?st.s.filter(x=>Array.isArray(x)&&typeof x[0]==="string"):typeof st.s[0]==="string"?[st.s]:[];
  for(const k of ["h","o","g","st","xf","tx","c",...(st.gc==="all"?[]:["gc"])]){const a=strs(st[k]);if(a)o[k]=a}
  if(frzOk(st.z))o.z=st.z;if(st.sm===0)o.sm=0;if(typeof st.gb==="string")o.gb=st.gb;if(typeof st.gn==="string")o.gn=st.gn;if(st.gc==="all")o.gc="all";if(st.ct===0||st.ct===1)o.ct=st.ct;if(st.so)o.so=1;if(st.xo===0||st.xo===1)o.xo=st.xo;
- for(const k of ["ly","th","dn"])if(typeof st[k]==="string")o[k]=st[k];for(const k of ["t","to"])if(isObj(st[k]))o[k]=st[k];
+ for(const k of ["ly","th","dn","lk"])if(typeof st[k]==="string")o[k]=st[k];for(const k of ["t","to"])if(isObj(st[k]))o[k]=st[k];
  if(isObj(st.ag)){o.ag={};for(const [k,v] of Object.entries(st.ag))if(COLBY[k]&&AGGS[v])o.ag[k]=v}
  return o}
 function applyState(st){st=cleanState(st);document.getElementById("q").value=st.q||"";
@@ -792,7 +799,7 @@ function applyState(st){st=cleanState(st);document.getElementById("q").value=st.
  smOn=st.sm!==0;smBox.checked=smOn;store.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);
  for(const k in aggSel)delete aggSel[k];Object.assign(aggSel,st.ag||{});store.setItem(K("agg"),JSON.stringify(aggSel));
  setGroup(typeof st.gb==="string"?st.gb:DEF_GRP,false,typeof st.gn==="string"?st.gn:DEF_BIN);if(st.gc==="all")grpCloseAll=true;else (st.gc||[]).forEach(l=>grpClosed.add(l));saveClosed();setCtags(st.ct==null?DEF_CT:!!st.ct);
- if(st.ly)setLayout(st.ly);if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);
+ if(st.ly)setLayout(st.ly);if(st.th)setTheme(st.th);if(st.dn)setDensity(st.dn);if(st.lk)setLinkTo(st.lk);
  if(PCOL){treeOpen=st.xo==null?DEF_TREE:!!st.xo;treeFlip.clear();(Array.isArray(st.xf)?st.xf:[]).forEach(k=>treeFlip.add(String(k)))}
  closeMS();buildHeader();render()}
 const viewUrl=st=>{const base=location.href.split("#")[0];return Object.keys(st).length?base+"#view="+encodeURIComponent(JSON.stringify(st)):base};
@@ -802,7 +809,7 @@ let _fzT=0;
 function afterRender(){rootEl.style.setProperty("--hh",h.offsetHeight+"px");freeze();if(!window._vp)syncHash()}
 layoutSel.onchange=()=>{setLayout(layoutSel.value);afterRender()};
 themeSel.onchange=()=>{setTheme(themeSel.value);afterRender()};
-denseSel.onchange=()=>{setDensity(denseSel.value);afterRender()};
+denseSel.onchange=()=>{setDensity(denseSel.value);afterRender()};linkSel.onchange=()=>{setLinkTo(linkSel.value);afterRender()};
 document.addEventListener("click",e=>{const x=document.getElementById("disp");if(x.open&&!x.contains(e.target))x.open=false});
 frzSel.onchange=()=>{frz=+frzSel.value;store.setItem(K("freeze"),frz);afterRender()};
 smBox.onchange=()=>{smOn=smBox.checked;store.setItem(K("summary"),smOn?"1":"0");document.querySelector("#t tfoot").classList.toggle("off",!smOn);afterRender()};

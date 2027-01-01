@@ -83,6 +83,9 @@ function validate(spec,rows){
         if(s.headers!=null)E.push('config.source.headers: not supported (the page is a public file; do not put secrets in it)');
         if(s.credentials!=null&&!['omit','same-origin','include'].includes(s.credentials))E.push('config.source.credentials: must be omit, same-origin or include')}}
     if(cfg.locale!=null){let okL=false;try{okL=isStr(cfg.locale)&&(cfg.locale==='auto'||Intl.getCanonicalLocales(cfg.locale).length===1)}catch(e){}if(!okL)E.push('config.locale: must be a language tag such as "de-DE", or "auto"')}
+    if(cfg.linkTo!=null){const t=cfg.linkTo;
+      if(!isObj(t)||!Array.isArray(t.match)||!t.match.every(isStr)||!Array.isArray(t.options)||!t.options.length||!t.options.every((/** @type {any} */ o)=>isObj(o)&&isStr(o.name)&&o.name&&/^https?:\/\//i.test(o.url)))E.push('config.linkTo: must be {label, match: [regex], options: [{name, url}]} with http(s) addresses');
+      else for(const r of t.match){try{new RegExp(r)}catch(e){E.push('config.linkTo.match: bad regex '+r)}}}
     if(cfg.layout!=null&&!['auto','table','cards'].includes(cfg.layout))E.push('config.layout: must be auto, table or cards');
   }
   const meta=spec.meta;

@@ -152,6 +152,19 @@ let mergedFile;
    const got=await p5.evaluate(links);ok('valueLinks: each value shows its links'+(virtual?' (virtual rows)':''),got==='va|/e,/w||',got);
    if(!virtual){await p5.evaluate(()=>{openDetail('B')});ok('valueLinks: the details panel has them too, and the value stays plain',await p5.evaluate(()=>document.querySelectorAll('#detail a.ref').length===2&&window._shown.find((/** @type {any} */ d)=>d.name==='B').shop==='Offroad'))}
    await p5.close()}}
+ // linkTo: the reader picks the site that links holding a position open in
+ {const lt={label:'Open positions in',match:['#P,(-?\\d+),(-?\\d+)','(-?\\d+), (-?\\d+)$'],options:[{name:'Map A',url:'https://a.example/?x=$1&y=$2'},{name:'Map B',url:'https://b.example/$2/$1'}]};
+  const r=[{name:'R',spots:[{v:'One: -5, 7',url:'https://x.example/m1'},{v:'Two',url:'https://p.example/#P,3,-4,6'}],sellers:[{v:'Shop',url:'https://s.example/'}],n:1}];
+  ok('validate: linkTo needs patterns and http(s) addresses',!validate(spec({linkTo:lt}),r).errors.length&&validate(spec({linkTo:{match:['('],options:[{name:'x',url:'https://x'}]}}),r).errors.length===1&&validate(spec({linkTo:{match:[],options:[{name:'x',url:'javascript:1'}]}}),r).errors.length===1,validate(spec({linkTo:lt}),r).errors.join('; '));
+  const f=path.join(dir,'linkto.html');fs.writeFileSync(f,build(spec({key:'lt',linkTo:lt}),JSON.parse(JSON.stringify(r))));const p6=await ctx.newPage();p6.on('pageerror',(/** @type {any} */ e)=>errs.push(e.message));await p6.goto(url.pathToFileURL(f).href);
+  const hrefs=(/** @type {string} */ q)=>p6.evaluate((/** @type {string} */ q)=>[...document.querySelectorAll(q+' a.ref')].map((/** @type {any} */ a)=>a.getAttribute('href')).join(' '),q),own='https://x.example/m1 https://p.example/#P,3,-4,6 https://s.example/',a='https://a.example/?x=-5&y=7 https://a.example/?x=3&y=-4 https://s.example/';
+  ok('linkTo: links open their own site until the reader picks one',await hrefs('#t tbody')===own,await hrefs('#t tbody'));
+  await p6.evaluate(()=>{document.getElementById('disp').open=true});await p6.selectOption('#linktosel','Map A');ok('linkTo: links with a position open in the chosen site, others stay',await hrefs('#t tbody')===a,await hrefs('#t tbody'));
+  await p6.evaluate(()=>{openDetail('R')});ok('linkTo: the details panel follows',(await hrefs('#detail')).startsWith(a),await hrefs('#detail'));
+  ok('linkTo: the view link carries it',/"lk":"Map A"/.test(await p6.evaluate(()=>decodeURIComponent(location.hash))));
+  await p6.reload();ok('linkTo: remembered after reload',await hrefs('#t tbody')===a&&await p6.evaluate(()=>document.getElementById('linktosel').value)==='Map A');
+  await p6.evaluate(()=>{document.getElementById('disp').open=true});await p6.selectOption('#linktosel','Map B');await p6.selectOption('#linktosel','');ok('linkTo: back to each own site',await hrefs('#t tbody')===own);
+  await p6.close();ok('linkTo: no choice in the menu without the option',await p.evaluate(()=>document.getElementById('linktolbl').hidden))}
  // a merged union list in the page: the cell, and the Source values view says why
  await p.goto(url.pathToFileURL(mergedFile).href);
  ok('merged list cell shows the combined items',/Beach.*Dock/.test(await p.evaluate(()=>document.querySelector('#t tbody tr[data-k="x"]').children[COLS.findIndex((/** @type {any} */ c)=>c.k==='loc')].innerText.replace(/\s+/g,' '))));
