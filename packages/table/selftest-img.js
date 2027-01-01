@@ -85,6 +85,7 @@ ok('validate: a javascript: address is a warning',validate(spec(),copy()).warnin
    ok('crop: the picture is the background, in the page once'+v,await p.evaluate(u=>getComputedStyle(/** @type {any} */ (document.querySelector('#t .thumb.crop'))).backgroundImage.includes(u)&&[...document.querySelectorAll('style')].map(s=>s.textContent||'').join('').split(u).length===2,PNG))}
   await p.click('#t tbody button.thumb');ok('crop: clicking opens the larger view at that position',await p.evaluate(()=>{const d=/** @type {any} */ (document.getElementById('imgm')),c=d.querySelector('.crop');return d.open&&c.getBoundingClientRect().width>=400&&/A at 0, 0/.test(d.textContent)}));await p.keyboard.press('Escape');
   await p.evaluate(()=>{openDetail('A')});ok('crop: the details panel shows every position, once when two are almost the same',await p.locator('#detail button.thumb.crop').count()===2);
+  await p.evaluate(()=>{closeDetail()});  // the panel covers the Export menu
   const j=JSON.parse(await dl('json'));ok('crop: exports leave the column out',!JSON.stringify(j).includes('"Spot"')&&JSON.stringify(j).includes('10.5, -5'))}
  // virtual rows keep a fixed row height
  await open(vfile);
