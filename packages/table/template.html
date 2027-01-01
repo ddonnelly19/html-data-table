@@ -384,11 +384,13 @@ const itemsTip=(c,d)=>{const L=listOf(c,d);return L&&L.length?L.length+(L.length
 const LT=CONFIG.linkTo&&Array.isArray(CONFIG.linkTo.options)?CONFIG.linkTo:null,LTRE=LT?(LT.match||[]).map(r=>new RegExp(r)):[];let linkTo="";
 const hostOf=u=>{try{return new URL(u).host}catch(e){return ''}};
 const routed=x=>{const o=linkTo&&LT.options.find(o=>o.name===linkTo);if(!o||hostOf(x.url)===hostOf(o.url))return null;for(const t of [x.url,x.v,x.note])for(const r of LTRE){const m=r.exec(t||"");if(m)return o.url.replace(/\$([1-9])/g,(_,i)=>encodeURIComponent(m[i]??""))}return null};
-const itemHtml=x=>/^https?:\/\//i.test(x.url||"")?(r=>`<a class="ref" href="${esc(r||x.url)}" target="_blank" rel="noopener"${r||x.note?` title="${esc([x.note,r?"Opens in "+linkTo:""].filter(Boolean).join(" · "))}"`:""}>${esc(x.v)}</a>`)(routed(x)):esc(x.v);
+// a note that is nothing but a position is there for linkTo, so it isn't shown
+const shownNote=x=>x.note&&!LTRE.some(r=>(r.exec(x.note)||[])[0]===x.note)?x.note:"";
+const itemHtml=x=>/^https?:\/\//i.test(x.url||"")?(r=>`<a class="ref" href="${esc(r||x.url)}" target="_blank" rel="noopener"${r||shownNote(x)?` title="${esc([shownNote(x),r?"Opens in "+linkTo:""].filter(Boolean).join(" · "))}"`:""}>${esc(x.v)}</a>`)(routed(x)):esc(x.v);
 const WRAP=' style="white-space:normal;min-width:260px"';const SRC_WRAP=' style="white-space:normal;min-width:420px"';  /* wider, so a row's source links take 2 or 3 lines, not 8 */  /* wide text and list cells, and the Sources cell: wrap instead of widening the table */
 function listHtml(c,d,all,inline){const L=listOf(c,d)||[];if(!L.length)return '<span style="color:var(--mute)">—</span>';const n=all?L.length:listMax(c);
  if(inline)return L.slice(0,n).map(itemHtml).join(", ")+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"");  // virtual rows: one line
- return `<div class="lw"><ul class="lst">${L.slice(0,n).map(x=>`<li>${itemHtml(x)}${all&&x.note?` <span class="dnote">(${esc(x.note)})</span>`:""}</li>`).join("")}</ul>`+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"")+"</div>"}
+ return `<div class="lw"><ul class="lst">${L.slice(0,n).map(x=>`<li>${itemHtml(x)}${all&&shownNote(x)?` <span class="dnote">(${esc(x.note)})</span>`:""}</li>`).join("")}</ul>`+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"")+"</div>"}
 const DEFAULT_ORDER=COLS.map(c=>c.k);
 // Column tags. Spec tags: COLS[i].tags (+ optional CONFIG.tags {name: {tip, color}}). User tags: {name: [keys]}, saved per table and carried in views and the URL.
 const CK=new Set(DEFAULT_ORDER);

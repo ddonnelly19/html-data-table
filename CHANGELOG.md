@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.34.1 (2027-01-01)
+
+### Fixed
+- With `config.linkTo`, an item's note that is only a position (the whole note matches a pattern) is no longer shown on hover or in the details panel. It still decides where the link opens, and exports keep it.
+
 ## 1.34.0 (2027-01-01)
 
 ### Added
