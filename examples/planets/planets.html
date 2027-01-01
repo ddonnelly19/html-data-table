@@ -100,6 +100,7 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 #t tfoot td b{color:var(--ink);font-weight:600}
 #t tfoot.off{display:none}
 /* views menu */
+@media (max-width:640px){.bar{position:relative}#views,#disp,#colpick{position:static!important}#views .vpop,#disp .vpop,#cols{left:0;right:0;width:auto!important;max-width:none!important;margin-top:4px}}
 #views .vpop,#disp .vpop{position:absolute;z-index:6;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:340px;box-shadow:0 6px 20px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:8px}
 #views .vrow{display:flex;gap:6px}#views .vrow input{flex:1;min-width:0}
 #views .vlist{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto}
@@ -284,7 +285,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
 <dialog id="pvd" aria-labelledby="pvt"><div class="dhead"></div><div id="pvmain"></div><div id="pvframe" hidden><p class="dsub" role="status">Loading…</p><iframe title="Data management" allow="clipboard-write"></iframe></div></dialog>
 <div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>, <b>-20..-5</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
-<div class="built" id="built">Built with html-data-table 1.33.0 · generated <time datetime="2027-01-01T21:30:01.047Z">2027-01-01 21:30 UTC</time></div>
+<div class="built" id="built">Built with html-data-table 1.33.0 · generated <time datetime="2027-01-01T21:38:56.151Z">2027-01-01 21:38 UTC</time></div>
 </main>
 <script>
 // Generic data table template. build.js fills the placeholders listed in the README.

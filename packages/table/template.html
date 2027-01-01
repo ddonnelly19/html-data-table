@@ -100,6 +100,7 @@ button.ms.on{border-color:var(--acc);color:var(--acc)}
 #t tfoot td b{color:var(--ink);font-weight:600}
 #t tfoot.off{display:none}
 /* views menu */
+@media (max-width:640px){.bar{position:relative}#views,#disp,#colpick{position:static!important}#views .vpop,#disp .vpop,#cols{left:0;right:0;width:auto!important;max-width:none!important;margin-top:4px}}
 #views .vpop,#disp .vpop{position:absolute;z-index:6;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:340px;box-shadow:0 6px 20px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:8px}
 #views .vrow{display:flex;gap:6px}#views .vrow input{flex:1;min-width:0}
 #views .vlist{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto}

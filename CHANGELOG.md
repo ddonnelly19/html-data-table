@@ -7,6 +7,9 @@ When the template or skill changes in a release, raise the version in `package.j
 ### Added
 - `config.linkTo`: a choice in Display ▾ of where links that hold a position open, for example one of several maps. It is remembered per table and carried in the view link; exports keep the original addresses.
 
+### Fixed
+- On a phone, the Columns, Views and Display menus fit the screen instead of running off its right edge.
+
 ## 1.32.0 (2027-01-01)
 
 ### Added

@@ -164,6 +164,7 @@ let mergedFile;
   ok('linkTo: the view link carries it',/"lk":"Map A"/.test(await p6.evaluate(()=>decodeURIComponent(location.hash))));
   await p6.reload();ok('linkTo: remembered after reload',await hrefs('#t tbody')===a&&await p6.evaluate(()=>document.getElementById('linktosel').value)==='Map A');
   await p6.evaluate(()=>{document.getElementById('disp').open=true});await p6.selectOption('#linktosel','Map B');await p6.selectOption('#linktosel','');ok('linkTo: back to each own site',await hrefs('#t tbody')===own);
+  await p6.setViewportSize({width:390,height:844});for(const id of ['colpick','views','disp']){const r=await p6.evaluate((/** @type {string} */ id)=>{for(const x of ['colpick','views','disp'])document.getElementById(x).open=x===id;const b=document.querySelector('#'+id+'>div').getBoundingClientRect();return [Math.round(b.left),Math.round(b.right),document.documentElement.scrollWidth]},id);ok(`phone: the ${id} menu fits the screen`,r[0]>=0&&r[1]<=390&&r[2]<=390,r.join())}
   await p6.close();ok('linkTo: no choice in the menu without the option',await p.evaluate(()=>document.getElementById('linktolbl').hidden))}
  // a merged union list in the page: the cell, and the Source values view says why
  await p.goto(url.pathToFileURL(mergedFile).href);
