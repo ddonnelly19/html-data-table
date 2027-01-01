@@ -9,7 +9,7 @@
 //                 JSON-LD, relative to the set file), "@hdt.fetch": how the set was fetched (agent, method, endpoints, startedAt, endedAt, records, captures, note),
 //                 "@hdt.convert": the software that turned fetched records into this set ({agent {name, version, url}, records})
 //   on a row:     "@hdt.sources": [{id, title, url}], "@hdt.checked": "YYYY-MM-DD", "@hdt.disagreeShown": source title or {field: title}
-//   on a value:   "<prop>@hdt.claims": [statements], "<prop>@hdt.disagree": [{source, title, value}], "<prop>@hdt.deprecated": true
+//   on a value:   "<prop>@hdt.claims": [statements], "<prop>@hdt.disagree": [{source, title, value}], "<prop>@hdt.deprecated": true, "<prop>@hdt.items": [{url, note} or null per list item]
 // readFeed/parseFeed read a feed into fields and plain rows with the annotations set apart; writeFeed writes one.
 // Everything here works on text and objects; only readFeed touches the file system.
 'use strict';

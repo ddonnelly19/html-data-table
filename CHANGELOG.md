@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.31.0 (2027-01-01)
+
+### Fixed
+- A list column's item links survive the feed: `merge.js --odata` (and `result.feed()`) writes them as `<prop>@hdt.items` (`[{url, note}]` or `null` per item), and a page that loads the feed, or `fromFeed`, puts them back. Before, a live page showed list items such as map markers and places as plain text.
+
 ## 1.30.0 (2027-01-01)
 
 ### Changed

@@ -150,7 +150,7 @@ function parseText(text,format,dialect){
 // prov (optional): {source, retrieved, idCols, keyCol}. Each row then gets `claims` like merge.js: one preferred statement per shown value,
 // with one reference (source id, record id, the source field pointer, the original value, fetch date), so the page can show where a value came from.
 // A record that carries hdt annotations (a feed merge.js wrote, docs/source-contract.md) keeps its own provenance instead: a column read
-// from one property takes that property's <prop>@hdt.claims and <prop>@hdt.disagree; the row takes @hdt.sources (for the src column),
+// from one property takes that property's <prop>@hdt.claims, <prop>@hdt.disagree and <prop>@hdt.items; the row takes @hdt.sources (for the src column),
 // @hdt.checked, @hdt.disagreeShown and @hdt.statusNote.
 /** @param {any} src @param {any} data @param {any[]} cols @param {{source:string, retrieved:string, idCols?:string[], keyCol?:string}} [prov] @returns {{rows:Record<string,any>[], issues:Record<string,{count:number,sample:any}>}} */
 function mapRows(src,data,cols,prov){
@@ -170,6 +170,8 @@ function mapRows(src,data,cols,prov){
       if(Array.isArray(own)&&own.length){claims[c.k]=own;mine.add(c.k)}
       else if(prov&&!r.blank&&c.k!==prov.keyCol)claims[c.k]=[{value:r.v,rank:"preferred",why:"single",refs:[{source:prov.source,record:"",field:r.f||"",original:r.raw,retrieved:prov.retrieved}]}];
       if(Array.isArray(od)&&od.length)dis[c.k]=od.map(x=>({s:x.title??x.source,id:x.source,v:x.value}));
+      const it=p1&&A?A[p1+"@hdt.items"]:null;  // a list's item links and notes
+      if(Array.isArray(it)&&Array.isArray(row[c.k]))row[c.k]=row[c.k].map((/** @type {any} */ v,/** @type {number} */ j)=>it[j]?{v:v&&typeof v==="object"?v.v:v,...it[j]}:v);
     }
     // A column's link target (`link: "url"`) is a row key that is not a column: map it like one, so the value links on live rows too
     for(const c of cols)if(typeof c.link==="string"&&!(c.link in row)){
