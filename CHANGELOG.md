@@ -2,6 +2,11 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.35.0 (2027-01-01)
+
+### Added
+- `crop` for `img` columns: a thumbnail of each row's spot on one shared picture, such as a map, cut out around the position in another column and marked with a dot. The details panel shows up to 6 spots, and clicking one opens a larger view.
+
 ## 1.34.1 (2027-01-01)
 
 ### Fixed

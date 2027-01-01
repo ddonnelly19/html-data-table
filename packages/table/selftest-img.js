@@ -75,6 +75,17 @@ ok('validate: a javascript: address is a warning',validate(spec(),copy()).warnin
  const alpha=rowsJ.find((/** @type {any} */ r)=>r.Name==='Alpha'),gamma=rowsJ.find((/** @type {any} */ r)=>r.Name==='Gamma');
  ok('JSON writes {url}, and null for no image',alpha&&alpha.Photo&&alpha.Photo.url===PNG&&gamma&&gamma.Photo===null,JSON.stringify(alpha&&alpha.Photo));
  ok('Markdown writes the address',(await dl('md')).includes('missing-beta.png'));
+ // crop: each row's spot on one shared picture
+ {const cs=(/** @type {any} */ crop,/** @type {any} */ x)=>({...spec(x),cols:[{k:'name',l:'Name'},{k:'spot',l:'Spot',img:1,imgW:80,imgH:40,crop:{src:PNG,bounds:[-100,-50,100,50],from:'xy',span:40,...crop}},{k:'xy',l:'XY',list:1}]});
+  const cr=()=>[{name:'A',xy:[{v:'0, 0'},{v:'10.5, -5'}]},{name:'B',xy:['500, 0']},{name:'C',xy:[]},{name:'D',xy:['-100, 50']}];
+  ok('validate: crop needs a picture, bounds and an existing column',!validate(cs({}),cr()).errors.length&&[{src:''},{bounds:[1,2,3]},{bounds:[1,2,1,3]},{from:'nope'},{span:0}].every(x=>validate(cs(x),cr()).errors.some(e=>/crop/.test(e))),validate(cs({}),cr()).errors.join('; '));
+  for(const virtual of [undefined,true]){const f=path.join(dir,'crop'+(virtual?'-v':'')+'.html'),v=virtual?' (virtual rows)':'';fs.writeFileSync(f,build(cs({},virtual?{virtual}:{}),cr()));await open(f);
+   const got=await p.evaluate(()=>['A','B','C','D'].map(k=>{const t=/** @type {any} */ (document.querySelector('#t tbody tr[data-k="'+k+'"] .thumb'));return t.classList.contains('none')?'none':t.style.backgroundSize+' @ '+t.style.backgroundPosition}).join(' | '));
+   ok('crop: each thumbnail is centred on its first position; outside or none is empty'+v,got==='400px 200px @ -160px -80px | none | none | 400px 200px @ 40px 20px',got);
+   ok('crop: the picture is the background, in the page once'+v,await p.evaluate(u=>getComputedStyle(/** @type {any} */ (document.querySelector('#t .thumb.crop'))).backgroundImage.includes(u)&&[...document.querySelectorAll('style')].map(s=>s.textContent||'').join('').split(u).length===2,PNG))}
+  await p.click('#t tbody button.thumb');ok('crop: clicking opens the larger view at that position',await p.evaluate(()=>{const d=/** @type {any} */ (document.getElementById('imgm')),c=d.querySelector('.crop');return d.open&&c.getBoundingClientRect().width>=400&&/A at 0, 0/.test(d.textContent)}));await p.keyboard.press('Escape');
+  await p.evaluate(()=>{openDetail('A')});ok('crop: the details panel shows every position',await p.locator('#detail button.thumb.crop').count()===2);
+  const j=JSON.parse(await dl('json'));ok('crop: exports leave the column out',!JSON.stringify(j).includes('"Spot"')&&JSON.stringify(j).includes('10.5, -5'))}
  // virtual rows keep a fixed row height
  await open(vfile);
  ok('virtual rows: thumbnails show and rows keep one height',await p.evaluate(()=>{if(!virtNow)return false;const h=[...document.querySelectorAll('#t tbody tr[data-k]')].map(r=>Math.round(r.getBoundingClientRect().height));return h.length>=3&&new Set(h).size===1}));
