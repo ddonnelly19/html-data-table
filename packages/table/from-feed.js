@@ -48,6 +48,7 @@ function fromFeed(feed,view={}){
     const claims=/** @type {Obj} */ ({}),dis=/** @type {Obj} */ ({});
     for(const[p,t]of Object.entries(a.props)){const k=nameOf(p);
       if(t['hdt.claims'])claims[k]=t['hdt.claims'];
+      if(Array.isArray(t['hdt.items'])&&Array.isArray(o[k]))o[k]=o[k].map((/** @type {any} */ v,/** @type {number} */ j)=>{const x=t['hdt.items'][j];return x?{v:v&&typeof v==='object'?v.v:v,...x}:v});  // list items keep their links
       if(t['hdt.disagree'])dis[k]=t['hdt.disagree'].map((/** @type {Obj} */ x)=>({s:x.title??x.source,id:x.source,v:x.value}))}
     const R=a.row;
     if(R['hdt.sources'])o.src=R['hdt.sources'].map((/** @type {Obj} */ s)=>({n:s.title??s.id,u:s.url,id:s.id}));

@@ -143,6 +143,15 @@ let mergedFile;
   const lv=path.join(dir,'links-virtual.html');fs.writeFileSync(lv,build(spec({virtual:true}),lr));const p4=await ctx.newPage();await p4.goto(url.pathToFileURL(lv).href);
   ok('virtual rows: inline items are links too',await p4.evaluate(()=>{const i=COLS.findIndex((/** @type {any} */ c)=>c.k==='spots');const td=document.querySelector('#t tbody tr[data-k="Vitello"]').children[i];return virtNow&&td.querySelectorAll('a[href]').length===1&&/^Little Havana, Vice Beach/.test(td.textContent)}));
   await p4.close()}
+ // valueLinks: links under a text value; the value itself stays plain for filters and groups
+ {const vs=(/** @type {any} */ x)=>({...spec(x),cols:[{k:'name',l:'Name'},{k:'shop',l:'Shop',sel:1,valueLinks:{Tuner:[{t:'Vice Auto',url:'https://example.com/va'}],Offroad:[{t:'East',url:'https://example.com/e'},{t:'West',url:'https://example.com/w'}]}}],config:{key:'vl',idCols:['name'],fileName:'vl',...x}});
+  const vr=[{name:'A',shop:'Tuner'},{name:'B',shop:'Offroad'},{name:'C',shop:'Other'},{name:'D',shop:null}];
+  ok('validate: valueLinks needs http(s) addresses and a text column',!validate(vs({}),vr).errors.length&&validate({...vs({}),cols:[{k:'name',l:'N'},{k:'shop',l:'S',list:1,valueLinks:{x:[{t:'x',url:'javascript:1'}]}}]},[{name:'A',shop:[]}]).errors.filter((/** @type {any} */ e)=>/valueLinks/.test(e)).length===2,validate(vs({}),vr).errors.join('; '));
+  const links=()=>['A','B','C','D'].map(n=>[...document.querySelectorAll(`#t tbody tr[data-k="${n}"] td:nth-child(2) a.ref`)].map((/** @type {any} */ a)=>a.href.slice(-2)).join()).join('|');
+  for(const virtual of [false,true]){const f=path.join(dir,`vl-${virtual}.html`);fs.writeFileSync(f,build(vs({virtual}),JSON.parse(JSON.stringify(vr))));const p5=await ctx.newPage();p5.on('pageerror',(/** @type {any} */ e)=>errs.push(e.message));await p5.goto(url.pathToFileURL(f).href);
+   const got=await p5.evaluate(links);ok('valueLinks: each value shows its links'+(virtual?' (virtual rows)':''),got==='va|/e,/w||',got);
+   if(!virtual){await p5.evaluate(()=>{openDetail('B')});ok('valueLinks: the details panel has them too, and the value stays plain',await p5.evaluate(()=>document.querySelectorAll('#detail a.ref').length===2&&window._shown.find((/** @type {any} */ d)=>d.name==='B').shop==='Offroad'))}
+   await p5.close()}}
  // a merged union list in the page: the cell, and the Source values view says why
  await p.goto(url.pathToFileURL(mergedFile).href);
  ok('merged list cell shows the combined items',/Beach.*Dock/.test(await p.evaluate(()=>document.querySelector('#t tbody tr[data-k="x"]').children[COLS.findIndex((/** @type {any} */ c)=>c.k==='loc')].innerText.replace(/\s+/g,' '))));

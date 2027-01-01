@@ -25,7 +25,7 @@ h1{margin:0 0 4px;font-size:20px}
 .bar button{cursor:pointer}
 .count{color:var(--mute);margin-left:auto}
 #t.virt{table-layout:fixed;min-width:100%}#t.virt td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#t.virt tbody tr{height:var(--rh)}#t.virt .tag{line-height:1.2;vertical-align:middle}
-.lst{list-style:none;margin:0;padding:0}.wcl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}:root.cards .wcl{display:block;-webkit-line-clamp:unset;line-clamp:none}:root.cards #t tbody td{min-width:0!important}@media print{.wcl{display:block;-webkit-line-clamp:unset;line-clamp:none}}.lst li{margin:0}.more{color:var(--mute);font-size:12px;white-space:nowrap}
+.lst{list-style:none;margin:0;padding:0}.vl{font-size:12px}.wcl{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}:root.cards .wcl{display:block;-webkit-line-clamp:unset;line-clamp:none}:root.cards #t tbody td{min-width:0!important}@media print{.wcl{display:block;-webkit-line-clamp:unset;line-clamp:none}}.lst li{margin:0}.more{color:var(--mute);font-size:12px;white-space:nowrap}
 :root.cards #t tbody td.lc .lw{text-align:right}
 #t tbody tr.vsp{height:auto;cursor:default}#t tbody tr.vsp:hover{background:none}#t tbody tr.vsp td{padding:0;border:0}
 /* column tags under the headers (and in the card labels) */
@@ -283,7 +283,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
 <dialog id="pvd" aria-labelledby="pvt"><div class="dhead"></div><div id="pvmain"></div><div id="pvframe" hidden><p class="dsub" role="status">Loading…</p><iframe title="Data management" allow="clipboard-write"></iframe></div></dialog>
 <div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>, <b>-20..-5</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
-<div class="built" id="built">Built with html-data-table 1.30.0 · generated <time datetime="2027-01-01T16:05:51.661Z">2027-01-01 16:05 UTC</time></div>
+<div class="built" id="built">Built with html-data-table 1.32.0 · generated <time datetime="2027-01-01T17:17:25.398Z">2027-01-01 17:17 UTC</time></div>
 </main>
 <script>
 // Generic data table template. build.js fills the placeholders listed in the README.
@@ -478,6 +478,9 @@ function drawChips(){const box=document.getElementById("chips");if(!box)return;c
 let virtNow=false,printing=false,rowH=0,vC=1,vCards=false,paintedFrom=0,paintedTo=0,vRaf=0;const VBUF=20,VGAP=8;  // rowH: pixels per row of the table, or per row of cards (card + gap); vC: cards per row
 // A column with link:"<data field>" shows its value as a link when that field holds an address.
 const linked=(c,d,html)=>c.link&&d[c.link]&&d[c.k]!=="—"?`<a class="ref" href="${esc(d[c.link])}" target="_blank" rel="noopener">${html}</a>`:html;
+// A text column with valueLinks:{"<value>":[{t,url}]} shows that value's links (http or https) under it; the value itself stays plain text for filters, groups and exports.
+const withLinks=(c,v,html)=>{const L=c.valueLinks&&Object.hasOwn(c.valueLinks,v)?c.valueLinks[v].filter(x=>/^https?:\/\//i.test(x.url||"")):[];if(!L.length)return html;
+ const a=L.map(x=>itemHtml({v:x.t,url:x.url}));return virtNow?html+" ("+a.join(", ")+")":html+`<ul class="lst vl">${a.map(x=>`<li>${x}</li>`).join("")}</ul>`};
 // A column with img:1 holds an image address; it shows a fixed-size thumbnail that opens a larger view.
 const BADIMG=new Set(),NOIMG='<span aria-hidden="true">—</span><span class="sr">No image</span>';
 const imgUrl=(c,d)=>{const v=d[c.k];if(typeof v!=="string")return null;const u=v.trim();return u&&u!=="—"&&/^(https?:\/\/|\/\/|data:image\/|(?![a-z][a-z0-9+.-]*:)\S+$)/i.test(u)&&!BADIMG.has(u)?u:null};
@@ -499,7 +502,7 @@ const rowHtml=d=>{const m=TREE.get(d);return `<tr data-k="${esc(rowKey(d))}"${m&
   if(c.date)return isDate(v)?`<td class="dt" title="${esc(v)}">${linked(c,d,esc(dateText(v)))}</td>`:`<td style="color:var(--mute)">—</td>`;
   if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td${WRAP}><div class="wcl" title="${esc(v)}">${linked(c,d,esc(v))}</div></td>`;
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
-  return `<td>${linked(c,d,esc(v))}</td>`}).join("")+"</tr>"};
+  return `<td>${withLinks(c,v,linked(c,d,esc(v)))}</td>`}).join("")+"</tr>"};
 const grpHtml=g=>`<tr class="vsp grp"><td colspan="${COLS.length}"><button type="button" class="gtog" data-g="${esc(g.l)}" aria-expanded="${g.open}"><span aria-hidden="true">${g.open?"▾":"▸"}</span> ${esc(COLBY[grpK].l)}: <b>${esc(g.l)}</b> <span class="cnt">(${g.rows.length.toLocaleString(LOCALE)})</span></button>${COLS.filter(c=>!off(c)&&c.k!==grpK&&aggShown(c)).map(c=>`<span class="gfig"> · ${esc(c.l)} ${esc(aggOf(c))} <b>${aggText(c,g.rows)}</b></span>`).join("")}</td></tr>`;
 const useVirt=()=>!printing&&!window._groups&&(CONFIG.virtual===true||(CONFIG.virtual!==false&&window._shown.length>(CONFIG.virtualAbove||3000)));
 function colWidths(rows){const sm=rows.slice(0,300),first=COLS.findIndex(c=>!off(c)),cx=document.createElement("canvas").getContext("2d"),cs=getComputedStyle(document.getElementById("t")),thc=getComputedStyle(h.firstElementChild||h),pad=(parseFloat(thc.paddingLeft)||10)+(parseFloat(thc.paddingRight)||10);
@@ -840,7 +843,7 @@ function fmtVal0(c,d){const v=d[c.k];
  if(c.heat)return `<span class="chip" style="background:${heatOf(c,v)}33">${c.int?intf(c,v):decf(v,c.dec??1)}</span>`;
  if(c.n)return decf(v,c.dec??1);
  if(c.k===STATUS)return esc(v)+(d.note?`<div class="dnote">${esc(d.note)}</div>`:"");
- return linked(c,d,esc(v))}
+ return withLinks(c,v,linked(c,d,esc(v)))}
 const dp=document.getElementById("detail");
 function openDetail(k){const d=BYKEY.get(k);if(!d)return;detKey=k;
  const pos=window._shown.findIndex(x=>rowKey(x)===k);

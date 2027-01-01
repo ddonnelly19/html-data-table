@@ -57,6 +57,7 @@ A feed may carry provenance as OData instance annotations in the `hdt` namespace
 | row | `@hdt.disagreeShown`, `@hdt.statusNote` | which source is shown where they disagree, and the status text |
 | value | `<prop>@hdt.claims` | the statements for that value: `[{value, rank, refs: [{source, record, field, original, retrieved}], why?}]` (see [data-model.md](data-model.md#statements-claims)) |
 | value | `<prop>@hdt.disagree` | `[{source, title, value}]` when sources disagree |
+| value | `<prop>@hdt.items` | a list's item links and notes: `[{url, note}]`, `null` for an item with neither, in item order |
 | value | `<prop>@hdt.deprecated` | in a source's set: that value was ranked deprecated |
 
 The statements are a compact form of the PROV-O graph. Full PROV-O for every cell would make a page several times larger, so it lives in `prov.jsonld`, which `@hdt.provenance` points to. `merge.js --odata DIR` writes `DIR/prov.jsonld`. A crawler feed has its own `prov.jsonld` for the fetch, which a multisource package links to with `x-prov`.

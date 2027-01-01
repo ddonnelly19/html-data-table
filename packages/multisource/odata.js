@@ -42,6 +42,7 @@ function toOData(pkg,res,opts={}){
   sets.push({set:T.name,title:T.title||T.name,fields:F,key:K,meta:res.spec&&res.spec.meta,provenance:opts.provenance,rows:res.rows.map(r=>{const o=/** @type {Obj} */ ({});
     for(const f of F){o[f.name]=val(/** @type {any} */ (f),r[f.name]);
       if(r.claims&&r.claims[f.name])o[f.name+'@hdt.claims']=r.claims[f.name];
+      {const L=r[f.name];if(Array.isArray(L)&&L.some(x=>x&&typeof x==='object'&&(x.url||x.note)))o[f.name+'@hdt.items']=L.map(x=>x&&typeof x==='object'&&(x.url||x.note)?{...(x.url?{url:x.url}:{}),...(x.note?{note:x.note}:{})}:null)}  // a list's item links and notes, in item order
       if(r.dis&&r.dis[f.name])o[f.name+'@hdt.disagree']=r.dis[f.name].map((/** @type {Obj} */ x)=>({source:x.id,title:x.s,value:x.v}))}
     if(Array.isArray(r.src))o['@hdt.sources']=r.src.map((/** @type {Obj} */ s)=>({id:s.id,title:s.n,url:s.u}));
     if(r.chk&&r.chk!=='—')o['@hdt.checked']=r.chk;
