@@ -283,7 +283,7 @@ a.ref{color:var(--acc)}.lst a.ref:focus-visible{outline:2px solid var(--acc);out
 <dialog id="imgm" aria-label="Image"></dialog><div id="detail"></div><div id="cmpbar"><span class="cmsg"></span><button id="cmpgo">Compare</button><button id="cmpclr">Clear</button></div><div id="cmpm"><div class="cbox"></div></div><div id="keys"><div class="cbox"></div></div>
 <dialog id="pvd" aria-labelledby="pvt"><div class="dhead"></div><div id="pvmain"></div><div id="pvframe" hidden><p class="dsub" role="status">Loading…</p><iframe title="Data management" allow="clipboard-write"></iframe></div></dialog>
 <div class="hint"><b>Type</b> uses NASA's own categories. <b>Data Status</b>: grey = single source (only one source was used). Gravity is tinted on a 0–25 m/s² scale (red low, green high); the tint shows size, not good or bad.<span class="howto"><br><br><b>How to use:</b> click a header to sort (third click resets; <b>Shift+click</b> adds it as the next sort key), drag a header to move its column, filter in the second row (numbers accept <b>&gt;7</b>, <b>&lt;=5.5</b>, <b>6-8</b>, <b>-20..-5</b>). <b>Click a row</b> (or Tab to the table, move with ↑/↓ and press Enter) for every field and its sources (↑/↓ steps, Esc closes). <b>Tick the box</b> at the start of a row to pick it for <b>Compare</b>. <b>Hover a number header</b> (or tap it, or press <kbd>↓</kbd> on it) for a histogram, or a choice header for a count of each value; click a bar (or press Enter on it) to filter to it. Number cells are tinted by value band (red low → green high). <b>Purple outlined cells with ≠</b> are values the sources disagree on; hover for each source's value. <b>Summary row</b> shows the average and min–max of the rows shown, blanks left out. <b>Columns</b> shows columns by tag (click a tag for only its columns, Shift+click to add or remove them) and lets you make your own tags. <b>Freeze</b> keeps the first columns in place. <b>Views ▾</b> copies a link to this exact view or saves it by name; the address bar always holds the current view. <b>Export ▾</b> downloads exactly the rows and columns shown. Press <kbd>?</kbd> for keyboard shortcuts.</span></div>
-<div class="built" id="built">Built with html-data-table 1.28.1 · generated <time datetime="2026-12-26T17:04:51.831Z">2026-12-26 17:04 UTC</time></div>
+<div class="built" id="built">Built with html-data-table 1.30.0 · generated <time datetime="2027-01-01T15:34:02.481Z">2027-01-01 15:34 UTC</time></div>
 </main>
 <script>
 // Generic data table template. build.js fills the placeholders listed in the README.
@@ -379,6 +379,7 @@ const listJson=L=>L.map(x=>x.url||x.note?Object.assign({name:x.v},x.url?{url:x.u
 const itemsTip=(c,d)=>{const L=listOf(c,d);return L&&L.length?L.length+(L.length===1?" item: ":" items: ")+cellText(c,d):""};
 // an item with an http(s) url is its own link (new tab, rel=noopener); other addresses show as plain text
 const itemHtml=x=>/^https?:\/\//i.test(x.url||"")?`<a class="ref" href="${esc(x.url)}" target="_blank" rel="noopener"${x.note?` title="${esc(x.note)}"`:""}>${esc(x.v)}</a>`:esc(x.v);
+const WRAP=' style="white-space:normal;min-width:260px"';  /* wide text and list cells, and the Sources cell: wrap instead of widening the table */
 function listHtml(c,d,all,inline){const L=listOf(c,d)||[];if(!L.length)return '<span style="color:var(--mute)">—</span>';const n=all?L.length:listMax(c);
  if(inline)return L.slice(0,n).map(itemHtml).join(", ")+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"");  // virtual rows: one line
  return `<div class="lw"><ul class="lst">${L.slice(0,n).map(x=>`<li>${itemHtml(x)}${all&&x.note?` <span class="dnote">(${esc(x.note)})</span>`:""}</li>`).join("")}</ul>`+(L.length>n?` <span class="more">+${L.length-n} more</span>`:"")+"</div>"}
@@ -488,15 +489,15 @@ function thumb(c,d,big){const [w,h]=imgSize(c,big),u=imgUrl(c,d),st=`width:${w}p
  return `<button type="button" class="thumb" style="${st}" data-src="${esc(u)}" data-alt="${esc(a)}" aria-label="View larger image${a?" of "+esc(a):""}"><img src="${esc(u)}" alt="${esc(a)}" loading="lazy" decoding="async" width="${w}" height="${h}"></button>`}
 const rowHtml=d=>{const m=TREE.get(d);return `<tr data-k="${esc(rowKey(d))}"${m&&(m.depth||m.ctx)?` class="${m.depth?"ch":""}${m.ctx?" ctx":""}"`:""}${m&&m.ctx?' title="Shown for context: a row under it matches the filter"':""}>`+COLS.map(c=>{const v=d[c.k];
   if(c.img)return `<td class="im">${thumb(c,d,false)}</td>`;
-  if(c.src)return "<td class=\"srcl\">"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
-  if(c.list){const t=itemsTip(c,d);return `<td class="lc"${t?` title="${esc(t)}"`:""}>${listHtml(c,d,cardsNow&&!virtNow,virtNow)}</td>`}
+  if(c.src)return "<td class=\"srcl\""+(virtNow?"":WRAP)+">"+(v.length?v.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}</a>`).join(", "):(c.empty!=null?esc(c.empty):'<span class="tag">original data</span>'))+"</td>";
+  if(c.list){const t=itemsTip(c,d);return `<td class="lc"${t?` title="${esc(t)}"`:""}${c.wide&&!virtNow?WRAP:""}>${listHtml(c,d,cardsNow&&!virtNow,virtNow)}</td>`}
   if(c.n&&v==null)return `<td class="n" style="color:var(--mute)">—</td>`;
   if(c.money)return `<td class="n">${money(c,v)}</td>`;
   const txt=c.n?(c.int?intf(c,v):decf(v,c.dec??1)):"";
   if(c.heat)return `<td class="n" style="background:${heatOf(c,v)}33">${txt}</td>`;
   if(c.n)return `<td class="n">${txt}</td>`;
   if(c.date)return isDate(v)?`<td class="dt" title="${esc(v)}">${linked(c,d,esc(dateText(v)))}</td>`:`<td style="color:var(--mute)">—</td>`;
-  if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td style="white-space:normal;min-width:260px">${linked(c,d,esc(v))}</td>`;
+  if(c.wide)return virtNow?`<td class="wd" title="${esc(v)}">${linked(c,d,esc(v))}</td>`:`<td${WRAP}>${linked(c,d,esc(v))}</td>`;
   if(c.k===STATUS){const col=statusColor(v);return `<td><span class="tag" style="border-color:${col};color:color-mix(in srgb,${col} 60%,var(--ink))" title="${esc(d.note||"")}">${esc(v)}${d.note?" ⓘ":""}</span></td>`}
   return `<td>${linked(c,d,esc(v))}</td>`}).join("")+"</tr>"};
 const grpHtml=g=>`<tr class="vsp grp"><td colspan="${COLS.length}"><button type="button" class="gtog" data-g="${esc(g.l)}" aria-expanded="${g.open}"><span aria-hidden="true">${g.open?"▾":"▸"}</span> ${esc(COLBY[grpK].l)}: <b>${esc(g.l)}</b> <span class="cnt">(${g.rows.length.toLocaleString(LOCALE)})</span></button>${COLS.filter(c=>!off(c)&&c.k!==grpK&&aggShown(c)).map(c=>`<span class="gfig"> · ${esc(c.l)} ${esc(aggOf(c))} <b>${aggText(c,g.rows)}</b></span>`).join("")}</td></tr>`;

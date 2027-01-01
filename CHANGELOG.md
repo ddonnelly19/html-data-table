@@ -2,6 +2,12 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.30.0 (2027-01-01)
+
+### Changed
+- `wide` now wraps list columns too (each item still on its own line, the column kept at least 260px), where before it only wrapped plain text columns and a long list item widened the whole column.
+- The **Sources** column wraps its links instead of running the table wide. Virtual scrolling still keeps every cell on one line.
+
 ## 1.29.0 (2026-12-26)
 
 ### Added
