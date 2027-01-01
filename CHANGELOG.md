@@ -5,8 +5,12 @@ When the template or skill changes in a release, raise the version in `package.j
 ## 1.30.0 (2027-01-01)
 
 ### Changed
+- A `wide` text cell shows at most 3 lines in the table, with the whole text on hover and in the details panel, cards and print, so one long description no longer makes its row 200px tall.
 - `wide` now wraps list columns too (each item still on its own line, the column kept at least 260px), where before it only wrapped plain text columns and a long list item widened the whole column.
-- The **Sources** column wraps its links instead of running the table wide. Virtual scrolling still keeps every cell on one line.
+- The **Sources** column wraps its links (at least 420px wide, so most rows take 2 or 3 lines) instead of running the table wide. Virtual scrolling still keeps every cell on one line.
+
+### Fixed
+- The page itself no longer scrolls sideways when a picture column has a row with no picture: that cell's hidden "No image" label was positioned against the page, not the cell, so with many columns shown it sat thousands of pixels to the right.
 
 ## 1.29.0 (2026-12-26)
 
