@@ -42,7 +42,7 @@ Values true/false or yes/no, y/n, 1/0, on/off text; shown as ✓ Yes / ✗ No, f
 - It can't also be `n`, `sel`, `list`, `src`, `money`, `bool` or `heat`.
 - `crop` `{"src": "map.webp", "bounds": [left, bottom, right, top], "from": "<column>", "span": 600}` shows each row's spot on one shared picture (a map, a floor plan) instead of a picture per row: the part around the position, `span` units wide, with a dot on it.
   - The positions are the `x, y` values in the `from` column (text, or a list column's items); `bounds` are the positions of the picture's edges in the same units. The column needs no data of its own. Positions outside the picture are left out, and a row with none shows the empty box.
-  - The table shows the first position. The details panel and compare view show up to 6, covering twice the width, and clicking one opens a larger view.
+  - The table shows the first position. The details panel and compare view show up to 6, covering twice the width, and clicking one opens a larger view. Positions closer together than 1/50 of `span` (the same spot from two sources) share one picture.
   - `src` is in the page once, so a `data:image/` address keeps the page self-contained. Exports leave the column out, since the positions have their own.
 
 ## Several values per cell: `list`
