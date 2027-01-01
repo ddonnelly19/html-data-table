@@ -7,7 +7,7 @@ When the template or skill changes in a release, raise the version in `package.j
 ### Added
 - `x-map` option `itemLink` also takes a pointer, for items that open another address than their record's.
 - `x-map` option `itemNote` (a pointer), next to `itemLink`: each item of a list field carries that value as its note, shown on hover and in the details panel.
-- `config.linkTo` patterns are also tried on an item's note, so a link can open a page of its own and still follow the choice by the position in its note.
+- `config.linkTo` patterns are also tried on an item's note, so a link can open a page of its own and still follow the choice by the position in its note. A link already on the chosen site keeps its own address, such as a marker's page, instead of becoming a plain position.
 
 ## 1.33.0 (2027-01-01)
 

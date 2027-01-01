@@ -380,9 +380,10 @@ const sortVal=(c,d)=>{if(c&&c.date)return isDate(d[c.k])?d[c.k]:null;const L=lis
 const listJson=L=>L.map(x=>x.url||x.note?Object.assign({name:x.v},x.url?{url:x.url}:{},x.note?{note:x.note}:{}):x.v);
 const itemsTip=(c,d)=>{const L=listOf(c,d);return L&&L.length?L.length+(L.length===1?" item: ":" items: ")+cellText(c,d):""};
 // an item with an http(s) url is its own link (new tab, rel=noopener); other addresses show as plain text
-// CONFIG.linkTo {label, match:[regex], options:[{name,url}]}: the reader picks where item links that hold a position open. A pattern is tried on the link's address, then its text, then its note; its groups fill $1, $2 in the chosen url. A link with no match keeps its own address.
+// CONFIG.linkTo {label, match:[regex], options:[{name,url}]}: the reader picks where item links that hold a position open. A pattern is tried on the link's address, then its text, then its note; its groups fill $1, $2 in the chosen url. A link with no match, or already on the chosen site, keeps its own address.
 const LT=CONFIG.linkTo&&Array.isArray(CONFIG.linkTo.options)?CONFIG.linkTo:null,LTRE=LT?(LT.match||[]).map(r=>new RegExp(r)):[];let linkTo="";
-const routed=x=>{const o=linkTo&&LT.options.find(o=>o.name===linkTo);if(!o)return null;for(const t of [x.url,x.v,x.note])for(const r of LTRE){const m=r.exec(t||"");if(m)return o.url.replace(/\$([1-9])/g,(_,i)=>encodeURIComponent(m[i]??""))}return null};
+const hostOf=u=>{try{return new URL(u).host}catch(e){return ''}};
+const routed=x=>{const o=linkTo&&LT.options.find(o=>o.name===linkTo);if(!o||hostOf(x.url)===hostOf(o.url))return null;for(const t of [x.url,x.v,x.note])for(const r of LTRE){const m=r.exec(t||"");if(m)return o.url.replace(/\$([1-9])/g,(_,i)=>encodeURIComponent(m[i]??""))}return null};
 const itemHtml=x=>/^https?:\/\//i.test(x.url||"")?(r=>`<a class="ref" href="${esc(r||x.url)}" target="_blank" rel="noopener"${r||x.note?` title="${esc([x.note,r?"Opens in "+linkTo:""].filter(Boolean).join(" · "))}"`:""}>${esc(x.v)}</a>`)(routed(x)):esc(x.v);
 const WRAP=' style="white-space:normal;min-width:260px"';const SRC_WRAP=' style="white-space:normal;min-width:420px"';  /* wider, so a row's source links take 2 or 3 lines, not 8 */  /* wide text and list cells, and the Sources cell: wrap instead of widening the table */
 function listHtml(c,d,all,inline){const L=listOf(c,d)||[];if(!L.length)return '<span style="color:var(--mute)">—</span>';const n=all?L.length:listMax(c);
