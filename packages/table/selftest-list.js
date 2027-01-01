@@ -41,7 +41,7 @@ let mergedFile;
 // merge.js: "*" pointers, duplicates: "combine", itemLink and combine: "union" (#104, #105)
 {const pkg=(/** @type {any} */ n)=>({name:'t',resources:[
   {name:'a',title:'A',path:'a.json',format:'json','x-retrieved':'2026-12-01','x-priority':10,'x-map':{key:'/id',fields:{loc:'/locs/*/label'}}},
-  {name:'b',title:'B',path:'b.json',format:'json','x-retrieved':'2026-12-01','x-priority':20,'x-map':Object.assign({key:'/id',link:{template:'https://b.example/{/slug}'},fields:{loc:{from:'/where',itemLink:true},memo:'/memo'}},n.dup?{duplicates:'combine'}:{})},
+  {name:'b',title:'B',path:'b.json',format:'json','x-retrieved':'2026-12-01','x-priority':20,'x-map':Object.assign({key:'/id',link:{template:'https://b.example/{/slug}'},fields:{loc:{from:'/where',itemLink:true,...(n.note?{itemNote:'/slug'}:{})},memo:'/memo'}},n.dup?{duplicates:'combine'}:{})},
   {name:'c',title:'C',path:'c.json',format:'json','x-retrieved':'2026-12-01','x-priority':30,'x-map':{key:'/id',fields:{loc:'/where'}}},
   {name:'m',title:'Merged',path:'m.json',schema:{fields:[{name:'id',type:'string'},{name:'loc',title:'Where',type:'array'},{name:'memo',type:'string'}],primaryKey:['id']},
    'x-merge':{from:['a','b','c'],survivorship:{fields:{loc:n.union?{combine:'union'}:{}}},deprecated:[{source:'c',field:'loc',key:'x',reason:'wrong spot'}],status:{}}}]});
@@ -50,6 +50,7 @@ let mergedFile;
  const run=(/** @type {any} */ n)=>merge(pkg(n),{data:JSON.parse(JSON.stringify(data)),now:'2026-12-14T00:00:00Z'});
  const u=run({dup:1,union:1}),x=u.rows.find((/** @type {any} */ r)=>r.id==='x'),y=u.rows.find((/** @type {any} */ r)=>r.id==='y');
  ok('merge.js: "*" pointer collects every non-blank match',JSON.stringify(x.claims.loc.find((/** @type {any} */ c)=>c.refs[0].source==='a').value)==='["Beach","Dock"]');
+ ok('merge.js: itemNote gives each item its note',JSON.stringify(run({dup:1,note:1}).rows.find((/** @type {any} */ r)=>r.id==='x').claims.loc.find((/** @type {any} */ c)=>c.refs[0].source==='b').value)==='[{"v":"Harbor","url":"https://b.example/harbor","note":"harbor"},{"v":"beach","url":"https://b.example/beach","note":"beach"}]');
  ok('merge.js: duplicates combine adds items; itemLink gives each its record link',JSON.stringify(x.claims.loc.find((/** @type {any} */ c)=>c.refs[0].source==='b').value)==='[{"v":"Harbor","url":"https://b.example/harbor"},{"v":"beach","url":"https://b.example/beach"}]'&&x.memo==='first'&&u.report.sources.b.combined===1&&!u.report.sources.b.duplicates);
  ok('merge.js: union shows distinct items of every live source, best first, deprecated left out',JSON.stringify(x.loc)==='["Beach","Dock",{"v":"Harbor","url":"https://b.example/harbor"}]',JSON.stringify(x.loc));
  ok('merge.js: union statements are preferred (why union), the deprecated one stays',x.claims.loc.filter((/** @type {any} */ c)=>c.rank==='preferred'&&c.why==='union').length===2&&x.claims.loc.some((/** @type {any} */ c)=>c.rank==='deprecated'));
@@ -154,10 +155,10 @@ let mergedFile;
    await p5.close()}}
  // linkTo: the reader picks the site that links holding a position open in
  {const lt={label:'Open positions in',match:['#P,(-?\\d+),(-?\\d+)','(-?\\d+), (-?\\d+)$'],options:[{name:'Map A',url:'https://a.example/?x=$1&y=$2'},{name:'Map B',url:'https://b.example/$2/$1'}]};
-  const r=[{name:'R',spots:[{v:'One: -5, 7',url:'https://x.example/m1'},{v:'Two',url:'https://p.example/#P,3,-4,6'}],sellers:[{v:'Shop',url:'https://s.example/'}],n:1}];
+  const r=[{name:'R',spots:[{v:'One: -5, 7',url:'https://x.example/m1'},{v:'Two',url:'https://p.example/#P,3,-4,6'}],sellers:[{v:'Shop',url:'https://s.example/'},{v:'Yard',url:'https://s.example/y',note:'8, 9'}],n:1}];
   ok('validate: linkTo needs patterns and http(s) addresses',!validate(spec({linkTo:lt}),r).errors.length&&validate(spec({linkTo:{match:['('],options:[{name:'x',url:'https://x'}]}}),r).errors.length===1&&validate(spec({linkTo:{match:[],options:[{name:'x',url:'javascript:1'}]}}),r).errors.length===1,validate(spec({linkTo:lt}),r).errors.join('; '));
   const f=path.join(dir,'linkto.html');fs.writeFileSync(f,build(spec({key:'lt',linkTo:lt}),JSON.parse(JSON.stringify(r))));const p6=await ctx.newPage();p6.on('pageerror',(/** @type {any} */ e)=>errs.push(e.message));await p6.goto(url.pathToFileURL(f).href);
-  const hrefs=(/** @type {string} */ q)=>p6.evaluate((/** @type {string} */ q)=>[...document.querySelectorAll(q+' a.ref')].map((/** @type {any} */ a)=>a.getAttribute('href')).join(' '),q),own='https://x.example/m1 https://p.example/#P,3,-4,6 https://s.example/',a='https://a.example/?x=-5&y=7 https://a.example/?x=3&y=-4 https://s.example/';
+  const hrefs=(/** @type {string} */ q)=>p6.evaluate((/** @type {string} */ q)=>[...document.querySelectorAll(q+' a.ref')].map((/** @type {any} */ a)=>a.getAttribute('href')).join(' '),q),own='https://x.example/m1 https://p.example/#P,3,-4,6 https://s.example/ https://s.example/y',a='https://a.example/?x=-5&y=7 https://a.example/?x=3&y=-4 https://s.example/ https://a.example/?x=8&y=9';
   ok('linkTo: links open their own site until the reader picks one',await hrefs('#t tbody')===own,await hrefs('#t tbody'));
   await p6.evaluate(()=>{document.getElementById('disp').open=true});await p6.selectOption('#linktosel','Map A');ok('linkTo: links with a position open in the chosen site, others stay',await hrefs('#t tbody')===a,await hrefs('#t tbody'));
   await p6.evaluate(()=>{openDetail('R')});ok('linkTo: the details panel follows',(await hrefs('#detail')).startsWith(a),await hrefs('#detail'));

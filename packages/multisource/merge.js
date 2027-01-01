@@ -206,7 +206,7 @@ function merge(pkg,opts={}){
     /** @type {Obj} */ const Rp=report.sources[n]={title:title(n),records:0,matched:0,unmatchedCount:0,unmatched:[],issues:{},unmapped:[],fields:[]};
     const recs=records(load(s),s['x-records']),maps=/** @type {[string,Obj][]} */ (Object.entries(M.fields||{}).map(([k,m])=>[k,norm(m)]));
     const keyMap=norm(M.key),linkMap=M.link&&norm(M.link),ridMap=M.recordId&&norm(M.recordId);
-    const used=/** @type {Set<string>} */ (new Set());for(const m of[...maps.map(x=>x[1]),keyMap,linkMap,ridMap].filter(Boolean)){/** @type {string[]} */ ([]).concat(m.from||[]).forEach(p=>used.add(p));(m.template||'').replace(/\{([^}]*)\}/g,(/** @type {string} */ _,/** @type {string} */ p)=>{used.add(p);return ''})}
+    const used=/** @type {Set<string>} */ (new Set());for(const m of[...maps.map(x=>x[1]),keyMap,linkMap,ridMap].filter(Boolean)){/** @type {string[]} */ ([]).concat(m.from||[],m.itemNote||[]).forEach(p=>used.add(p));(m.template||'').replace(/\{([^}]*)\}/g,(/** @type {string} */ _,/** @type {string} */ p)=>{used.add(p);return ''})}
     const ign=(M.ignore||[]).map(glob),leaves=/** @type {Map<string,{count:number,sample:any,type?:string}>} */ (new Map()),seen=/** @type {Set<any>} */ (new Set());
     const issue=(/** @type {string} */ k,/** @type {string} */ why,/** @type {any} */ raw)=>{const x=Rp.issues[k+': '+why]||(Rp.issues[k+': '+why]={count:0,samples:[]});x.count++;if(x.samples.length<3)x.samples.push(raw)};
     const link=s.sources&&s.sources[0]&&s.sources[0].path||(/^https?:/.test(String(s.path))?s.path:'');
@@ -216,8 +216,8 @@ function merge(pkg,opts={}){
       (inputs[n]=inputs[n]||[]).push({key:km.blank?null:km.v,rec});
       if(km.blank){if(Rp.unmatched.length<10)Rp.unmatched.push(rec.key);Rp.unmatchedCount++;if(km.issue)issue('key',km.issue,km.raw);continue}
       const key=km.v,recLink=linkMap&&mapValue(linkMap,rec,{type:'string'},ctx).v||link;
-      // itemLink: each item of an array field carries the record's link as its url
-      const items=(/** @type {Obj} */ m,/** @type {any[]} */ v)=>m.itemLink?v.map((/** @type {any} */ x)=>x&&typeof x==='object'?x:{v:String(x),url:recLink}):v.slice();
+      // itemLink: each item of an array field carries the record's link as its url; itemNote: and the value at this pointer as its note
+      const items=(/** @type {Obj} */ m,/** @type {any[]} */ v)=>{const note=m.itemNote&&get(rec,m.itemNote);return m.itemLink||note?v.map((/** @type {any} */ x)=>x&&typeof x==='object'?x:{v:String(x),...(m.itemLink?{url:recLink}:{}),...(note?{note:String(note)}:{})}):v.slice()};
       if(seen.has(key)){
         // duplicates: "combine": a later record with the same key adds its items to the array fields; other fields keep the first record's value
         if(M.duplicates!=='combine'){(Rp.duplicates=Rp.duplicates||[]).push(key);continue}
