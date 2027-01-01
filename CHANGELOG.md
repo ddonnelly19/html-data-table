@@ -2,6 +2,13 @@
 
 When the template or skill changes in a release, raise the version in `package.json`, `.claude-plugin/plugin.json` and `packages/*/package.json` and add an entry here (`scripts/check-versions.js`, the first step of `npm test`, fails if one is missed). Plugin installs are pinned to that version, so they pick up template or SKILL.md changes only after the bump (`/plugin marketplace update html-data-table`). Once the bump is on main, the release workflow (`.github/workflows/release.yml`) tags that commit and publishes a GitHub release with its entry from this file.
 
+## 1.34.0 (2027-01-01)
+
+### Added
+- `x-map` option `itemLink` also takes a pointer, for items that open another address than their record's.
+- `x-map` option `itemNote` (a pointer), next to `itemLink`: each item of a list field carries that value as its note, shown on hover and in the details panel.
+- `config.linkTo` patterns are also tried on an item's note, so a link can open a page of its own and still follow the choice by the position in its note. A link already on the chosen site keeps its own address, such as a marker's page, instead of becoming a plain position.
+
 ## 1.33.0 (2027-01-01)
 
 ### Added
