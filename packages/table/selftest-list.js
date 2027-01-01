@@ -41,16 +41,16 @@ let mergedFile;
 // merge.js: "*" pointers, duplicates: "combine", itemLink and combine: "union" (#104, #105)
 {const pkg=(/** @type {any} */ n)=>({name:'t',resources:[
   {name:'a',title:'A',path:'a.json',format:'json','x-retrieved':'2026-12-01','x-priority':10,'x-map':{key:'/id',fields:{loc:'/locs/*/label'}}},
-  {name:'b',title:'B',path:'b.json',format:'json','x-retrieved':'2026-12-01','x-priority':20,'x-map':Object.assign({key:'/id',link:{template:'https://b.example/{/slug}'},fields:{loc:{from:'/where',itemLink:true,...(n.note?{itemNote:'/slug'}:{})},memo:'/memo'}},n.dup?{duplicates:'combine'}:{})},
+  {name:'b',title:'B',path:'b.json',format:'json','x-retrieved':'2026-12-01','x-priority':20,'x-map':Object.assign({key:'/id',link:{template:'https://b.example/{/slug}'},fields:{loc:{from:'/where',itemLink:n.note?'/page':true,...(n.note?{itemNote:'/slug'}:{})},memo:'/memo'}},n.dup?{duplicates:'combine'}:{})},
   {name:'c',title:'C',path:'c.json',format:'json','x-retrieved':'2026-12-01','x-priority':30,'x-map':{key:'/id',fields:{loc:'/where'}}},
   {name:'m',title:'Merged',path:'m.json',schema:{fields:[{name:'id',type:'string'},{name:'loc',title:'Where',type:'array'},{name:'memo',type:'string'}],primaryKey:['id']},
    'x-merge':{from:['a','b','c'],survivorship:{fields:{loc:n.union?{combine:'union'}:{}}},deprecated:[{source:'c',field:'loc',key:'x',reason:'wrong spot'}],status:{}}}]});
  const data={a:[{id:'x',locs:[{label:'Beach'},{label:null},{label:'Dock'}]},{id:'y',locs:[]}],
-  b:[{id:'x',where:'Harbor',slug:'harbor',memo:'first'},{id:'x',where:'beach',slug:'beach',memo:'second'},{id:'y',where:'Hill',slug:'hill'}],c:[{id:'x',where:'Wrong'},{id:'y',where:'Hill'}]};
+  b:[{id:'x',where:'Harbor',slug:'harbor',memo:'first',page:'https://p.example/1'},{id:'x',where:'beach',slug:'beach',memo:'second'},{id:'y',where:'Hill',slug:'hill'}],c:[{id:'x',where:'Wrong'},{id:'y',where:'Hill'}]};
  const run=(/** @type {any} */ n)=>merge(pkg(n),{data:JSON.parse(JSON.stringify(data)),now:'2026-12-14T00:00:00Z'});
  const u=run({dup:1,union:1}),x=u.rows.find((/** @type {any} */ r)=>r.id==='x'),y=u.rows.find((/** @type {any} */ r)=>r.id==='y');
  ok('merge.js: "*" pointer collects every non-blank match',JSON.stringify(x.claims.loc.find((/** @type {any} */ c)=>c.refs[0].source==='a').value)==='["Beach","Dock"]');
- ok('merge.js: itemNote gives each item its note',JSON.stringify(run({dup:1,note:1}).rows.find((/** @type {any} */ r)=>r.id==='x').claims.loc.find((/** @type {any} */ c)=>c.refs[0].source==='b').value)==='[{"v":"Harbor","url":"https://b.example/harbor","note":"harbor"},{"v":"beach","url":"https://b.example/beach","note":"beach"}]');
+ ok('merge.js: itemNote gives each item its note, and an itemLink pointer its address, else the record link',JSON.stringify(run({dup:1,note:1}).rows.find((/** @type {any} */ r)=>r.id==='x').claims.loc.find((/** @type {any} */ c)=>c.refs[0].source==='b').value)==='[{"v":"Harbor","url":"https://p.example/1","note":"harbor"},{"v":"beach","url":"https://b.example/beach","note":"beach"}]');
  ok('merge.js: duplicates combine adds items; itemLink gives each its record link',JSON.stringify(x.claims.loc.find((/** @type {any} */ c)=>c.refs[0].source==='b').value)==='[{"v":"Harbor","url":"https://b.example/harbor"},{"v":"beach","url":"https://b.example/beach"}]'&&x.memo==='first'&&u.report.sources.b.combined===1&&!u.report.sources.b.duplicates);
  ok('merge.js: union shows distinct items of every live source, best first, deprecated left out',JSON.stringify(x.loc)==='["Beach","Dock",{"v":"Harbor","url":"https://b.example/harbor"}]',JSON.stringify(x.loc));
  ok('merge.js: union statements are preferred (why union), the deprecated one stays',x.claims.loc.filter((/** @type {any} */ c)=>c.rank==='preferred'&&c.why==='union').length===2&&x.claims.loc.some((/** @type {any} */ c)=>c.rank==='deprecated'));
