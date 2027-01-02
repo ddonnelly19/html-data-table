@@ -38,6 +38,9 @@ function validate(spec,rows){
     if(c.img&&(c.n||c.sel||c.list||c.src||c.money||c.bool||c.heat))E.push(at+': img (a thumbnail of an image address) cannot also be a number, choice, list, yes/no or source-links column');
     if(c.alt!=null&&!isStr(c.alt))E.push(at+': alt must be the name of a data field holding the alt text');
     for(const k of['imgW','imgH'])if(c[k]!=null&&!(Number.isInteger(c[k])&&c[k]>0))E.push(at+': '+k+' must be a whole number of pixels above 0');
+    if(c.crop!=null){const x=c.crop,B=isObj(x)&&x.bounds;
+      if(!c.img||!isObj(x)||!isStr(x.src)||!x.src||!isStr(x.from)||!(Array.isArray(B)&&B.length===4&&B.every(v=>typeof v==='number'&&isFinite(v))&&B[0]!==B[2]&&B[1]!==B[3])||(x.span!=null&&!(x.span>0)))E.push(at+': crop (with img) must be {src: image address, bounds: [left, bottom, right, top], from: column with the positions, span: width shown}');
+      else if(!cols.some((/** @type {any} */ q)=>isObj(q)&&q.k===x.from))E.push(`${at}: crop.from "${x.from}" is not a column`)}
     if(c.valueLinks!=null){if(!isObj(c.valueLinks)||!Object.values(c.valueLinks).every((/** @type {any} */ l)=>Array.isArray(l)&&l.every((/** @type {any} */ x)=>isObj(x)&&isStr(x.t)&&/^https?:\/\//i.test(x.url))))E.push(at+': valueLinks must be {value: [{t, url}]} with http(s) addresses');
       if(c.n||c.list||c.src||c.img||c.money||c.bool||c.heat||c.date||c.wide)E.push(at+': valueLinks is for plain text columns')}
     if(c.listMax!=null&&!(Number.isInteger(c.listMax)&&c.listMax>0))E.push(at+': listMax must be a whole number above 0 (items shown in the table)');
